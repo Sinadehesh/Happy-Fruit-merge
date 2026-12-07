@@ -654,6 +654,7 @@
             else if (q.k === 'combo') s.have = Math.max(s.have, comboNow);
         });
     });
+    onGame('discover', tier => addXP(250 * (tier + 1)));   // (game.js THE SWIRL: a level made for the first time ever)
     onGame('gameOver', (reason, sc) => {
         questUpdate((q, s) => { if (q.k === 'games') s.have++; });
         if (RUSH) rushEnd(reason, sc);

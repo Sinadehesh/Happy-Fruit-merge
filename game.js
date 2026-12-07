@@ -147,7 +147,13 @@ const MODES = {
         background: '#f4ecf7',
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: ['01_quark', '02_pion', '03_proton', '04_helium_nucleus', '05_atom', '06_water', '07_glucose', '08_dna',
-            '09_virus', '10_bacterium', '11_living_cell', '12_amoeba'].map(n => `assets/atoms/${n}.png`)
+            '09_virus', '10_bacterium', '11_living_cell', '12_amoeba'].map(n => `assets/atoms/${n}.png`),
+        // what each level is called, and a true line about it (shown when it is made for the first time: THE SWIRL)
+        names: ['Quark', 'Pion', 'Proton', 'Helium nucleus', 'Atom', 'Water', 'Glucose', 'DNA', 'Virus', 'Bacterium', 'Living cell', 'Amoeba'],
+        facts: ['The smallest building block of matter.', 'A quark and an antiquark, bound together.', 'Three quarks. Every atom has protons.',
+            'Two protons and two neutrons. Stars make these.', 'A nucleus with electrons around it.', 'Two hydrogen atoms and one oxygen: H2O.',
+            'Sugar: the fuel of living cells.', 'The code of life, only 2 nanometres wide.', 'Tiny, and not alive on its own.',
+            'A whole living thing in one tiny cell.', 'A cell with a nucleus, like the cells in you.', 'A one-celled creature, almost big enough to see!']
     },
     'sweets': {
         background: '#fdf2f8',
@@ -336,10 +342,14 @@ const BEAT = SKIN && SKIN.beat && !MINE ? Object.assign({
     apart: 170      // out of tune, a gem hops away only from a like nearer than this
 }, SKIN.beat === true ? null : SKIN.beat) : null;
 let inTune = true;   // (THE BEAT) the last gem was let go on the beat (or none has been yet): alike gems hop together; false: apart
-// A swirl set (GAME.skins swirl: the Spiral Atoms): a round jar with no pile in it: every item circles a bigger
-// one, in orbits within orbits, by a law that every merge changes, see THE SWIRL below. Not in the Gem Mine.
+// Reverse size (?size=reverse): the higher the level, the smaller the item.
+// (Not in the Daily Challenge, which is the same game for everyone, nor in Gem Rush or the Gem Mine.)
+const REVERSE = params.get('size') === 'reverse' && !DAILY && !RUSH && !MINE;
+// A swirl set (GAME.skins swirl: the Spiral Atoms): a round jar with no pile in it, which holds a set number of
+// items (the seats): every item circles a bigger one, in orbits within orbits, by a law that every merge changes,
+// see THE SWIRL below. Not in the Gem Mine, nor with reversed sizes (those are a pile's: the set is plain gems then).
 // (swirl: true, or an object that changes these numbers)
-const SWIRL = SKIN && SKIN.swirl && !MINE && !FLOAT ? Object.assign({
+const SWIRL = SKIN && SKIN.swirl && !MINE && !FLOAT && !REVERSE ? Object.assign({
     // the sizes of the items, px, from the first level to the last: a gentler ladder than the other sets' 20 to 178,
     // so that orbits within orbits fit in the jar, and gentler still at the top, so that every level can be made:
     // two of a level fit beside the one in the middle that is a level bigger, up to the last but one
@@ -349,6 +359,11 @@ const SWIRL = SKIN && SKIN.swirl && !MINE && !FLOAT ? Object.assign({
     ring: 222,        // the jar: round, this big (the inside of its wall); it touches the sides and the bottom of the board
     mouth: 45,        // ...and open at the top, this many degrees either side of straight up: items are let go through there
     edge: 3,          // everything keeps this far inside the wall, px
+    seats: 12,        // THE SEATS: the jar holds this many items, whatever their size;
+    grace: 180,       // ...with more than that in it for this many steps (the countdown: 3, 2, 1), the jar is full
+    free: 5,          // Keep Going takes this many of the smallest items out
+    swell: 0.5,       // the orbits take up this much of the jar when it is all but empty, and all of it when every seat is taken,
+    far: 90,          // ...with never more room than this between one orbit and the next, px
     chaos: 12,        // the first merges of a game the orbits are wild: the items stray from their places, a little less with each one
     order: 0.25,      // ...how much order there is at the very start (1: all of it)
     wander: 40,       // ...and how far an item strays when there is none, px
@@ -365,7 +380,6 @@ const SWIRL = SKIN && SKIN.swirl && !MINE && !FLOAT ? Object.assign({
     hold: 0.14,       // an item that is not at its place goes this part of the way there each step,
     reach: 4.5,       // ...but no faster than this, px a step
     touch: 0.97,      // alike items merge when they are this near (x the two sizes together)
-    wait: 52,         // an item that is left out waits this far from the side of the board, beside the mouth
     drop: 10,         // how fast an item that was let go falls into the jar, px a step
     blend: 94,        // steps over which the orbits go from one law to the next after a merge (1.2 s)
     breath: 0.025,    // how much the one in the middle swells and shrinks as it turns (the picture only)
@@ -415,11 +429,8 @@ const strengthOf = gem => CALL.push * gem.mass * petOf(gem.tier).jump / 100;   /
 
 const DROPS = (BLOCKS && BLOCKS.drops) || DROP_TIERS;   // how many of the smallest kinds are dropped
 
-// Reverse size (?size=reverse): the higher the level, the smaller the item.
-// (Not in the Daily Challenge, which is the same game for everyone, nor in Gem Rush or the Gem Mine.)
-// Not a plain flip of the normal sizes, which would make the dropped items nearly box-wide:
-// level 1 starts at a normal drop size and each level shrinks by the same ratio down to the last.
-const REVERSE = params.get('size') === 'reverse' && !DAILY && !RUSH && !MINE;
+// Reverse size (REVERSE, above): not a plain flip of the normal sizes, which would make the dropped items nearly
+// box-wide: level 1 starts at a normal drop size and each level shrinks by the same ratio down to the last.
 const REVERSE_LARGEST = 80;
 const REVERSE_SMALLEST = 18;
 function reverseTiers(count) {
@@ -1465,8 +1476,7 @@ Events.on(engine, 'beforeUpdate', () => {
         // Touching or crossing the line is fine; you lose only when a landed item (or a crate) is
         // entirely above it (its lowest point is above the line; floating: entirely below it)
         if ((body.tier !== undefined || body.crate || body.cinder) && !body.isGrowing && !body.isDropping && body.sitAt === undefined) {   // (nor a pet that sits waiting, COME HERE)
-            if (SWIRL) {   // a round jar: an item that is outside its wall (left out: there is no room for it, THE SWIRL)
-                if (Math.hypot(body.position.x - SWIRL.x, body.position.y - SWIRL.y) > SWIRL.ring) isAnyBodyAboveLine = true;
+            if (SWIRL) {   // (a round jar has no line: it is full by its seats, below)
             } else if (FLOAT ? body.bounds.min.y > GAME_HEIGHT - DANGER_Y : body.bounds.max.y < DANGER_Y) {
                 if (Math.abs(body.velocity.y) < 2 && Math.abs(body.velocity.x) < 2 || body.hopLeft > 0) {   // (hopping to the beat is not falling)
                     isAnyBodyAboveLine = true;
@@ -1475,9 +1485,10 @@ Events.on(engine, 'beforeUpdate', () => {
         }
     });
 
+    if (SWIRL) isAnyBodyAboveLine = swirlCount > SWIRL.seats;   // THE SEATS: more items in the jar than it holds
     if (isAnyBodyAboveLine) {
         dangerTimer++;
-        if (dangerTimer > 180) gameOver('full');
+        if (dangerTimer > (SWIRL ? SWIRL.grace : 180)) gameOver('full');
     } else {
         dangerTimer = 0;
     }
@@ -1502,7 +1513,9 @@ function gameOver(reason) {
     // in the app: the player may watch an ad to keep going (clearing the top of the jar), MAX_REVIVES times a game
     const canRevive = reason === 'full' && revives < MAX_REVIVES && Ads.canRevive();
     document.getElementById('revive').style.display = canRevive ? 'block' : 'none';
-    document.getElementById('revive-text').textContent = (revives === MAX_REVIVES - 1 ? 'Last chance: w' : 'W') + `atch a short ad to clear the ${FLOAT ? 'bottom' : 'top'} of the jar`;
+    document.getElementById('revive-text').textContent = (revives === MAX_REVIVES - 1 ? 'Last chance: w' : 'W')
+        + (SWIRL ? `atch a short ad to make room for ${SWIRL.free} more` : `atch a short ad to clear the ${FLOAT ? 'bottom' : 'top'} of the jar`);
+    if (SWIRL) swirlSummary();
     showNextSetProgress();
     if (reason === 'full' || reason === 'time') {
         Sound.play('gameOver');
@@ -1574,7 +1587,7 @@ function dropFruit() {
     Sound.play('drop', currentTier);   // (higher and lighter for a small gem, lower for a heavy one)
     Haptics.play('drop', currentTier);
     if (UNDO_HERE) lastDrop = snapshot();   // the Undo booster can take this drop back
-    if (++dropsWithoutMerge > COMBO_BREAK) combo = 0;
+    if (++dropsWithoutMerge > COMBO_BREAK && !SWIRL) combo = 0;   // (a swirl: the combo ends with a drop that misses its like, THE SWIRL)
 
     if (TWINS) dropTwins();
     else {
@@ -1621,7 +1634,7 @@ const SET_HINT = FLOAT ? ['floatTold', 'Zero gravity: these gems float up!']
     : RUBBER ? ['told.rubber', 'Rubber: everything bounces!']
     : BLOCKS ? ['told.blocks', 'Blocks: they fall straight and never roll!']
     : WIRES ? ['told.wires', 'Touching gems are wires: a spark finds its like!']
-    : SWIRL ? ['told.swirl', 'Each one circles a bigger one. Drop yours onto its like!']
+    : SWIRL ? ['told.seats', `The jar holds ${SWIRL.seats}. Merge to make room!`]
     : BEAT ? ['told.beat', 'Let go on the beat: alike gems hop together. Off it: apart!']
     : TWINS ? ['told.twins', TWINS.same ? 'Twins: every gem falls as a mirrored pair!' : 'Two different jewels fall at once, mirrored!']
     : CALL ? ['told.call', 'The same pets jump to your finger!'] : null;
@@ -1633,6 +1646,7 @@ function setHint() {
     let told = 0;
     try { told = +localStorage.getItem(key) || 0; localStorage.setItem(key, told + 1); } catch (e) {}
     if (told < 3) showToast(SET_HINT[1]);
+    else if (SWIRL && swirlFound > 0 && swirlFound < TIERS.length - 1) showToast(`Your best: ${kindName(swirlFound)}. Can you beat it?`);
 }
 
 // --- MERGING ---
@@ -1680,8 +1694,12 @@ function mergeGems(bodyA, bodyB, at) {
     bodyB.isMerging = true;
 
     const mergedTier = bodyA.tier + 1;
-    combo++;
+    // (a swirl: the combo counts the player's own drops, an item onto its like or right beside it: THE SWIRL)
+    const counts = !SWIRL || swirlDirect || !!(bodyA.meeting || bodyB.meeting);
+    if (counts) combo++;
+    if (counts && SWIRL) dangerTimer = 0;   // (...and with too many in the jar, such a merge starts the countdown again)
     dropsWithoutMerge = 0;
+    const shown = counts ? combo : 0;   // the combo this merge shows and sounds
     const beat = !!BEAT && (bodyA.onBeat || bodyB.onBeat);   // (one of them was dropped on the beat)
     const points = addScore(mergedTier, beat ? BEAT.times : 1);
     // made from a gem a Gem Mine stage started with: counts for the stage, not for gem sets or quests
@@ -1690,20 +1708,20 @@ function mergeGems(bodyA, bodyB, at) {
     if (!seeded) countForNextSet(mergedTier);
     emitGame('merge', mergedTier, points, combo, seeded);
     if (ERUPT) addHeat(mergedTier + 1);
-    if (SWIRL) swirlGrew(swirlMerges + 1, mergedTier);
+    if (SWIRL) { swirlGrew(swirlMerges + 1, mergedTier); swirlMade(mergedTier); }
 
     const midX = at ? at.x : (bodyA.position.x + bodyB.position.x) / 2;
     const midY = at ? at.y : (bodyA.position.y + bodyB.position.y) / 2;
     if (MINE) Mine.onMerge(midX, midY, mergedTier, bodyA, bodyB);   // goals, and the crates it touches
     showPop(midX, midY, points);
     if (beat) { FX.onBeat(midX, midY - TIERS[mergedTier] - 16, `×${BEAT.times}`); Sound.play('beatHit', 1); }
-    FX.merge(midX, midY, TIERS[mergedTier], combo);
+    FX.merge(midX, midY, TIERS[mergedTier], shown);
     Sound.play('pop', mergedTier);
-    if (combo >= 2) Sound.play('combo', combo - 2);
-    Haptics.play('merge', mergedTier, combo);
+    if (shown >= 2) Sound.play('combo', shown - 2);
+    Haptics.play('merge', mergedTier, shown);
     // the praise word, its voice and its buzz come together; the narrator says one line at a time,
     // so in a fast chain a word may wait for the one before it to finish (see Sound)
-    const level = praiseFor(combo);
+    const level = counts ? praiseFor(combo) : undefined;
     if (mergedTier === TIERS.length - 1) Sound.play('maxMerge', () => { FX.praise(4, true); Haptics.play('maxMerge'); });
     else if (level !== undefined) Sound.play('praise', level, () => { FX.praise(level); Haptics.play('praise', level); });
 
@@ -1724,6 +1742,16 @@ function mergeGems(bodyA, bodyB, at) {
 // on: orbits within orbits, like moons round planets round a sun. Each item keeps exactly to its place on its
 // orbit and nothing pushes anything, so its path through the jar is a loop upon a loop: a rosette, a rounded
 // triangle, an oval... (the law says which), and the faint trail it leaves draws that figure.
+//
+// THE SEATS. The jar holds SWIRL.seats items, and that is the whole of how a game is lost. Every item in the
+// jar takes one seat, whatever its size; a merge gives one back. It is on show three ways: the wall of the jar
+// lights one segment for each item, from the bottom up both sides to the mouth (FX.seats); a counter beside the
+// mouth says it in numbers (9/12); and the orbits swell with every seat taken, to reach the wall when all are.
+// With more items than seats the jar is over full: a countdown runs in the middle of it (3, 2, 1), and the jar
+// is full when it ends. A merge that brings the number back down in time stops it, and every merge the player's
+// own drop makes meanwhile starts it again, so a full jar can be played out of. Two items that are coming
+// together take one seat between them. Keep Going takes the SWIRL.free smallest items out.
+//
 // Nothing is drawn into anything. Items merge when two alike touch, and that is all:
 //  - An item that is let go falls straight in through the mouth of the jar until it touches an item, or has
 //    passed them all. On its like, the two merge. Otherwise it stays in the jar and circles the nearest bigger
@@ -1736,8 +1764,14 @@ function mergeGems(bodyA, bodyB, at) {
 // Round one item the bigger kinds circle close in and the smaller ones further out, as many on an orbit as fit
 // round it, each with room for all that circles it. When there is no more room round an item, the next one
 // circles the item that one circles, and so on down to the one in the middle: a full jar is rings round the
-// middle. An item for which there is no room anywhere is left out: it waits beside the mouth, and the jar is
-// full when one has waited there for 3 seconds (a merge that makes room lets it in).
+// middle. No item is ever left out: if the seats hold more than there is room for, the orbits are drawn closer.
+//
+// The combo counts the player's own drops here: a drop that meets its like (as it falls in, or right beside it
+// on its orbit) adds one, a drop that misses a like that was there ends it, and the merges that follow by
+// themselves leave it as it is. A level made for the first time ever is shown with its name and a line about
+// it, and the strip along the top of the board shows every level: made in this game, made before, or not yet
+// known.
+//
 // Every merge changes the law of the orbits (LAWS: which way each orbit goes, how many times a moon goes round
 // while its planet goes round once, the shape of the orbits), and after the last they come again the other way
 // round. The first SWIRL.chaos merges of a game the orbits are wild: the items stray from their places and go
@@ -1746,13 +1780,16 @@ function mergeGems(bodyA, bodyB, at) {
 // the usual kinds. The laws follow the merges and nothing else: no chance in them (the wild straying is a fixed
 // figure too), and nothing follows how the player is doing.
 let swirlStep = 0, figure = -1, figureWas = -1, figureSince = 0;   // the law the orbits follow (the merges it stands for), the one before, since when
-let swirlMix = 1;        // how far the orbits have gone from the law before to this one (0 to 1)
-let swirlSeen = '';      // the items in the jar (and the kinds that are dropped) the orbits were last worked out for
-let swirlOrder = [];     // the items in the jar, each after the one it circles
-let swirlRings = [];     // the orbits: the items on each
-let swirlLoose = 1;      // how much of a law's shape the orbits take (1: all of it, 0: plain circles, the jar is tight)
-let swirlStray = 0;      // how far a wild item strays from its place, px (the orbits are laid out with room for it)
-let swirlLeft = 0;       // how many items are left out (no room for them in the jar)
+let swirlMix = 1;          // how far the orbits have gone from the law before to this one (0 to 1)
+let swirlSeen = '';        // the items in the jar (and the kinds that are dropped) the orbits were last worked out for
+let swirlOrder = [];       // the items in the jar, each after the one it circles
+let swirlRings = [];       // the orbits: the items on each
+let swirlLoose = 1;        // how much of a law's shape the orbits take (1: all of it, 0: plain circles, there is no room for more)
+let swirlStray = 0;        // how far a wild item strays from its place, px (the orbits are laid out with room for it)
+let swirlSqueeze = 1;      // under 1: there are more items than there is room for, and every orbit is drawn in this much
+let swirlCount = 0;        // how many items are in the jar: the seats taken
+let swirlWas = -1;         // ...and how many there were a step ago (-1: not counted yet)
+let swirlDirect = false;   // the merge being made is of an item onto its like as it fell in
 // The laws, in the order the merges bring them:
 //   way(j): which way orbit j round the middle goes (j: 0 the innermost; 1 or -1),
 //   quick(j): ...and how fast (x the usual; left out: 1),
@@ -1776,6 +1813,11 @@ const LAWS = [
     { way: j => j % 2 ? -1 : 1, quick: j => [1, 0.6, 1.5][j % 3], times: (d, j) => [2, -3, 3, -2][(d + j) % 4] },        // fast and slow: every orbit its own figure
     { way: j => 1,              times: (d, j) => -4, shape: (a, t) => 1.08 + 0.08 * Math.sin(2 * a + t * 0.03) }         // a ripple round the orbits: rounded pentagons
 ];
+// bulge: how far a law's shape takes an orbit out at the most, above its nearest (0: its orbits are circles)
+LAWS.forEach(L => {
+    L.bulge = 0;
+    if (L.shape) { for (let a = 0; a < 64; a++) for (let t = 0; t < 64; t++) L.bulge = Math.max(L.bulge, L.shape(a * Math.PI / 32, t * 53) - 1); L.bulge += 0.01; }
+});
 // what the orbits of a game that has had m merges are like: [how much order there is in them (under 1: still
 // wild), the law, and which way round it is taken (1, or -1 the second time through the laws)]
 function patternOf(m) {
@@ -1825,14 +1867,16 @@ function swirlReach(suns, kids, gap, plan) {
 // b.orbit: { round: the item it circles (null: the middle of the jar), deep: how many orbits out from the middle
 // it is, ring: which orbit of that item (0: the innermost), near: how far from that item's middle the orbit is at
 // its nearest, at: the angle it is at on it, sys / wide: how far it reaches with all that circles it, and the
-// angle that takes up on the orbit, lone: it is the one biggest item, which holds the middle, come: the item it
-// is coming to (two of the biggest kind), left: there is no room for it (slot: where it waits), meet: its like on
-// the orbit that it is coming together with, ex / ey: how far it still is from its place }.
+// angle that takes up on the orbit, out: how far from the middle of the jar its orbits can take its middle, lone:
+// it is the one biggest item, which holds the middle, come: the item it is coming to (two of the biggest kind),
+// meet: its like on the orbit that it is coming together with, ex / ey: how far it still is from its place,
+// wa / wb: how fast it goes round by the law and by the one before, nx / ny: where it will be after this step }.
 // The bigger items are placed first. Each goes to the first of these that has room for it: (a kind that is not
 // dropped) the item its like circles; the item it circles already; the other bigger items, the nearest first (a
 // big one counts as nearer by its size). Room: with it there, everything still fits inside the wall of the jar.
+// Then the room between the orbits is set by the seats: the fuller the jar, the further out the orbits reach.
 function swirlPlan(items) {
-    const given = swirlDrops(), [order] = patternOf(swirlMerges);
+    const given = swirlDrops(), [order, law] = patternOf(figure), bulge = Math.max(LAWS[law].bulge, LAWS[patternOf(figureWas)[1]].bulge);
     const sorted = items.slice().sort((p, q) => q.tier - p.tier || p.id - q.id), top = sorted[0].tier;
     let suns = sorted.filter(b => b.tier === top), comers = [];
     if (top >= given && suns.length > 1) {   // two of the biggest kind, which is not dropped: one holds the middle, the other comes to it
@@ -1840,13 +1884,14 @@ function swirlPlan(items) {
         comers = suns.filter(b => b !== mid); suns = [mid];
     }
     const off = (p, q) => Math.hypot(p.position.x - q.position.x, p.position.y - q.position.y) - TIERS[q.tier];   // how far p is from q's edge
-    let kids, home, out, gap, stray;
+    let kids, home, gap, stray, limit, fits;
     for (stray of order < 1 ? [SWIRL.wander * (1 - order), 0] : [0]) {   // (wild orbits are laid out with room to stray; if that does not fit, without)
-        const limit = SWIRL.ring - SWIRL.edge - 2 * stray, first = new Map();
-        gap = SWIRL.gap + 2 * stray; kids = new Map(suns.map(b => [b, []])); home = new Map(); out = [];
+        const first = new Map();
+        limit = SWIRL.ring - SWIRL.edge - 2 * stray; gap = SWIRL.gap + 2 * stray;
+        kids = new Map(suns.map(b => [b, []])); home = new Map(); fits = true;
         for (const b of sorted) {
             if (b.tier === top) continue;
-            const was = b.orbit && !b.orbit.left ? b.orbit.round : null, lead = b.tier >= given ? first.get(b.tier) : null;
+            const was = b.orbit ? b.orbit.round : null, lead = b.tier >= given ? first.get(b.tier) : null;
             const want = [];
             if (lead) want.push(home.get(lead));
             if (was && was.tier > b.tier && kids.has(was) && !want.includes(was)) want.push(was);
@@ -1857,36 +1902,49 @@ function swirlPlan(items) {
                 if (swirlReach(suns, kids, gap) <= limit) { to = c; break; }
                 kids.get(c).pop();
             }
-            if (!to) { out.push(b); continue; }
+            if (!to) {   // no room for it anywhere: round the middle all the same (the orbits are drawn closer, below)
+                fits = false;
+                to = suns.reduce((p, q) => off(b, q) < off(b, p) ? q : p);
+                kids.get(to).push(b);
+            }
             home.set(b, to); kids.set(b, []);
             if (b.tier >= given && !first.has(b.tier)) first.set(b.tier, b);
         }
-        if (!out.length) break;
+        if (fits) break;
+    }
+    // the room between the orbits: the widest that keeps all of it within `most` px of the middle
+    const widest = (lo, hi, most) => { for (let k = 0; k < 12; k++) { const g = (lo + hi) / 2; if (swirlReach(suns, kids, g) <= most) lo = g; else hi = g; } return lo; };
+    if (!fits) gap = swirlReach(suns, kids, 0) > limit ? 0 : widest(0, gap, limit);   // more than there is room for: less room between them, down to none
+    else {   // room to spare: the orbits swell with the seats taken, and reach the wall (shape and all) when every seat is
+        const aim = limit * (SWIRL.swell + (1 - SWIRL.swell) * Math.min(1, items.length / SWIRL.seats)) / (1 + bulge);
+        if (swirlReach(suns, kids, gap) < aim) gap = widest(gap, SWIRL.far, aim);
     }
     const plan = new Map(), reach = swirlReach(suns, kids, gap, plan), rings = new Map(), fresh = new Set();
     swirlStray = stray;
-    swirlLoose = Math.max(0, Math.min(1, ((SWIRL.ring - SWIRL.edge - 2 * stray) / reach - 1) / 0.3));
-    swirlLeft = out.length;
+    swirlLoose = bulge ? Math.max(0, Math.min(1, (limit / reach - 1) / bulge)) : 0;
+    swirlSqueeze = 1;
     swirlOrder = [];
-    const blank = b => ({ round: null, deep: 0, ring: 0, near: 0, at: 0, sys: TIERS[b.tier], wide: 0, lone: false, come: null, left: false, slot: 0, meet: null,
+    const blank = b => ({ round: null, deep: 0, ring: 0, near: 0, at: 0, sys: TIERS[b.tier], wide: 0, lone: false, come: null, meet: null, out: 0,
         ex: 0, ey: 0, wa: 0, wb: 0, nx: b.position.x, ny: b.position.y });
     const put = (b, round, deep) => {
         const o = b.orbit, [ring, near, sys, wide] = plan.get(b), lone = !round && suns.length === 1;
-        const same = !!o && !o.left && !o.come && !o.lone && !lone && o.round === round;   // it circles what it circled: it keeps its angle
+        const same = !!o && !o.come && !o.lone && !lone && o.round === round;   // it circles what it circled: it keeps its angle
         const cx = round ? round.position.x : SWIRL.x, cy = round ? round.position.y : SWIRL.y;
-        b.orbit = Object.assign(blank(b), { round, deep, ring, near, sys, wide, lone, at: same ? o.at : Math.atan2(b.position.y - cy, b.position.x - cx), meet: same ? o.meet : null });
+        b.orbit = Object.assign(blank(b), { round, deep, ring, near, sys, wide, lone, out: (round ? round.orbit.out : 0) + near,   // (out: how far from the middle its orbits can take it)
+            at: same ? o.at : Math.atan2(b.position.y - cy, b.position.x - cx), meet: same ? o.meet : null });
         if (!same) fresh.add(b);
         if (!lone) { const key = (round ? round.id : 0) + '/' + ring; if (!rings.has(key)) rings.set(key, []); rings.get(key).push(b); }
         swirlOrder.push(b);
+        if (b.orbit.out > 0) swirlSqueeze = Math.min(swirlSqueeze, (limit - TIERS[b.tier]) / b.orbit.out);
         for (const c of kids.get(b)) put(c, b, deep + 1);
     };
     suns.forEach(b => put(b, null, suns.length === 1 ? 0 : 1));
+    if (swirlSqueeze < 1) swirlOrder.forEach(b => { b.orbit.near *= swirlSqueeze; });   // (still more than fits: every orbit drawn in, so that nothing is outside the wall)
     if (suns.length > 1) {   // (the one that held the middle until now has no side of its own yet: opposite the others)
         const mid = suns.find(b => Math.hypot(b.position.x - SWIRL.x, b.position.y - SWIRL.y) < 2), other = suns.find(b => b !== mid);
         if (mid) mid.orbit.at = other.orbit.at + Math.PI;
     }
     comers.forEach(b => { b.orbit = Object.assign(blank(b), { come: suns[0] }); swirlOrder.push(b); });
-    out.sort((p, q) => p.id - q.id).forEach((b, k) => { b.orbit = Object.assign(blank(b), { left: true, slot: k }); swirlOrder.push(b); });
     swirlRings = [...rings.values()];
     for (const ring of swirlRings) {
         // a new one right by its like on the orbit: the two come together
@@ -1922,7 +1980,6 @@ function swirlPlan(items) {
         const [px, py] = swirlPlace(b, c ? c.position.x : SWIRL.x, c ? c.position.y : SWIRL.y);
         o.ex = b.position.x - px; o.ey = b.position.y - py;
     }
-    board.classList.toggle('full', swirlLeft > 0);   // (the wall of the jar glows red: index.html)
 }
 // how far out item b's orbit is where it is now (x its nearest): the law's shape, as far as there is room for it
 function swirlOut(b) {
@@ -1934,21 +1991,19 @@ function swirlOut(b) {
 // the place of item b (px), given where the item it circles (or is coming to) is
 function swirlPlace(b, cx, cy) {
     const o = b.orbit;
-    if (o.left) {   // left out: beside the mouth, left and right in turn (a big one: far enough in to be seen)
-        const side = Math.max(SWIRL.wait, TIERS[b.tier] + 6);
-        return [o.slot % 2 ? GAME_WIDTH - side : side, Math.max(96, TIERS[b.tier] + 8) + Math.floor(o.slot / 2) * 84];
-    }
     if (o.come) return [cx, cy];
     let x = SWIRL.x, y = SWIRL.y;
     if (!o.lone) { const far = o.near * swirlOut(b); x = cx + far * Math.cos(o.at); y = cy + far * Math.sin(o.at); }
     if (swirlStray) { const [sx, sy] = strayOf(b, swirlStep); x += swirlStray * sx; y += swirlStray * sy; }
-    return [x, y];
+    // (whatever the orbits ask, no place is outside the wall: a moon of a wild planet could stray there)
+    const dx = x - SWIRL.x, dy = y - SWIRL.y, far = Math.hypot(dx, dy), most = SWIRL.ring - SWIRL.edge - TIERS[b.tier];
+    return far > most && far > 0 ? [SWIRL.x + dx * Math.max(0, most) / far, SWIRL.y + dy * Math.max(0, most) / far] : [x, y];
 }
 // how fast (a step) an item goes round its orbit by law L: an orbit round the middle by its size (a small one is
 // quicker), a moon as many times its planet's turn as the law says; never faster than SWIRL.most and SWIRL.spin
 function swirlTurn(L, turned, o, planet) {
     const w = o.deep === 1 ? turned * L.way(o.ring) * (L.quick ? L.quick(o.ring) : 1) * SWIRL.turn / (o.near + SWIRL.soft) : L.times(o.deep, o.ring) * planet;
-    const most = Math.min(SWIRL.spin, SWIRL.most / o.near);
+    const most = Math.min(SWIRL.spin, SWIRL.most / Math.max(1, o.near));
     return Math.max(-most, Math.min(most, w));
 }
 // a merge (or a saved game coming back): the game has had m merges and its biggest item so far is of level top + 1
@@ -1958,6 +2013,85 @@ function swirlGrew(m, top) {
     swirlTop = Math.max(swirlTop, top);
     if (swirlDrops() !== before && !isGameOver) showToast(swirlDrops() === 2 ? 'Bigger ones now: 1s and 2s!' : 'Now any small one can come!');
 }
+
+// What the player sees of it (index.html): the counter of the seats beside the mouth, the countdown in the middle
+// of the jar, the strip of every level along the top, and the card of a level made for the first time ever.
+const KIND = MODES[SKIN ? SKIN.id : MODE];   // (its names and a line about each, when the set has them: MODES)
+const FOUND_KEY = `${GAME.id}.found.${SKIN ? SKIN.id : MODE}`;
+let swirlFound = 0;   // the highest level ever made in this set (0: level 1), kept from game to game
+let swirlNews = 0;    // ...and how many levels this game has made for the first time ever
+const swirlHud = SWIRL ? (() => {
+    try { swirlFound = Math.max(0, Math.min(TIERS.length - 1, +localStorage.getItem(FOUND_KEY) || 0)); } catch (e) {}
+    const make = (id, html = '') => { const el = document.createElement('div'); el.id = id; el.innerHTML = html; return board.appendChild(el); };
+    const hud = { chip: make('seat-chip'), clock: make('seat-clock'), card: make('atom-new'), shown: '', clockWas: 0,
+        strip: make('atom-strip', SPRITES.map(s => `<i><b style="background-image: url('${s}')"></b></i>`).join('')) };
+    hud.card.addEventListener('animationend', () => hud.card.classList.remove('show'));   // (the card has gone again)
+    // --u: one px of the game's 450 as it is on this screen, so that what is written on the board is as big as the board
+    const fit = () => board.style.setProperty('--u', `${board.clientWidth / GAME_WIDTH}px`);
+    fit(); window.addEventListener('resize', fit);
+    return hud;
+})() : null;
+const kindName = tier => (KIND.names && KIND.names[tier]) || `Level ${tier + 1}`;
+// the highest level this game has come to (in Gem Rush every kind that is dropped is there from the start)
+const swirlLit = () => Math.max(swirlTop, RUSH ? DROPS - 1 : 0);
+// the countdown while there are more items than seats (3, 2, 1; 0: there are not)
+const swirlClock = () => swirlCount > SWIRL.seats && !isGameOver ? Math.max(1, Math.min(3, Math.ceil((SWIRL.grace + 1 - dangerTimer) / (SWIRL.grace / 3)))) : 0;
+function swirlShow() {
+    const free = SWIRL.seats - swirlCount, clock = swirlClock(), lit = swirlLit();
+    const now = [swirlCount, clock, lit, swirlFound].join();
+    if (now === swirlHud.shown) return;
+    swirlHud.shown = now;
+    swirlHud.chip.textContent = `${swirlCount}/${SWIRL.seats}`;
+    swirlHud.chip.className = free < 0 ? 'over' : free === 0 ? 'last' : free <= 2 ? 'warn' : '';
+    board.classList.toggle('full', free < 0);   // (the wall of the jar glows red: index.html)
+    if (clock !== swirlHud.clockWas) {
+        swirlHud.clockWas = clock;
+        swirlHud.clock.classList.remove('show');
+        if (clock) {
+            swirlHud.clock.textContent = clock;
+            void swirlHud.clock.offsetWidth;   // (the number pops again)
+            swirlHud.clock.classList.add('show');
+            Sound.play('count', clock);
+            Haptics.play('land', 6, 1);
+        }
+    }
+    [...swirlHud.strip.children].forEach((el, k) => {
+        el.className = (k <= lit ? 'made' : k <= swirlFound ? 'known' : 'unknown') + (k === lit ? ' top' : '') + (k === lit + 1 ? ' next' : '');
+    });
+}
+// an item of level tier + 1 has been made: if it is the first ever, its card comes up, with its name and a line about it
+function swirlMade(tier) {
+    if (tier <= swirlFound) return;
+    swirlFound = tier; swirlNews++;
+    try { localStorage.setItem(FOUND_KEY, tier); } catch (e) {}
+    const fact = KIND.facts && KIND.facts[tier];
+    swirlHud.card.innerHTML = `<img src="${SPRITES[tier]}" alt=""><span><b>NEW! ${kindName(tier)}</b>${fact ? `<i>${fact}</i>` : ''}</span>`;
+    swirlHud.card.classList.remove('show');
+    void swirlHud.card.offsetWidth;
+    swirlHud.card.classList.add('show');
+    Sound.play('found');
+    Haptics.play('praise', 2);
+    emitGame('discover', tier);
+}
+// the game is over: what it came to, and what comes next (a line on the game over card)
+function swirlSummary() {
+    let el = document.getElementById('go-atoms');
+    if (!el) { el = document.createElement('div'); el.id = 'go-atoms'; const after = document.getElementById('go-new'); after.parentNode.insertBefore(el, after.nextSibling); }
+    const lit = swirlLit(), all = swirlFound >= TIERS.length - 1;
+    // (what it says under the name: something new was found; or the best was matched, one merge short of something new; or how far the best is)
+    const line = swirlNews ? `New! ${swirlFound + 1} of ${TIERS.length} found` + (all ? ': all of them!' : '')
+        : all ? `All ${TIERS.length} found. Beat your best score!`
+        : lit >= swirlFound ? 'Your best again. One more merge for a new one!'
+        : `${swirlFound + 1} of ${TIERS.length} found · your best: <b>${kindName(swirlFound)}</b>`;
+    el.innerHTML = `<img src="${SPRITES[lit]}" alt=""><span>You made <b>${kindName(lit)}</b><i>${line}</i></span>`;
+    el.classList.toggle('new', swirlNews > 0);
+}
+// a drop that did not meet its like, though one was in the jar: the combo is over
+function swirlMissed() {
+    if (combo >= 2) FX.onBeat(dropX, spawnY(0) + 60, 'MISS', true);
+    combo = 0;
+}
+
 if (SWIRL) Events.on(engine, 'beforeUpdate', () => {
     swirlStep++;
     const inWorld = () => Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.isMerging);
@@ -1970,14 +2104,18 @@ if (SWIRL) Events.on(engine, 'beforeUpdate', () => {
             let like = null, hit = null, more = false;
             for (const c of there) {
                 if (c.isMerging) continue;
-                const alike = c.tier === b.tier && b.tier < TIERS.length - 1;
-                if (c.orbit && c.orbit.left && !alike) continue;   // (one that waits beside the mouth is not in the way)
-                if (Math.hypot(c.position.x - b.position.x, c.position.y - b.position.y) < b.currentRadius + c.currentRadius) { if (alike) like = like || c; else hit = hit || c; }
+                if (Math.hypot(c.position.x - b.position.x, c.position.y - b.position.y) < b.currentRadius + c.currentRadius) {
+                    if (c.tier === b.tier && b.tier < TIERS.length - 1) like = like || c; else hit = hit || c;
+                }
                 if (c.position.y + c.currentRadius > b.position.y - b.currentRadius) more = true;   // (it has not passed this one yet)
             }
             const far = Math.hypot(b.position.x - SWIRL.x, b.position.y - SWIRL.y) + b.currentRadius, inside = far < SWIRL.ring - 2;
-            if (like) { landed(b, SWIRL.drop); mergeGems(b, like); }
-            else if (hit || (inside && !more) || (!inside && b.position.y > SWIRL.y)) { landed(b, hit ? SWIRL.drop : 3); there.push(b); }
+            if (like) { landed(b, SWIRL.drop); swirlDirect = true; try { mergeGems(b, like); } finally { swirlDirect = false; } }
+            else if (hit || (inside && !more) || (!inside && b.position.y > SWIRL.y)) {
+                landed(b, hit ? SWIRL.drop : 3);
+                b.fell = swirlStep; b.hadLike = there.some(c => c.tier === b.tier && !c.isMerging);   // (was its like in the jar at all?)
+                there.push(b);
+            }
             else Body.setVelocity(b, { x: 0, y: SWIRL.drop });
         }
     }
@@ -1992,8 +2130,29 @@ if (SWIRL) Events.on(engine, 'beforeUpdate', () => {
     if (seen !== swirlSeen) {
         swirlSeen = seen;
         if (inJar.length) swirlPlan(inJar);
-        else { swirlOrder = []; swirlRings = []; swirlLeft = 0; board.classList.remove('full'); }
+        else { swirlOrder = []; swirlRings = []; }
     }
+    // a drop that has just come to rest: right by its like (they are coming together: it counts for the combo
+    // when they meet), or not, though its like was in the jar (the combo is over); with no like there, nothing
+    for (const b of inJar) {
+        if (b.fell === swirlStep) { if (b.orbit && b.orbit.meet) b.meeting = true; else if (b.hadLike) swirlMissed(); }
+        if (b.meeting && !(b.orbit && b.orbit.meet && !b.orbit.meet.isMerging && inJar.includes(b.orbit.meet))) b.meeting = false;   // (its like is gone)
+    }
+    // the seats: one for each item in the jar (two that are coming together take one between them). A seat taken
+    // ticks, higher the fuller the jar is; the last ones say so
+    swirlCount = inJar.filter(b => !b.meeting).length;
+    if (swirlCount !== swirlWas) {
+        const free = SWIRL.seats - swirlCount;
+        if (swirlWas >= 0 && !isGameOver) {
+            if (swirlCount > swirlWas) {
+                Sound.play('seat', Math.min(1, swirlCount / SWIRL.seats));
+                if (free === 1) FX.onBeat(SWIRL.x, 108, 'ROOM FOR 1 MORE', true);
+                else if (free === 0) { FX.onBeat(SWIRL.x, 108, 'NO ROOM LEFT!', true); Sound.play('lastSeat'); }
+            } else if (swirlWas > SWIRL.seats && free >= 0) { FX.onBeat(SWIRL.x, SWIRL.y - 70, 'SAVED!'); Sound.play('saved'); }
+        }
+        swirlWas = swirlCount;
+    }
+    swirlShow();
     // along each orbit: the items spread out evenly, and those that are to meet close up
     for (const ring of swirlRings) {
         const n = ring.length;
@@ -2006,15 +2165,14 @@ if (SWIRL) Events.on(engine, 'beforeUpdate', () => {
             let from = i, to = i, k = 0;   // the run of items closing up that it is in: the gaps behind and ahead of the whole run
             while (closes[(from + n - 1) % n] && k++ < n) from = (from + n - 1) % n;
             for (k = 0; closes[to] && k++ < n;) to = (to + 1) % n;
-            const close = SWIRL.close;
-            return SWIRL.spread * (free[to] - free[(from + n - 1) % n]) / 2 + (closes[i] ? close : 0) - (closes[(i + n - 1) % n] ? close : 0);
+            return SWIRL.spread * (free[to] - free[(from + n - 1) % n]) / 2 + (closes[i] ? SWIRL.close : 0) - (closes[(i + n - 1) % n] ? SWIRL.close : 0);
         });
         ring.forEach((b, i) => { b.orbit.at += turn[i]; });
     }
     // every item to its place: the one it circles first
     for (const b of swirlOrder) {
         const o = b.orbit, c = o.come || o.round, p = o.round ? o.round.orbit : null;
-        if (o.left || o.come || o.lone) o.wa = o.wb = 0;
+        if (o.come || o.lone) o.wa = o.wb = 0;
         else {
             o.wa = swirlTurn(LAWS[law], turned, o, p ? p.wa : 0);
             o.wb = swirlMix < 1 ? swirlTurn(LAWS[lawWas], turnedWas, o, p ? p.wb : 0) : o.wa;
@@ -2047,8 +2205,11 @@ if (SWIRL) Events.on(engine, 'beforeUpdate', () => {
         }
     }
 });
-if (SWIRL && SWIRL.trail) FX.trails(() => Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.isMerging && !b.isDropping && b.orbit && !b.orbit.left)
-    .map(b => [b.id, b.position.x, b.position.y, b.tier]), SWIRL.trail);
+if (SWIRL) {
+    FX.seats(() => [swirlCount, SWIRL.seats, SWIRL.x, SWIRL.y, SWIRL.ring, SWIRL.mouth]);
+    if (SWIRL.trail) FX.trails(() => Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.isMerging && !b.isDropping && b.orbit)
+        .map(b => [b.id, b.position.x, b.position.y, b.tier]), SWIRL.trail);
+}
 
 // --- THE BEAT --- (a set with beat in GAME.skins, the Neon Nights)
 // The jar pulses to a beat: the music's own when a song plays (Sound.beat knows each song's), a steady one of
@@ -2302,9 +2463,11 @@ function revive() {
     revives++;
     lastDrop = null;   // (nothing to undo: the drop that filled the jar is gone)
     const clearAbove = DANGER_Y + 130;   // everything reaching into the top part of the jar (floating: the bottom part)
-    const inThere = b => SWIRL ? b.position.y < SWIRL.y - SWIRL.ring * 0.3   // (a round jar: all whose middle is in its top part, and the ones left out beside the mouth)
-        : FLOAT ? b.bounds.max.y > GAME_HEIGHT - clearAbove : b.bounds.min.y < clearAbove;
-    Composite.allBodies(engine.world).filter(b => (b.tier !== undefined || b.crate || b.cinder) && inThere(b)).forEach(b => {
+    const inThere = b => FLOAT ? b.bounds.max.y > GAME_HEIGHT - clearAbove : b.bounds.min.y < clearAbove;
+    // (a round jar: its smallest items, SWIRL.free of them, the newest first among alike: that many seats are free again)
+    const out = SWIRL ? Composite.allBodies(engine.world).filter(b => b.tier !== undefined).sort((p, q) => p.tier - q.tier || q.id - p.id).slice(0, SWIRL.free)
+        : Composite.allBodies(engine.world).filter(b => (b.tier !== undefined || b.crate || b.cinder) && inThere(b));
+    out.forEach(b => {
         if (b.crate) { Mine.breakCrate(b); return; }   // (a Gem Mine crate up there counts as broken)
         if (b.cinder) { breakCinder(b, false); return; }
         FX.merge(b.position.x, b.position.y, TIERS[b.tier], 0);
@@ -2893,7 +3056,7 @@ function renderSets() {
             sk.rubber && '🏀 Rubber (not in the Gem Mine): everything bounces a few times before it lies still',
             sk.blocks && '🧱 Blocks (not in the Gem Mine): square blocks that fall straight down and never roll',
             sk.glitch && '👾 Glitch (not in the Gem Mine): at every merge a gem vanishes and comes back somewhere else, at random',
-            sk.swirl && '🌀 The swirl (not in the Gem Mine): a round jar with no pile: each one circles a bigger one, orbits within orbits, and every merge changes how; nothing is drawn together; small ones first',
+            sk.swirl && '🌀 The swirl (not in the Gem Mine): a round jar that holds 12, each one circling a bigger one; merge to make room; every merge changes the orbits; small ones first',
             sk.wires && '⚡ Wired (not in the Gem Mine): a gem that lands sends a spark through the gems it touches to its like, and the two merge',
             sk.beat && '🎵 The beat (not in the Gem Mine): on every beat alike gems hop together if you let go on the beat (and its merge counts double), apart if you let go off it',
             sk.twins && (sk.twins.same ? '♛ Royal twins (not in the Gem Mine): every gem falls as a pair, mirrored left and right'

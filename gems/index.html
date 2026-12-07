@@ -140,10 +140,75 @@
             z-index: -1; pointer-events: none;
         }
         .trail-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
-        /* ...and its wall glows red while an item is left out (no room for it in the jar) */
+        /* THE SEATS: the jar holds a set number of items. Its wall glows red while there are more in it than that... */
         #board.swirl.full::before { border-color: #ff6b6b; border-top-color: transparent; animation: jar-full 0.45s ease-in-out infinite alternate; }
         @keyframes jar-full { from { box-shadow: inset 0 0 26px rgba(255, 90, 90, 0.35); } to { box-shadow: inset 0 0 46px rgba(255, 90, 90, 0.8); } }
-        #board.swirl #toast { top: 12%; }
+        /* (messages: under the strip of levels, and under the card of a new level while that is up; long ones wrap) */
+        #board.swirl #toast { top: 15.5%; width: max-content; max-width: 94%; white-space: normal; text-align: center; font-size: max(12px, calc(15 * var(--u, 1px))); }
+        #board.swirl:has(#atom-new.show) #toast { top: 24%; }
+        /* What is written on the board is sized in --u, one px of the game's 450 as it is on this screen (game.js)...
+           The counter beside the mouth says how many items are in the jar, of how many it holds: plain, amber when
+           two or fewer seats are free, red when none is, throbbing when there are too many... */
+        #seat-chip {
+            position: absolute; left: 2.5%; top: 16.5%; z-index: 12; pointer-events: none;
+            padding: 0 calc(11 * var(--u, 1px)); border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.3);
+            background: rgba(24, 12, 70, 0.6); color: white; font-weight: 800; font-size: max(11px, calc(17 * var(--u, 1px))); line-height: 1.45; letter-spacing: 0.5px;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        #seat-chip.warn { background: #b87a10; border-color: #ffd36b; }
+        #seat-chip.last { background: #c2382b; border-color: #ffa595; }
+        #seat-chip.over { background: #e02d1b; border-color: white; animation: seat-throb 0.4s ease-in-out infinite alternate; }
+        @keyframes seat-throb { to { transform: scale(1.16); } }
+        /* ...and a countdown runs in the middle of the jar while there are too many (3, 2, 1) */
+        #seat-clock {
+            position: absolute; left: 50%; top: 65%; z-index: 13; pointer-events: none; opacity: 0; transform: translate(-50%, -50%);
+            color: white; font-weight: 900; font-size: calc(128 * var(--u, 1px)); line-height: 1; text-shadow: 0 0 26px #ff3b3b, 0 5px 0 #7a0c0c;
+        }
+        #seat-clock.show { animation: clock-pop 0.78s ease-out forwards; }
+        @keyframes clock-pop {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); }
+            18% { opacity: 0.95; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0.6; transform: translate(-50%, -50%) scale(0.92); }
+        }
+        /* The strip of every level along the top of the board: made in this game (in colour, the highest one a little
+           bigger), made in an earlier game (pale), not known yet (a shadow with a question mark); the next one to
+           make has a ring round it */
+        #atom-strip { position: absolute; left: 2%; right: 2%; top: 1%; z-index: 12; display: flex; gap: 1.2%; pointer-events: none; }
+        #atom-strip i { position: relative; flex: 1; aspect-ratio: 1; border-radius: 50%; }
+        #atom-strip b { position: absolute; inset: 0; background: center / contain no-repeat; transition: filter 0.4s, opacity 0.4s, transform 0.3s; }
+        #atom-strip .known b { filter: grayscale(0.85); opacity: 0.5; }
+        #atom-strip .unknown b { filter: brightness(0) invert(1); opacity: 0.16; }
+        #atom-strip .unknown::after {
+            content: '?'; position: absolute; inset: 0; display: grid; place-items: center;
+            color: rgba(255, 255, 255, 0.75); font-style: normal; font-weight: 800; font-size: max(8px, calc(12 * var(--u, 1px)));
+        }
+        #atom-strip .top b { transform: scale(1.22); filter: drop-shadow(0 0 5px #fff6a8); }
+        #atom-strip .next { box-shadow: 0 0 0 2px rgba(255, 211, 107, 0.9); animation: next-ring 1s ease-in-out infinite alternate; }
+        @keyframes next-ring { to { box-shadow: 0 0 0 4px rgba(255, 211, 107, 0.2); } }
+        /* The card of a level made for the first time ever: its picture, its name and a line about it (over the strip) */
+        #atom-new {
+            position: absolute; left: 50%; top: 0.6%; z-index: 15; pointer-events: none; opacity: 0; transform: translate(-50%, -30px);
+            display: flex; align-items: center; gap: 8px; width: max-content; max-width: 96%; padding: 3px 14px 3px 8px;
+            border-radius: 16px; border: 3px solid white; background: linear-gradient(#fff8d6, #ffe08a); color: #4a2a00;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+        }
+        #atom-new img { width: max(30px, calc(40 * var(--u, 1px))); height: max(30px, calc(40 * var(--u, 1px))); object-fit: contain; }
+        #atom-new span { display: flex; flex-direction: column; text-align: left; }
+        #atom-new b { font-weight: 800; font-size: max(13px, calc(16 * var(--u, 1px))); line-height: 1.2; }
+        #atom-new i { font-style: normal; font-weight: 600; font-size: max(10.5px, calc(12 * var(--u, 1px))); line-height: 1.25; }
+        #atom-new.show { animation: atom-new 4.2s ease forwards; }
+        @keyframes atom-new {
+            0% { opacity: 0; transform: translate(-50%, -30px) scale(0.8); }
+            7% { opacity: 1; transform: translate(-50%, 0) scale(1.06); }
+            11%, 88% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -14px) scale(1); }
+        }
+        /* ...and on the game over card: what the game came to, and what comes next */
+        #go-atoms { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 2px; text-align: left; }
+        #go-atoms img { width: 46px; height: 46px; object-fit: contain; }
+        #go-atoms span { display: flex; flex-direction: column; font-weight: 700; font-size: 15px; line-height: 1.25; }
+        #go-atoms i { font-style: normal; font-weight: 600; font-size: 12px; line-height: 1.3; opacity: 0.8; }
+        #go-atoms.new i { opacity: 1; color: #d6336c; font-weight: 800; }
         /* a beat set (game.js THE BEAT, the Neon Nights): the jar glows on every beat (--pulse: 1 on the beat, then
            fading) and a ring closes in on the gem in hand (--ring: 1 just after a beat, 0 on the next); the ring is
            bright while letting go counts */

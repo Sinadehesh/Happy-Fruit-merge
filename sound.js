@@ -242,6 +242,22 @@ const Sound = (() => {
             sample('chime', { gain: 0.24, rate: semitones(strong ? 24 : 19), when: 0.07 });
             if (strong) sample('praise', { gain: 0.16, rate: semitones(7), when: 0.03 });
         },
+        // the seats (game.js THE SWIRL). seat: an item takes one, a soft tick that climbs as the jar fills (full: 0 to
+        // 1); lastSeat: none is left, two falling notes over a low thud; count: the countdown when there are too many
+        // (n: 3, 2, 1, the last one higher); saved: back down in time, a rising chord; found: a level made for the
+        // first time ever
+        seat(full) { sample('tap', { gain: 0.3 + 0.25 * full, rate: semitones(-4 + Math.round(full * 12)) }); },
+        lastSeat() {
+            sample('chime', { gain: 0.3, rate: semitones(-3) });
+            sample('chime', { gain: 0.3, rate: semitones(-8), when: 0.14 });
+            thump(140, 0.22, 0.2);
+        },
+        count(n) { thump(n === 1 ? 230 : 170, 0.17, 0.32); sample('tap', { gain: 0.55, rate: semitones(n === 1 ? 7 : 0) }); },
+        saved() { [0, 4, 7, 12].forEach((st, i) => sample('chime', { gain: 0.3, rate: semitones(st), when: i * 0.06 })); },
+        found() {
+            sample('fanfare', { gain: 0.4 });
+            [12, 16, 19].forEach((st, i) => sample('chime', { gain: 0.24, rate: semitones(st), when: 0.12 + i * 0.08 }));
+        },
         // let go off the beat (game.js BEAT): the jar goes out of tune: two low notes a semitone apart, sliding down
         offBeat() {
             const now = ac.currentTime;

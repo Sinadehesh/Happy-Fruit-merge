@@ -128,6 +128,38 @@ const FX = (() => {
     let trailsOf = null, trailFor = 0, trailCanvas = null, trailCtx = null, trailTick = 0;
     const trailsBy = new Map();   // id -> { tier, pts: [x, y, x, y, ...] } (the newest last)
     function trails(fn, seconds) { trailsOf = fn; trailFor = seconds; }
+    // The seats (game.js THE SWIRL): a function giving [how many items are in the jar, how many it holds, the middle
+    // of the jar (x, y), its size, how wide its mouth is (degrees either side of straight up)]. The wall of the jar is
+    // drawn as that many segments, lit one for each item from the bottom up both sides to the mouth: aqua, amber when
+    // two or fewer are free, red when none is (throbbing when there are too many); a segment flashes as it lights.
+    // On the trails' canvas, over the wall and under the items.
+    let seatsOf = null, seatsWas = 0, seatFlash = 0;
+    function seats(fn) { seatsOf = fn; }
+    function drawSeats(now, dt) {
+        let s;
+        try { s = seatsOf(); } catch (e) { return; }
+        const [count, n, x, y, ring, mouth] = s, c = trailCtx;
+        const from = (mouth - 90) * Math.PI / 180, each = (360 - 2 * mouth) * Math.PI / 180 / n, pad = Math.min(0.03, each * 0.12);
+        // (the order they light in: the nearest to the bottom first)
+        const order = Array.from({ length: n }, (_, i) => i).sort((p, q) => Math.abs(p + 0.5 - n / 2) - Math.abs(q + 0.5 - n / 2) || p - q);
+        if (count > seatsWas) seatFlash = 1;
+        seatsWas = count;
+        seatFlash = Math.max(0, seatFlash - dt * 2.5);
+        const free = n - count, colour = free <= 0 ? '#ff5a5a' : free <= 2 ? '#ffd04a' : '#7de8ff';
+        c.save();
+        c.lineCap = 'round';
+        order.forEach((i, k) => {
+            const lit = k < count;
+            c.beginPath(); c.arc(x, y, ring, from + i * each + pad, from + (i + 1) * each - pad);
+            c.lineWidth = 6;
+            c.globalAlpha = lit && free < 0 ? 0.7 + 0.3 * Math.sin(now / 80) : 1;
+            c.strokeStyle = lit ? colour : 'rgba(255, 255, 255, 0.14)';
+            c.shadowColor = lit ? colour : 'transparent'; c.shadowBlur = lit ? 9 : 0;
+            c.stroke();
+            if (lit && k === Math.min(count, n) - 1 && seatFlash > 0) { c.globalAlpha = seatFlash; c.strokeStyle = '#fff'; c.lineWidth = 9; c.stroke(); }
+        });
+        c.restore();
+    }
     function trailLayer() {   // (made when the first trail is drawn: the board is there by then)
         trailCanvas = document.createElement('canvas');
         trailCanvas.className = 'trail-layer';
@@ -155,7 +187,6 @@ const FX = (() => {
             if (sample) { tr.pts.push(x, y); if (tr.pts.length > keep * 2) tr.pts.splice(0, tr.pts.length - keep * 2); }
         }
         for (const id of trailsBy.keys()) if (!seen.has(id)) trailsBy.delete(id);
-        trailCtx.clearRect(0, 0, W, H);
         trailCtx.lineWidth = 2;
         const BANDS = 5;
         for (const tr of trailsBy.values()) {
@@ -634,7 +665,12 @@ const FX = (() => {
         last = now;
         ctx.clearRect(0, 0, W, H);
         shakeStep(dt);
-        if (trailsOf && boardEl) { if (!trailCanvas) trailLayer(); drawTrails(); }
+        if ((trailsOf || seatsOf) && boardEl) {
+            if (!trailCanvas) trailLayer();
+            trailCtx.clearRect(0, 0, W, H);
+            if (trailsOf) drawTrails();
+            if (seatsOf) drawSeats(now, dt);
+        }
         if (threadsOf) drawThreads(now / 1000);
         if (glowsOf) {   // the gems let go on the beat: a neon ring that breathes
             let list = [];
@@ -860,5 +896,5 @@ const FX = (() => {
         requestAnimationFrame(loop);
     }
 
-    return { init, flip, threads, water, splash, bubble, rumble, blast, burn, trails, lava, calm, erupt, heatGlow, melt, clash, dangerGlow, crumble, pixels, wave, spark, onBeat, beatGlow, calling, hop, merge, praise, zap, banner, splinters, thud };
+    return { init, flip, threads, water, splash, bubble, rumble, blast, burn, trails, seats, lava, calm, erupt, heatGlow, melt, clash, dangerGlow, crumble, pixels, wave, spark, onBeat, beatGlow, calling, hop, merge, praise, zap, banner, splinters, thud };
 })();
