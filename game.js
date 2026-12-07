@@ -397,16 +397,21 @@ const TWINS = SKIN && SKIN.twins && !FLOAT && !MINE ? Object.assign({
 // and when it is dropped, see COME HERE below. In every mode. (call: true, or an object that changes these numbers)
 const CALL = SKIN && SKIN.call && !FLOAT ? Object.assign({
     wait: 12,       // physics steps a gem is held before the others answer
-    after: 30,      // steps the call lasts after the finger let go, the dropped gem landed and the last pet came down
-    longest: 240,   // ...but never more than this many steps after the finger let go
+    after: 30,      // steps the call lasts after the finger let go, the dropped gem landed and the last pet on its way got there
+    longest: 300,   // ...but never more than this many steps after the finger let go
     apart: 5,       // steps between one pet setting off and the next
-    rest: 10,       // steps a pet waits after it has landed before it may jump again
-    least: 30,      // no jump is lower than this (px)...
-    over: 12,       // ...and it clears what lies in its way by this much
+    rest: 8,        // steps a pet stays on the ground between two hops
+    least: 30,      // no hop is lower than this (px), if the pet can jump that high at all...
+    over: 12,       // ...it clears what lies in its way by this much...
+    arc: 0.3,       // ...and it is at least this high for its length (a hop, not a dash)
+    land: 0.3,      // a pet lands on its feet: it keeps this much of its speed across when it touches down
+    stride: 1,      // one hop takes it at most this far across, x the height its push lifts it
+    toss: 0.9,      // what lies on its back goes up with it, at this much of its speed (and off to the side)
     // Each pet, by level: its weight (x what a gem of its level and size weighs: every level is about 3 times the
-    // one before) and its jump: how high it can lift itself, in px (the jar is 640 high). A better jumper also
-    // crosses faster, and pushes harder: a pet can throw off what lies on it up to `push` x its own weight x
-    // its jump / 100 (a bunny: a chick and a duckling; a duckling: a piglet; a piglet: a frog; a frog: nearly all).
+    // one before) and its jump: how high its push lifts it straight up, in px (the jar is 640 high). One hop takes
+    // it as far across as that at the most, so a better jumper gets there in fewer hops. It also pushes harder: a
+    // pet can throw off what lies on it up to `push` x its own weight x its jump / 100 (a bunny: a chick and a
+    // duckling; a duckling: a piglet; a piglet: a frog; a frog: nearly all).
     push: 5,
     pets: [
         { name: 'bunny',       weight: 0.8, jump: 260 },   // light, a great jumper
@@ -1167,19 +1172,26 @@ if (GLITCH) Events.on(engine, 'beforeUpdate', () => {
 });
 
 // --- COME HERE --- (a set with call in GAME.skins, the Gem Pets)
-// The gems of the level in hand that have landed jump to the finger: while a gem is held over the jar, and again
-// when it is dropped (so a quick tap calls them too). Every pet has its own weight and its own jump (CALL.pets):
-// a bunny or a frog gets over the whole pile, a duckling over the small ones, a piglet barely off the ground.
-// A jump goes up, over the top of everything between the pet and the finger, across, and down onto the pile
-// under the finger. The pet is solid all the way and goes through nothing: on its way up it slips round the
-// side of a bigger neighbour and throws off what lies on it, as long as that is not more than its strength
-// (strengthOf: its weight and its jump make it); what is heavier stops it. It only sets off if what is over it is not too
-// heavy for it and nothing on the way is higher than it can jump. If something stops it after all, it comes
-// down where it is, and one that got nowhere waits a while before it tries again. The nearest sets off first,
-// the others a moment apart. Pets that arrive merge with each other and with the gem that is dropped.
-// The call goes on while the finger is down, while the dropped gem falls and while a pet is in the air on its
-// way, and a moment longer; all that time a pet that is there sits still (it only moves up and down), even on the
-// round back of a big one, so the next to arrive and the dropped gem meet it.
+// The gems of the level in hand that have landed hop to the finger: while a gem is held over the jar, and again
+// when it is dropped (so a quick tap calls them too). A hop is a real jump: the pet pushes off, and from then on
+// nothing moves it but gravity: it rises, turns over at the top of its arc, falls, and lands on whatever is under
+// it. Then it hops again, until it is at the finger. Nothing holds it up and nothing carries it across.
+// Every pet has its own weight and its own jump (CALL.pets): its push is what lifts it `jump` px straight up.
+// One hop takes it as far across as that at the most, so a bunny or a frog crosses the jar in two hops, a
+// duckling or a hamster in several low ones, and a whale barely leaves the ground. It lands on its feet (it
+// keeps little of its speed across) and stays a moment before the next hop. What lies on a pet's back
+// shares its push: it is thrown off, and the pet gets less high for it (its push lifts the two together: half as
+// high with its own weight on its back); what is heavier than its strength (strengthOf: its weight and its jump
+// make it), or fixed, holds it down.
+// A pet goes as far toward the finger as one hop takes it, and no further than it can clear what lies in its way
+// and come down on what lies there: when the long hop is beyond it, it makes a shorter one, so it climbs a pile
+// a step at a time; when even the shortest is, it waits and looks again. It is solid all the way and goes
+// through nothing: a hop that runs into something ends where the pet falls, and one that got no nearer the
+// finger waits a while before it tries again. The nearest sets off first, the others a moment apart. Pets that
+// arrive merge with each other and with the gem that is dropped.
+// The call goes on while the finger is down, while the dropped gem falls and while a pet is on its way (in the
+// air, or on the ground between two hops), and a moment longer; all that time a pet that is there sits still (it
+// only moves up and down), even on the round back of a big one, so the next to arrive and the dropped gem meet it.
 let held = false;      // a gem is being held over the jar (setHeld)
 let heldSteps = 0;     // ...for this many physics steps
 let call = null;       // what the pets answer: { x, tier, left, busy, drop } (left: the steps it lasts once nothing
@@ -1191,75 +1203,66 @@ function callPets(x, tier, drop) {   // a drop calls them (dropFruit)
     if (heldSteps < CALL.wait) FX.calling(x, spawnY(tier), TIERS[tier]);   // (a held gem has its rings already)
     call = { x, tier, left: CALL.after, busy: CALL.longest, drop };
 }
-// The jump a pet can make to x: { level, speed, off }: the height at which it crosses (its middle), its speed
-// across, and the gems over it that it throws off. null: what lies over it is too heavy for it (or cannot move
-// at all), or something on the way (or the pile under the finger) is higher than it can jump.
-function planJump(b, x, g) {
-    const r = b.currentRadius, pet = petOf(b.tier), x0 = b.position.x, y0 = b.position.y;
-    const from = Math.min(x0, x) - r, to = Math.max(x0, x) + r;
-    let top = y0 + r;   // the top of everything on the way and under the finger (at the least, the ground it stands on)
-    const off = [];
+// The hop a pet can make toward x from where it stands: { vx, vy, off }: the speed it leaves the ground with (px a
+// step: across, and up) and the gems on its back, which it throws off. null: what lies on it is too heavy for it
+// (or cannot move at all), or even a short hop that way is higher than it can jump (with a load on its back it
+// then jumps where it is, to shake that off).
+// Its push would lift it CALL.pets jump px straight up (g: gravity, px a step each step); with a load on its back
+// it lifts the two that much less (`most` px), and one hop takes it as far across as that at the most. The hop is the longest of a few (all
+// the way to x, or a full stride; then shorter ones) that it can make: high enough for its length (CALL.arc), to
+// pass over all that lies between and to come down on what lies there, and no higher or faster than its push
+// allows.
+function planHop(b, x, g) {
+    const r = b.currentRadius, x0 = b.position.x, y0 = b.position.y, dir = x < x0 ? -1 : 1;
+    const way = [], off = [];
     for (const o of Composite.allBodies(engine.world)) {
         if (o === b || o.leap || o.isDropping || !(o.tier !== undefined || o.crate || o.jarPart)) continue;   // (gems in the air are not in the way)
-        if (o.bounds.max.x > from && o.bounds.min.x < to) top = Math.min(top, o.bounds.min.y);
         // right over it: a gem it has to throw off; a crate or a part of the jar, which stays
-        if (o.tier !== undefined) { if (o.position.y < y0 - 2 && Math.abs(o.position.x - x0) < (o.currentRadius + r) * 0.55) off.push(o); }
-        else if (o.bounds.max.y < y0 && o.bounds.max.x > x0 - r * 0.7 && o.bounds.min.x < x0 + r * 0.7) return null;
+        if (o.tier !== undefined && o.position.y < y0 - 2 && Math.abs(o.position.x - x0) < (o.currentRadius + r) * 0.55) off.push(o);
+        else if (o.tier === undefined && o.bounds.max.y < y0 && o.bounds.max.x > x0 - r * 0.7 && o.bounds.min.x < x0 + r * 0.7) return null;
+        else way.push(o);
     }
-    if (off.reduce((sum, o) => sum + o.mass, 0) > strengthOf(b)) return null;
-    const level = Math.min(y0 - CALL.least, top - r - CALL.over);
-    if (level < 0 || y0 - level > pet.jump) return null;   // (no room under the top of the jar, or too high for it)
-    return { level, speed: 0.7 * Math.sqrt(2 * g * pet.jump), off };
+    const load = off.reduce((sum, o) => sum + o.mass, 0);
+    if (load > strengthOf(b)) return null;
+    const most = petOf(b.tier).jump * b.mass / (b.mass + load);   // how high its push takes it, with that on its back
+    // the top of everything between two places across the jar (px from the top of the board; the floor, when nothing is there)
+    const topOf = (from, to) => { let top = GAME_HEIGHT; for (const o of way) if (o.bounds.max.x > from && o.bounds.min.x < to) top = Math.min(top, o.bounds.min.y); return top; };
+    const all = Math.abs(x - x0);
+    for (const part of [1, 0.7, 0.45, 0.25]) {
+        const d = Math.min(all, most * CALL.stride) * part, xl = x0 + dir * d;
+        const rest = y0 - (topOf(xl - r * 0.6, xl + r * 0.6) - r);   // how much higher than now its middle comes to rest there,
+        const ahead = x0 + dir * r * 0.3, past = xl + dir * r;
+        const clear = y0 - (topOf(Math.min(ahead, past), Math.max(ahead, past)) - r - CALL.over);   // ...how high it has to rise to pass over all that lies between,
+        const flat = (most - Math.sqrt(Math.max(0, most * most - d * d / 4))) / 2;                     // ...and how high a hop that far is at the least, with its push
+        const h = Math.max(Math.min(CALL.least, most), d * CALL.arc, clear, rest + CALL.over, flat);
+        if (h > most) continue;
+        const vy = Math.sqrt(2 * g * h), vx = d / (vy / g + Math.sqrt(2 * (h - rest) / g));
+        if (vx * vx + vy * vy > 2 * g * most * 1.02) continue;
+        return { vx: dir * vx, vy, off };
+    }
+    // no hop that way: with a load on its back it still jumps on the spot, as high as it can, to shake it off
+    return off.length ? { vx: dir * 0.5, vy: Math.sqrt(2 * g * most), off } : null;
 }
 if (CALL) Events.on(engine, 'beforeUpdate', () => {
     const g = engine.gravity.y * engine.gravity.scale * (1000 / 60) ** 2;   // gravity, px a step each step
     const gems = Composite.allBodies(engine.world).filter(b => b.tier !== undefined);
     callStep++;
     for (const pr of engine.pairs.list) if (pr.isActive) pr.bodyA.parent.touched = pr.bodyB.parent.touched = callStep;   // what stands on something
-    // the pets in the air: up (as it was thrown), across at the top (held level, at its own speed), then down
+    // the pets in the air: nothing moves them but gravity. One that is on something again, and no longer on its way up, has landed
     for (const b of gems) {
         const j = b.leap;
         if (!j) continue;
         j.t++;
-        const done = stuck => {   // down from here; on the ground again, it has landed
-            j.go = 'down';
-            j.stuck = stuck;
-            Body.setVelocity(b, { x: 0, y: Math.max(0, b.velocity.y) });
-            Body.setAngularVelocity(b, 0);
-            Body.setMass(b, j.mass);
-            b.frictionAir = j.air;
-        };
-        const lift = () => { b.force.y -= b.mass * engine.gravity.y * engine.gravity.scale; };   // (its own push carries it: no falling meanwhile)
-        if (j.go === 'up') {
-            // as fast as a jump that just reaches that height, slowing toward the top; what it meets may turn it aside
-            const left = b.position.y - j.level;
-            j.held = j.t > 2 && j.lastY - b.position.y < j.vy * 0.3 ? j.held + 1 : 0;
-            if (left <= 3) { j.go = 'over'; j.t = 0; }
-            else if (j.held > 6) done(true);                                   // (something too heavy stopped it)
-            else {
-                j.vy = Math.max(1.5, Math.sqrt(2 * g * left));
-                j.lastY = b.position.y;
-                Body.setVelocity(b, { x: b.velocity.x * 0.9, y: -j.vy });
-                lift();
-            }
-        }
-        if (j.go === 'over') {
-            const dx = j.to - b.position.x;
-            // stopped by something in the air, or (after a bump) no longer level: down from here
-            if (j.t > 3 && (Math.abs(b.position.x - j.lastX) < j.speed * 0.25 || Math.abs(b.position.y - j.level) > 14)) done(Math.abs(dx) > b.currentRadius);
-            else if (Math.abs(dx) < 0.5) done(false);
-            else {
-                j.lastX = b.position.x;
-                const v = Math.sign(dx) * Math.min(Math.abs(dx), j.speed * Math.min(1, (j.t + 1) / 5));   // (it gathers speed over a few steps)
-                Body.setVelocity(b, { x: v, y: (j.level - b.position.y) * 0.3 });
-                lift();
-            }
-        } else if (j.go === 'down' && (b.touched === callStep || j.t > 200)) {
-            b.leap = null;
-            // it got nowhere: the more often in a row, the longer it waits before it tries again
-            b.stuck = j.stuck ? (b.stuck || 0) + 1 : 0;
-            b.restUntil = callStep + (b.stuck ? Math.min(240, 60 * b.stuck) : CALL.rest);
-        }
+        if (!(j.t > 5 && b.touched === callStep && b.velocity.y > -0.5) && j.t < 300) continue;
+        b.leap = null;
+        b.frictionAir = j.air;
+        Body.setVelocity(b, { x: b.velocity.x * CALL.land, y: b.velocity.y });   // (on its feet)
+        Body.setAngularVelocity(b, b.angularVelocity * CALL.land);
+        // it got no nearer the finger: the more often in a row, the longer it waits before it tries again
+        const left = Math.abs(j.to - b.position.x), nearer = left < Math.abs(j.to - j.from) - b.currentRadius * 0.3;
+        b.stuck = nearer ? 0 : (b.stuck || 0) + 1;
+        b.restUntil = callStep + (b.stuck ? Math.min(240, 60 * b.stuck) : CALL.rest);
+        b.coming = nearer && left >= b.currentRadius * 0.6 ? j.to : undefined;   // (not there yet: the call waits for its next hop)
     }
     // the call: where the held gem is, from a moment after it was picked up; or where a gem was dropped (callPets)
     const holding = held && !isGameOver && ++heldSteps >= CALL.wait;
@@ -1271,7 +1274,7 @@ if (CALL) Events.on(engine, 'beforeUpdate', () => {
     if (isGameOver) call = null;
     let busy = holding;
     if (call && !holding) {
-        busy = call.busy > 0 && ((call.drop && call.drop.isDropping) || gems.some(o => o.leap && o.leap.to === call.x));
+        busy = call.busy > 0 && ((call.drop && call.drop.isDropping) || gems.some(o => (o.leap ? o.leap.to : o.coming) === call.x));
         if (busy) call.busy--;
         else if (--call.left < 0) call = null;
     }
@@ -1289,7 +1292,7 @@ if (CALL) Events.on(engine, 'beforeUpdate', () => {
         Body.setAngularVelocity(b, 0);
     }
     if (!call || callStep < hopAt) return;
-    // the nearest pet that can jump sets off
+    // the nearest pet that can hop sets off
     let b = null, away = Infinity;
     for (const o of gems) {
         if (o.tier !== call.tier || o.isDropping || o.isMerging || o.isGrowing || o.leap || callStep < (o.restUntil || 0)) continue;
@@ -1299,15 +1302,16 @@ if (CALL) Events.on(engine, 'beforeUpdate', () => {
         b = o; away = d;
     }
     if (!b) return;
-    const jump = planJump(b, call.x, g);
-    if (!jump) { b.restUntil = callStep + 25; return; }                       // (no jump for it now: it looks again in a moment)
+    const hop = planHop(b, call.x, g);
+    if (!hop) { b.restUntil = callStep + 25; b.coming = undefined; return; }  // (no hop for it now: it looks again in a moment)
     hopAt = callStep + CALL.apart;
-    b.leap = { go: 'up', t: 0, held: 0, vy: 0, level: jump.level, speed: jump.speed, to: call.x, lastX: b.position.x, lastY: b.position.y, air: b.frictionAir, mass: b.mass };
-    b.frictionAir = 0;
+    b.leap = { t: 0, from: b.position.x, to: call.x, air: b.frictionAir };
+    b.coming = undefined;
+    b.frictionAir = 0;                                                        // (a clean arc: nothing but gravity)
     Body.setAngularVelocity(b, 0);
-    // it pushes with all its strength while it jumps, and what lies on it is thrown off to the side it leans to
-    Body.setMass(b, Math.max(b.mass, strengthOf(b) * 3));
-    for (const o of jump.off) Body.setVelocity(o, { x: o.velocity.x + (o.position.x < b.position.x ? -2.2 : 2.2), y: o.velocity.y - 2 });
+    Body.setVelocity(b, { x: hop.vx, y: -hop.vy });
+    // what lies on it goes up with it, and off to the side it leans to
+    for (const o of hop.off) Body.setVelocity(o, { x: o.velocity.x + (o.position.x < b.position.x ? -2.2 : 2.2), y: Math.min(o.velocity.y, -hop.vy * CALL.toss) });
     Sound.play('hop', b.tier);
     FX.hop(b.position.x, b.position.y + b.currentRadius, b.currentRadius);
 });
@@ -1637,7 +1641,7 @@ const SET_HINT = FLOAT ? ['floatTold', 'Zero gravity: these gems float up!']
     : SWIRL ? ['told.seats', `The jar holds ${SWIRL.seats}. Merge to make room!`]
     : BEAT ? ['told.beat', 'Let go on the beat: alike gems hop together. Off it: apart!']
     : TWINS ? ['told.twins', TWINS.same ? 'Twins: every gem falls as a mirrored pair!' : 'Two different jewels fall at once, mirrored!']
-    : CALL ? ['told.call', 'The same pets jump to your finger!'] : null;
+    : CALL ? ['told.call', 'The same pets hop to your finger!'] : null;
 let setHinted = false;
 function setHint() {
     if (setHinted) return;
@@ -3065,7 +3069,7 @@ function renderSets() {
             sk.heat && '🌋 Heat (not in the Gem Mine): the nearer the lava, the hotter; a bigger stone stands more heat; one left in too much melts, and the lava rises',
             sk.lava && '🌋 Feed the volcano (not in the Gem Mine): its lava rises with every drop; make the stone it asks for and the lava sinks and the cinders crumble; too late, and it erupts',
             sk.clash && '🌋 Fire and stone (not in the Gem Mine): a stone let go onto one 5 or more levels bigger burns up with it and leaves a cinder; only a big gem made beside a cinder breaks it',
-            sk.call && '🐾 The same pets jump to your finger: hold it down to call them, or just drop'].filter(Boolean);
+            sk.call && '🐾 The same pets hop to your finger: hold it down to call them, or just drop'].filter(Boolean);
         if (notes.length) {
             const note = document.createElement('div');
             note.className = 'set-note';

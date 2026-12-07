@@ -35,9 +35,11 @@ function playSome(drops) {
         let back = null;
         if (saved) { await p.goto(BASE + '/gems/?again'); await p.waitForFunction(() => typeof engine !== 'undefined'); await p.waitForTimeout(800); await play(p); await helpers(p);
             back = await p.evaluate(() => ({ score, items: gems().map(g => g.tier).sort().join('') })); await p.waitForTimeout(700); }
+        // (the game runs on as soon as it is back, so a merge or two may have followed: then the score is higher and the items fewer)
+        const same = !saved || (!!back && (back.score === saved.score ? back.items === saved.items : back.score > saved.score && back.items.length < saved.items.length && back.items.length > 0));
         ok(`${skin}: ${r.drops} drops, ${r.merges} merges, ${r.items} items, score ${r.score}${r.over ? ', over' : ''} (${r.rule})`,
-            r.skin === skin && r.sprites === 12 && r.shapes && r.bad === 0 && r.drops > 5 && r.merges > 0 && (!saved || (back && back.score === saved.score && back.items === saved.items)) && p.errs.length === 0 && p.bad.length === 0,
-            [p.errs.join('|'), p.bad.join('|'), saved && back && (back.score !== saved.score || back.items !== saved.items) ? `saved ${JSON.stringify(saved)} back ${JSON.stringify(back)}` : ''].filter(Boolean).join(' ; '));
+            r.skin === skin && r.sprites === 12 && r.shapes && r.bad === 0 && r.drops > 5 && r.merges > 0 && same && p.errs.length === 0 && p.bad.length === 0,
+            [p.errs.join('|'), p.bad.join('|'), same ? '' : `saved ${JSON.stringify(saved)} back ${JSON.stringify(back)}`].filter(Boolean).join(' ; '));
         await p.context().close();
     }
     // the modes: Gem Rush, the Daily Challenge, Gem Mine stages (one early, one late), each with a plain set and with the atoms
