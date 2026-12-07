@@ -124,11 +124,25 @@ const OUT = process.env.OUT || '';
         out.again = { count: swirlCount }; run(150); out.again.timer = dangerTimer;
         const target = gems().find(g => g.tier === 0), dd = spawnItem(target.position.x, target.position.y - 4, 0, false); run(2);
         out.again.merged = merges; out.again.timerAfter = dangerTimer; out.again.countAfter = swirlCount; run(100); out.again.alive = !isGameOver; run(120); out.again.overLater = isGameOver;
-        // Keep Going: the smallest ones go, and that many seats are free
-        fill(13); mergeGems = () => {}; run(SWIRL.grace + 5); const before = gems().map(g => g.tier).sort((a, b) => a - b);
-        out.revive = { over: isGameOver, before: before.length }; revive(); run(3);
-        out.revive.after = gems().length; out.revive.kept = gems().map(g => g.tier).sort((a, b) => a - b).join('') === before.slice(SWIRL.free).join(''); out.revive.alive = !isGameOver; out.revive.count = swirlCount; revives = 0;
+        // ...even on its very last step: the seats are counted after all that a step does (a Zap, a merge)
+        mergeGems = () => {}; fill(13); for (let i = 0; i < 400 && dangerTimer < SWIRL.grace && !isGameOver; i++) run(1);
+        out.last = { timer: dangerTimer, clock: clock().textContent }; Composite.remove(engine.world, gems().find(g => g.tier === 0)); run(1);
+        out.last.over = isGameOver; out.last.count = swirlCount; out.last.after = dangerTimer;
+        // Undo takes the countdown back with the drop: it goes on from where it was then
+        fill(13); run(100); const t0 = dangerTimer; lastDrop = snapshot(); run(40); undoLastDrop(); run(1);
+        out.undoClock = { then: t0, now: dangerTimer, count: swirlCount, clock: clock().textContent }; mergeGems = mg;
+        // Keep Going: the smallest ones go, until 5 seats are free, however full the jar was
+        out.revive = [13, 16].map(k => {
+            fill(k); mergeGems = () => {}; run(SWIRL.grace + 5); const before = gems().map(g => g.tier).sort((a, b) => a - b), over = isGameOver;
+            window.snd.length = 0; revive(); run(3);
+            const r = { over, before: before.length, after: gems().length, kept: gems().map(g => g.tier).sort((a, b) => a - b).join('') === before.slice(before.length - (SWIRL.seats - SWIRL.free)).join(''),
+                count: swirlCount, clock: clock().classList.contains('show'), quiet: !window.snd.some(x => ['seat', 'lastSeat', 'saved'].includes(x)) };
+            run(400); r.alive = !isGameOver; revives = 0; return r; });
         mergeGems = mg;
+
+        // ---- the points: a merge outside any combo counts x1, like any first merge ----
+        clearJar(); combo = 0; let sc = score; mergeGems(at(-40, 0, 2), at(40, 0, 2)); out.points = [score - sc];
+        combo = 2; sc = score; swirlDirect = true; mergeGems(at(-40, 100, 2), at(40, 100, 2)); swirlDirect = false; out.points.push(score - sc, combo);
 
         // ---- the combo counts the player's own drops ----
         clearJar(); swirlMerges = SWIRL.chaos; swirlTop = 8; merges = 0; combo = 0; const c8 = at(0, 0, 8), like0 = at(-130, 0, 0); at(130, 0, 1); run(200);
@@ -143,6 +157,28 @@ const OUT = process.env.OUT || '';
         k2.fell = swirlStep + 1; k2.hadLike = true; run(1);
         out.near = { meet: k2.orbit.meet === k1, meeting: k2.meeting === true, seats: swirlCount, gap: Math.round(far(k1, k2) - 2 * TIERS[0]) };
         n = 0; while (n < 600 && merges === 0) { run(1); n++; } out.near.merged = merges === 1; out.near.combo = combo; out.near.after = n;
+        // a pair that cannot close up (here: they are held apart) shares a seat for SWIRL.meet steps at the most, then the new one has its own
+        const pairUp = (sunTier, gap, close) => { clearJar(); swirlMerges = SWIRL.chaos; swirlTop = 5; merges = 0; combo = 0; SWIRL.close = close;
+            const sun = at(0, 0, sunTier), one = at(60, 0, 0); run(200);
+            const a = one.orbit.at + (2 * TIERS[0] + gap) / one.orbit.near, two = put(sun.position.x + one.orbit.near * Math.cos(a), sun.position.y + one.orbit.near * Math.sin(a), 0);
+            two.fell = swirlStep + 1; two.hadLike = true; run(1); return [sun, one, two]; };
+        const close0 = SWIRL.close, [, , j2] = pairUp(4, 15, 0);
+        out.stuck = { meeting: j2.meeting === true, seats: swirlCount }; run(SWIRL.meet - 5); out.stuck.still = swirlCount; run(10);
+        out.stuck.after = swirlCount; out.stuck.meetingAfter = !!j2.meeting; out.stuck.merges = merges;
+        // a new one right by its like with another item between them: the other makes way, and the two come together
+        // (a quark already circling the middle item is moved to just beside the proton, and a second proton lands just past it)
+        SWIRL.close = close0; clearJar(); swirlMerges = SWIRL.chaos; swirlTop = 5; merges = 0; combo = 0;
+        const sun6 = at(0, 0, 5), pro1 = at(90, 0, 2), between = at(-90, 0, 0); run(300);
+        const along = d => { const a = pro1.orbit.at + d / pro1.orbit.near; return [sun6.position.x + pro1.orbit.near * Math.cos(a), sun6.position.y + pro1.orbit.near * Math.sin(a), a]; };
+        const [bx, by, ba] = along(30); Body.setPosition(between, { x: bx, y: by }); between.orbit.at = ba;
+        const [prx, pry] = along(46), pro2 = put(prx, pry, 2); pro2.fell = swirlStep + 1; pro2.hadLike = true; run(1);
+        out.between = { ring: between.orbit.round === sun6 && pro2.orbit.round === sun6, meet: pro2.orbit.meet === pro1, meeting: pro2.meeting === true, made: norm(pro2.orbit.at - pro1.orbit.at) < norm(between.orbit.at - pro1.orbit.at) };
+        n = 0; while (n < 600 && merges === 0) { run(1); n++; } out.between.merged = merges === 1; out.between.combo = combo; out.between.after = n; out.between.other = gems().includes(between);
+        // Undo keeps a pair that is coming together as it was: the same seats taken, no sound for it, and they still meet, for the combo
+        pairUp(4, 15, 0); const seats0 = swirlCount; lastDrop = snapshot(); drop(SWIRL.x, 3); n = 0; while (n < 200 && gems().some(g => g.isDropping)) { run(1); n++; } run(2);
+        const seats1 = swirlCount; window.snd.length = 0; undoLastDrop(); run(3);
+        out.undoPair = { seats0, seats1, after: swirlCount, meeting: gems().filter(g => g.meeting).length, quiet: !window.snd.some(x => ['seat', 'lastSeat', 'saved'].includes(x)) };
+        SWIRL.close = close0; n = 0; while (n < 600 && merges === 0) { run(1); n++; } out.undoPair.merged = merges === 1; out.undoPair.combo = combo;
 
         // ---- a level made for the first time ever ----
         const card = document.getElementById('atom-new');
@@ -166,7 +202,7 @@ const OUT = process.env.OUT || '';
         // ---- Undo takes the law back with the drop; the game is saved with it ----
         clearJar(); swirlMerges = 20; swirlTop = 3; at(0, 0, 3); run(5); lastDrop = null; currentTier = 0; nextTier = 0; dropX = clampX(0, 0); updateUI(); dropFruit(); run(3);
         at(-100, -60, 1); at(-100 + 2 * TIERS[1] - 2, -60, 1); run(20); out.undoBefore = swirlMerges; undoLastDrop(); run(2); out.undoAfter = swirlMerges;
-        clearJar(); swirlMerges = 23; swirlTop = 5; swirlFound = 6; localStorage.setItem(FOUND_KEY, 6); at(0, 0, 5); at(120, 0, 1); run(3); saving = true; saveGame();
+        clearJar(); swirlMerges = 23; swirlTop = 5; swirlFound = 6; swirlNews = 2; localStorage.setItem(FOUND_KEY, 6); at(0, 0, 5); at(120, 0, 1); run(3); saving = true; saveGame();
         out.savedGame = JSON.parse(localStorage.getItem(SAVE_KEY)).swirl.join(); out.key = SAVE_KEY;
         return out;
     });
@@ -198,16 +234,22 @@ const OUT = process.env.OUT || '';
     ok('a seat taken ticks, and the last one says so', s.words.count === 12 && s.words.snd === 'seat seat lastSeat', JSON.stringify(s.words));
     ok('never an item outside the wall, however many: the orbits are drawn closer', s.crowd.n === 16 && s.crowd.squeeze < 1 && s.crowd.out <= 1.001 && s.crowd.finite, JSON.stringify(s.crowd));
     ok('a merge the player\'s own drop makes while there are too many starts the countdown again', s.again.count === 13 && s.again.timer > 140 && s.again.merged === 1 && s.again.timerAfter < 5 && s.again.countAfter === 13 && s.again.alive && s.again.overLater, JSON.stringify(s.again));
-    ok('Keep Going takes the 5 smallest out and the game goes on', s.revive.over && s.revive.before === 13 && s.revive.after === 8 && s.revive.kept && s.revive.alive && s.revive.count === 8, JSON.stringify(s.revive));
+    ok('...even on the last step of the countdown: a seat freed then (a Zap) still saves the game', s.last.timer === 180 && s.last.clock === '1' && !s.last.over && s.last.count === 12 && s.last.after === 0, JSON.stringify(s.last));
+    ok('Undo takes the countdown back with the drop: it goes on from where it was, not from 3', s.undoClock.then > 100 && s.undoClock.now === s.undoClock.then + 1 && s.undoClock.count === 13 && s.undoClock.clock === '2', JSON.stringify(s.undoClock));
+    ok('Keep Going takes the smallest out until 5 seats are free, however full the jar was, quietly, and the game goes on', s.revive.every((r, i) => r.over && r.before === [13, 16][i] && r.after === 7 && r.kept && r.count === 7 && !r.clock && r.quiet && r.alive), JSON.stringify(s.revive));
     ok('the combo counts the player\'s own drops: a hit adds one, merges that follow by themselves leave it, a miss ends it, a drop with no like in the jar leaves it', s.combo.hit === 1 && s.combo.autoMerged && s.combo.auto === 1 && s.combo.miss === 0 && s.combo.noLike === 3, JSON.stringify(s.combo));
     ok('one that takes its place right by its like on the orbit comes together with it: one seat between them, and it counts for the combo', s.near.meet && s.near.meeting && s.near.seats === 2 && s.near.gap > 5 && s.near.merged && s.near.combo === 1, JSON.stringify(s.near));
+    ok('...for a while at the most: two that cannot close up share a seat no longer than that, then the new one takes its own', s.stuck.meeting && s.stuck.seats === 2 && s.stuck.still === 2 && s.stuck.after === 3 && !s.stuck.meetingAfter && s.stuck.merges === 0, JSON.stringify(s.stuck));
+    ok('...and with another item between the two, that one makes way, and the two come together for the combo', s.between.ring && s.between.meet && s.between.meeting && s.between.made && s.between.merged && s.between.combo === 1 && s.between.after < 200 && s.between.other, JSON.stringify(s.between));
+    ok('Undo keeps a pair that is coming together: the seats as they were, no sound for it, and they still meet for the combo', s.undoPair.seats0 === 2 && s.undoPair.seats1 === 3 && s.undoPair.after === 2 && s.undoPair.meeting === 1 && s.undoPair.quiet && s.undoPair.merged && s.undoPair.combo === 1, JSON.stringify(s.undoPair));
+    ok('a merge outside any combo scores x1, like a first merge; a hit in a combo of 2 makes 3 and scores x1.4', s.points.join() === '60,84,3', s.points.join());
     ok('a level made for the first time ever: its card, with its name and a line about it, a fanfare, and it is kept', s.found1.found === 1 && s.found1.events === '1' && s.found1.stored === '1' && s.found1.card.includes('NEW! Pion') && s.found1.card.includes('antiquark') && s.found1.shown && s.found1.said, JSON.stringify(s.found1));
     ok('the strip: made in this game, the highest marked, the next one ringed, the rest unknown', s.found1.strip === 'made|made top|unknown next|unknown', s.found1.strip);
     ok('made again: no card', s.found2.events === '' && !s.found2.shown && s.found2.found === 1, JSON.stringify(s.found2));
     ok('the game over card says what the game came to, and that something new was found', s.goLine.includes('You made Pion') && s.goLine.includes('New! 2 of 12 found'), s.goLine);
     ok('...or that the best was matched, or how far the best is', s.goLines[0].includes('Your best again') && s.goLines[1].includes('7 of 12 found') && s.goLines[1].includes('your best: Glucose') && s.goLines[2].includes('All 12 found'), s.goLines.join(' | '));
     ok('only level 1 until a level 4 is made, then 1 and 2 until a level 6, then all five; a word says so each time', s.kinds === '112255' && s.toast1.startsWith('3|2|Bigger ones') && s.toast2.startsWith('5|5|Now any'), s.kinds + ' ' + s.toast1 + ' ' + s.toast2);
-    ok('Undo takes the law back with the drop, and the game is saved with it, apart from the other sets', s.undoBefore === 21 && s.undoAfter === 20 && s.savedGame === '23,5' && s.key.endsWith('.swirl'), JSON.stringify([s.undoBefore, s.undoAfter, s.savedGame, s.key]));
+    ok('Undo takes the law back with the drop, and the game is saved with it, apart from the other sets', s.undoBefore === 21 && s.undoAfter === 20 && s.savedGame === '23,5,2,0' && s.key.endsWith('.swirl'), JSON.stringify([s.undoBefore, s.undoAfter, s.savedGame, s.key]));
     ok('no errors', p.errs.length === 0 && p.bad.length === 0, p.errs.concat(p.bad).join('|'));
 
     // a saved game comes back, in real time, with its trails, its seats and what was found
@@ -217,9 +259,10 @@ const OUT = process.env.OUT || '';
         if (c) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, w = c.width, k = w / 450;
             for (let i = 3; i < d.length; i += 4) if (d[i] > 20) { ink++; const px = (i >> 2) % w, py = Math.floor((i >> 2) / w); if (Math.abs(Math.hypot(px / k - SWIRL.x, py / k - SWIRL.y) - SWIRL.ring) < 5) rim++; } }
         return { merges: swirlMerges, top: swirlTop, kinds: swirlDrops(), gems: g.length, circles: !!small && !!small.orbit && !!small.orbit.round && small.orbit.round.tier === 5, moved: small ? Math.round(Math.hypot(small.position.x - 345, small.position.y - 416)) : -1,
-            ink, rim, under: c ? getComputedStyle(c).zIndex : '', chip: document.getElementById('seat-chip').textContent, found: swirlFound, strip: [...document.getElementById('atom-strip').children].map(e => e.className.split(' ')[0][0]).join('') }; });
+            ink, rim, under: c ? getComputedStyle(c).zIndex : '', chip: document.getElementById('seat-chip').textContent, found: swirlFound, news: swirlNews, strip: [...document.getElementById('atom-strip').children].map(e => e.className.split(' ')[0][0]).join('') }; });
     ok('a saved game comes back with its law and its kinds, and goes on turning', back.merges === 23 && back.top === 5 && back.kinds === 5 && back.gems === 2 && back.circles && back.moved > 20, JSON.stringify(back));
     ok('...with its seats counted, and the levels found before shown pale in the strip', back.chip === '2/12' && back.found === 6 && back.strip === 'mmmmmmkuuuuu', `${back.chip}, found ${back.found}, strip ${back.strip}`);
+    ok('...and the levels this game found first are still its own (the game over card says New!)', back.news === 2, `news ${back.news}`);
     ok('every item leaves a faint trail, under the items, and the wall of the jar shows the seats', back.ink > 150 && back.rim > 100 && back.under === '-1', `${back.ink} px drawn, ${back.rim} of them on the wall`);
     if (OUT) await p.screenshot({ path: `${OUT}/atoms_saved.png` });
     // the first drop of a game says what there is to beat (after the first three games, which say the rule)
@@ -230,9 +273,37 @@ const OUT = process.env.OUT || '';
     await p.goto(BASE + '/gems/?old'); await p.waitForTimeout(1000);
     const old = await p.evaluate(() => ({ merges: swirlMerges, top: swirlTop, kinds: swirlDrops(), chaos: SWIRL.chaos }));
     ok('a game saved before the swirl kept count goes on in the laws, with all the kinds', old.merges === old.chaos + 2 && old.top === 5 && old.kinds === 5, JSON.stringify(old));
+    // a reload, with the game held still as soon as it is there (in a test the menu does not come again, and the game would run on)
+    const reload = async q => { await p.goto(BASE + '/gems/' + q, { waitUntil: 'commit' });
+        await p.waitForFunction(() => typeof runner !== 'undefined' && typeof engine !== 'undefined', null, { polling: 'raf', timeout: 20000 }); await p.evaluate(() => Runner.stop(runner)); await helpers(p); };
+    // a game saved before the jar had seats, with more items than that: the smallest go until two seats are free, it says so, and it goes on
+    await p.evaluate(() => { saving = false; const items = [8, 4, 3, 2, 1, 0, 4, 3, 2, 1, 0, 4, 3, 2, 1, 0].map((t, i) => [t, +(225 + (i ? 150 * Math.cos(i * 2.4) : 0)).toFixed(1), +(416 + (i ? 150 * Math.sin(i * 2.4) : 0)).toFixed(1), 0]);
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, score: 900, current: 0, next: 0, combo: 0, dropsWithoutMerge: 0, revived: 0, items, float: false, swirl: [20, 8] })); });
+    await reload('?older');
+    const older = await p.evaluate(() => { const r = { n: gems().length }; run(1); r.count = swirlCount; r.toast = document.getElementById('toast').textContent; r.clock = document.getElementById('seat-clock').classList.contains('show');
+        run(400); r.alive = !isGameOver; saveGame(); r.kept = !!localStorage.getItem(SAVE_KEY); return r; });
+    ok('a game saved before the jar had seats, with 16 in it: the 6 smallest go, it says so, and the game goes on (and is kept)', older.n === 10 && older.count <= 10 && older.toast.includes('6 smallest') && !older.clock && older.alive && older.kept, JSON.stringify(older));
+    // a game saved while two were coming together comes back as it was: the same seats, and they still meet, for the combo
+    await p.evaluate(() => { clearJar(); swirlMerges = SWIRL.chaos; swirlTop = 5; combo = 0; SWIRL.close = 0; const sun = at(0, 0, 4), one = at(60, 0, 0); run(200);
+        const a = one.orbit.at + (2 * TIERS[0] + 15) / one.orbit.near, two = put(sun.position.x + one.orbit.near * Math.cos(a), sun.position.y + one.orbit.near * Math.sin(a), 0);
+        two.fell = swirlStep + 1; two.hadLike = true; run(1); sessionStorage.setItem('_pair', JSON.stringify([swirlCount, gems().filter(g => g.meeting).length])); saving = true; saveGame(); });
+    await reload('?pair');
+    const pair = await p.evaluate(() => { let merges = 0; onGame('merge', () => merges++); run(1);
+        const r = { before: JSON.parse(sessionStorage.getItem('_pair')), count: swirlCount, meeting: gems().filter(g => g.meeting).length };
+        let n = 0; while (n < 600 && !merges) { run(1); n++; } r.merged = merges === 1; r.combo = combo; return r; });
+    ok('a game saved while two were coming together comes back as it was: the same seats, and they still meet, for the combo', pair.before.join() === '2,1' && pair.count === 2 && pair.meeting === 1 && pair.merged && pair.combo === 1, JSON.stringify(pair));
+    // a game saved in the middle of the countdown comes back with the countdown where it was: a reload is no way out of it
+    // (loaded here by the game's own loadGame, with merging held off: a real reload runs a few steps before it can be held)
+    const late = await p.evaluate(() => { clearJar(); swirlMerges = SWIRL.chaos; swirlTop = 8; const grace = SWIRL.grace, mg = mergeGems; SWIRL.grace = 1e9; mergeGems = () => {};
+        [8, 4, 3, 2, 1, 0, 4, 3, 2, 1, 0, 4, 3].forEach((t, i) => at(i ? 150 * Math.cos(i * 2.4) : 0, i ? 150 * Math.sin(i * 2.4) : 0, t)); run(400);
+        SWIRL.grace = grace; dangerTimer = 150; saving = true; saveGame(); const kept = JSON.parse(localStorage.getItem(SAVE_KEY)).swirl[3];
+        clearJar(); run(1); loadGame(); run(1); const r = { kept, count: swirlCount, timer: dangerTimer, clock: document.getElementById('seat-clock').textContent }; run(40); r.over = isGameOver; mergeGems = mg; return r; });
+    ok('a game saved in the middle of the countdown comes back with it where it was', late.kept === 150 && late.count === 13 && late.timer === 151 && late.clock === '1' && late.over, JSON.stringify(late));
     await p.evaluate(() => { saving = false; localStorage.removeItem(SAVE_KEY); }); await p.goto(BASE + '/gems/?rush'); await p.waitForTimeout(1000);
     const rush = await p.evaluate(() => ({ rush: RUSH, swirl: !!SWIRL, kinds: swirlDrops(), draws: new Set(Array.from({ length: 60 }, randomDropTier)).size, strip: [...document.getElementById('atom-strip').children].filter(e => e.className.startsWith('made')).length }));
     ok('Gem Rush in Spiral Atoms: the usual five kinds from the start, and the strip shows them', rush.rush && rush.swirl && rush.kinds === 5 && rush.draws === 5 && rush.strip === 5, JSON.stringify(rush));
+    const rushEnd = await p.evaluate(() => { gameOver('time'); return document.getElementById('go-atoms').textContent; });
+    ok('...and a run that made nothing says so (not that it made an atom)', rushEnd.includes('No merge this time') && !rushEnd.includes('You made'), rushEnd);
     ok('no errors (saved, rush)', p.errs.length === 0 && p.bad.length === 0, p.errs.concat(p.bad).join('|'));
     await p.context().close();
 

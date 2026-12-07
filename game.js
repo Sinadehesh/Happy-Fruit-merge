@@ -361,7 +361,7 @@ const SWIRL = SKIN && SKIN.swirl && !MINE && !FLOAT && !REVERSE ? Object.assign(
     edge: 3,          // everything keeps this far inside the wall, px
     seats: 12,        // THE SEATS: the jar holds this many items, whatever their size;
     grace: 180,       // ...with more than that in it for this many steps (the countdown: 3, 2, 1), the jar is full
-    free: 5,          // Keep Going takes this many of the smallest items out
+    free: 5,          // Keep Going takes the smallest items out until this many seats are free
     swell: 0.5,       // the orbits take up this much of the jar when it is all but empty, and all of it when every seat is taken,
     far: 90,          // ...with never more room than this between one orbit and the next, px
     chaos: 12,        // the first merges of a game the orbits are wild: the items stray from their places, a little less with each one
@@ -374,7 +374,8 @@ const SWIRL = SKIN && SKIN.swirl && !MINE && !FLOAT && !REVERSE ? Object.assign(
     soft: 60,         // ...so a small orbit is quicker than a wide one, but never wild
     most: 3.4,        // no item goes round its orbit faster than this, px a step,
     spin: 0.07,       // ...nor than this, a step (a full turn in about a second)
-    near: 24,         // an item that takes its place on an orbit this near its like (px between the two) comes together with it
+    near: 24,         // an item that takes its place on an orbit this near its like (px between the two) comes together with it,
+    meet: 300,        // ...and the two take one seat between them for as long as it takes, but no longer than this many steps
     close: 0.003,     // how fast two items that are to meet close up on their orbit, each (the angle a step: from opposite sides in 7 s)
     spread: 0.04,     // how fast the items on an orbit spread out evenly round it (the part of the difference made up each step)
     hold: 0.14,       // an item that is not at its place goes this part of the way there each step,
@@ -549,7 +550,7 @@ let combo = 0, dropsWithoutMerge = 0;
 const LAST_PRAISE = GAME.praiseAt[GAME.praiseAt.length - 1];
 const praiseFor = n => GAME.praiseAt.includes(n) ? GAME.praiseAt.indexOf(n)
     : (n > LAST_PRAISE && (n - LAST_PRAISE) % 5 === 0 ? GAME.praise.length - 1 : undefined);
-const comboMultiplier = () => 1 + 0.2 * (Math.min(combo, 11) - 1);   // x1, x1.2 ... x3
+const comboMultiplier = () => 1 + 0.2 * (Math.max(1, Math.min(combo, 11)) - 1);   // x1, x1.2 ... x3 (a merge outside any combo, THE SWIRL: x1)
 
 function addScore(tier, times = 1) {   // (times: 2 for a merge made on the beat, BEAT)
     const points = Math.round((tier * (tier + 1) / 2) * 10 * comboMultiplier()) * times;
@@ -1479,9 +1480,8 @@ Events.on(engine, 'beforeUpdate', () => {
 
         // Touching or crossing the line is fine; you lose only when a landed item (or a crate) is
         // entirely above it (its lowest point is above the line; floating: entirely below it)
-        if ((body.tier !== undefined || body.crate || body.cinder) && !body.isGrowing && !body.isDropping && body.sitAt === undefined) {   // (nor a pet that sits waiting, COME HERE)
-            if (SWIRL) {   // (a round jar has no line: it is full by its seats, below)
-            } else if (FLOAT ? body.bounds.min.y > GAME_HEIGHT - DANGER_Y : body.bounds.max.y < DANGER_Y) {
+        if (!SWIRL && (body.tier !== undefined || body.crate || body.cinder) && !body.isGrowing && !body.isDropping && body.sitAt === undefined) {   // (nor a pet that sits waiting, COME HERE)
+            if (FLOAT ? body.bounds.min.y > GAME_HEIGHT - DANGER_Y : body.bounds.max.y < DANGER_Y) {
                 if (Math.abs(body.velocity.y) < 2 && Math.abs(body.velocity.x) < 2 || body.hopLeft > 0) {   // (hopping to the beat is not falling)
                     isAnyBodyAboveLine = true;
                 }
@@ -1489,10 +1489,10 @@ Events.on(engine, 'beforeUpdate', () => {
         }
     });
 
-    if (SWIRL) isAnyBodyAboveLine = swirlCount > SWIRL.seats;   // THE SEATS: more items in the jar than it holds
+    if (SWIRL) return;   // (a round jar has no line: it is full by its seats, and THE SWIRL counts them and runs the countdown itself)
     if (isAnyBodyAboveLine) {
         dangerTimer++;
-        if (dangerTimer > (SWIRL ? SWIRL.grace : 180)) gameOver('full');
+        if (dangerTimer > 180) gameOver('full');
     } else {
         dangerTimer = 0;
     }
@@ -1701,7 +1701,7 @@ function mergeGems(bodyA, bodyB, at) {
     // (a swirl: the combo counts the player's own drops, an item onto its like or right beside it: THE SWIRL)
     const counts = !SWIRL || swirlDirect || !!(bodyA.meeting || bodyB.meeting);
     if (counts) combo++;
-    if (counts && SWIRL) dangerTimer = 0;   // (...and with too many in the jar, such a merge starts the countdown again)
+    if (SWIRL && swirlDirect) dangerTimer = 0;   // (...and with too many in the jar, such a drop starts the countdown again; one that lands beside its like does when it lands)
     dropsWithoutMerge = 0;
     const shown = counts ? combo : 0;   // the combo this merge shows and sounds
     const beat = !!BEAT && (bodyA.onBeat || bodyB.onBeat);   // (one of them was dropped on the beat)
@@ -1752,9 +1752,11 @@ function mergeGems(bodyA, bodyB, at) {
 // lights one segment for each item, from the bottom up both sides to the mouth (FX.seats); a counter beside the
 // mouth says it in numbers (9/12); and the orbits swell with every seat taken, to reach the wall when all are.
 // With more items than seats the jar is over full: a countdown runs in the middle of it (3, 2, 1), and the jar
-// is full when it ends. A merge that brings the number back down in time stops it, and every merge the player's
-// own drop makes meanwhile starts it again, so a full jar can be played out of. Two items that are coming
-// together take one seat between them. Keep Going takes the SWIRL.free smallest items out.
+// is full when it ends. A merge that brings the number back down in time stops it, and every drop of the
+// player's own that meets its like meanwhile (on it, or right beside it) starts it again, so a full jar can be
+// played out of. Two items that are coming together take one seat between them. The seats are counted at the end
+// of each step, after all that the step did, and the countdown goes by that count alone. Keep Going takes the
+// smallest items out until SWIRL.free seats are free.
 //
 // Nothing is drawn into anything. Items merge when two alike touch, and that is all:
 //  - An item that is let go falls straight in through the mouth of the jar until it touches an item, or has
@@ -1792,8 +1794,10 @@ let swirlLoose = 1;        // how much of a law's shape the orbits take (1: all 
 let swirlStray = 0;        // how far a wild item strays from its place, px (the orbits are laid out with room for it)
 let swirlSqueeze = 1;      // under 1: there are more items than there is room for, and every orbit is drawn in this much
 let swirlCount = 0;        // how many items are in the jar: the seats taken
-let swirlWas = -1;         // ...and how many there were a step ago (-1: not counted yet)
+let swirlWas = -1;         // ...and how many there were a step ago (-1: not counted yet, or the jar was put back as it was: no sound for that)
 let swirlDirect = false;   // the merge being made is of an item onto its like as it fell in
+let swirlNote = '';        // something to tell the player when the game goes on (a saved game that was changed)
+let swirlPutBack = false;  // the items in the jar have just been put back (a saved game, a drop taken back): none of them is new to its orbit
 // The laws, in the order the merges bring them:
 //   way(j): which way orbit j round the middle goes (j: 0 the innermost; 1 or -1),
 //   quick(j): ...and how fast (x the usual; left out: 1),
@@ -1881,6 +1885,8 @@ function swirlReach(suns, kids, gap, plan) {
 // Then the room between the orbits is set by the seats: the fuller the jar, the further out the orbits reach.
 function swirlPlan(items) {
     const given = swirlDrops(), [order, law] = patternOf(figure), bulge = Math.max(LAWS[law].bulge, LAWS[patternOf(figureWas)[1]].bulge);
+    const putBack = swirlPutBack;
+    swirlPutBack = false;
     const sorted = items.slice().sort((p, q) => q.tier - p.tier || p.id - q.id), top = sorted[0].tier;
     let suns = sorted.filter(b => b.tier === top), comers = [];
     if (top >= given && suns.length > 1) {   // two of the biggest kind, which is not dropped: one holds the middle, the other comes to it
@@ -1953,14 +1959,20 @@ function swirlPlan(items) {
     for (const ring of swirlRings) {
         // a new one right by its like on the orbit: the two come together
         for (const b of ring) {
-            if (!fresh.has(b) || b.tier >= given || b.tier >= TIERS.length - 1) continue;
+            if (!fresh.has(b) || putBack && b.fell !== swirlStep || b.tier >= given || b.tier >= TIERS.length - 1) continue;   // (put back: only a drop that has just come to rest is new)
             let like = null, far = Infinity;
             for (const c of ring) {
                 if (c === b || c.tier !== b.tier) continue;
                 const d = Math.abs(Math.atan2(Math.sin(c.orbit.at - b.orbit.at), Math.cos(c.orbit.at - b.orbit.at))) * b.orbit.near;   // (along the orbit)
                 if (d < far) { far = d; like = c; }
             }
-            if (like && far < 2 * TIERS[b.tier] + SWIRL.near) { b.orbit.meet = like; if (!like.orbit.meet) like.orbit.meet = b; }
+            if (!like || far >= 2 * TIERS[b.tier] + SWIRL.near) continue;
+            b.orbit.meet = like; if (!like.orbit.meet) like.orbit.meet = b;
+            // (what is between the two on the orbit changes places with the new one, so that they can close up)
+            const turn = a => Math.atan2(Math.sin(a - b.orbit.at), Math.cos(a - b.orbit.at)), to = turn(like.orbit.at);
+            const between = ring.filter(c => c !== b && c !== like && turn(c.orbit.at) * to > 0 && Math.abs(turn(c.orbit.at)) < Math.abs(to))
+                .sort((p, q) => Math.abs(turn(p.orbit.at)) - Math.abs(turn(q.orbit.at)));
+            if (between.length) { const slots = [b, ...between].map(c => c.orbit.at); [...between, b].forEach((c, k) => { c.orbit.at = slots[k]; }); }
         }
         // alike items of a kind that is not dropped: side by side on the orbit, so that they can close up (they change places with what is between them)
         const twins = new Set(ring.filter(b => b.tier >= given && ring.some(c => c !== b && c.tier === b.tier)).map(b => b.tier));
@@ -2016,6 +2028,41 @@ function swirlGrew(m, top) {
     swirlMerges = m;
     swirlTop = Math.max(swirlTop, top);
     if (swirlDrops() !== before && !isGameOver) showToast(swirlDrops() === 2 ? 'Bigger ones now: 1s and 2s!' : 'Now any small one can come!');
+}
+
+// What is kept of the orbits with a saved game, and with a drop that can be taken back. For each item of `list`:
+// [which item it circles (its place in the list; -1: none, it goes round the middle), the angle it is at, which
+// item it is coming together with (-1: none), for how many steps it has been (-1: it is not: it has a seat of
+// its own), whether it is the one that holds the middle (1 or 0)]; null for an item that has no orbit yet
+function swirlKeep(list) {
+    return list.map(b => {
+        const o = b.orbit;
+        return !o || o.come ? null : [list.indexOf(o.round), +o.at.toFixed(3), list.indexOf(o.meet), b.meeting ? swirlStep - b.fell : -1, o.lone ? 1 : 0];
+    });
+}
+// ...and that put back onto the items made from the list again (`kept`; nothing, for a game saved before this was
+// kept), so that the orbits come out as they were: each item circles what it circled, at its angle, two that
+// were coming together still are, and no two start to because of it
+function swirlBack(list, kept) {
+    const at = k => Number.isInteger(k) && list[k] || null;
+    if (Array.isArray(kept)) list.forEach((b, k) => {
+        if (!b || !Array.isArray(kept[k])) return;
+        const [round, angle, meet, since, lone] = kept[k], like = at(meet);
+        b.orbit = { round: at(round), at: Number.isFinite(+angle) ? +angle : 0, meet: like && like !== b && like.tier === b.tier ? like : null, come: null, lone: !!lone };
+        if (b.orbit.meet && Number.isFinite(since) && since >= 0) { b.meeting = true; b.fell = swirlStep - since; }
+    });
+    swirlPutBack = true;
+    swirlWas = -1;   // (the seats are taken as they were: no sound for that)
+}
+// A game saved before the orbits were kept (the first versions of the jar had no seats) may hold more items than
+// the seats: its smallest go, the newest first among alike, until two seats are free, and the player is told so
+// when the game goes on.
+function swirlTrim() {
+    const all = Composite.allBodies(engine.world).filter(b => b.tier !== undefined);
+    if (all.length <= SWIRL.seats) return;
+    const out = all.sort((p, q) => p.tier - q.tier || q.id - p.id).slice(0, all.length - (SWIRL.seats - 2));
+    out.forEach(b => Composite.remove(engine.world, b));
+    swirlNote = `The jar holds ${SWIRL.seats} now: the ${out.length} smallest are out`;
 }
 
 // What the player sees of it (index.html): the counter of the seats beside the mouth, the countdown in the middle
@@ -2081,14 +2128,20 @@ function swirlMade(tier) {
 function swirlSummary() {
     let el = document.getElementById('go-atoms');
     if (!el) { el = document.createElement('div'); el.id = 'go-atoms'; const after = document.getElementById('go-new'); after.parentNode.insertBefore(el, after.nextSibling); }
-    const lit = swirlLit(), all = swirlFound >= TIERS.length - 1;
+    const made = swirlMerges > 0 ? swirlTop : -1, all = swirlFound >= TIERS.length - 1;   // (the biggest this game made; -1: it made nothing)
     // (what it says under the name: something new was found; or the best was matched, one merge short of something new; or how far the best is)
-    const line = swirlNews ? `New! ${swirlFound + 1} of ${TIERS.length} found` + (all ? ': all of them!' : '')
+    const line = made < 0 ? 'Drop one onto its like: the two merge'
+        : swirlNews ? `New! ${swirlFound + 1} of ${TIERS.length} found` + (all ? ': all of them!' : '')
         : all ? `All ${TIERS.length} found. Beat your best score!`
-        : lit >= swirlFound ? 'Your best again. One more merge for a new one!'
+        : made >= swirlFound ? 'Your best again. One more merge for a new one!'
         : `${swirlFound + 1} of ${TIERS.length} found · your best: <b>${kindName(swirlFound)}</b>`;
-    el.innerHTML = `<img src="${SPRITES[lit]}" alt=""><span>You made <b>${kindName(lit)}</b><i>${line}</i></span>`;
-    el.classList.toggle('new', swirlNews > 0);
+    el.innerHTML = `<img src="${SPRITES[Math.max(0, made)]}" alt=""><span>${made < 0 ? 'No merge this time' : `You made <b>${kindName(made)}</b>`}<i>${line}</i></span>`;
+    el.classList.toggle('new', made >= 0 && swirlNews > 0);
+}
+// is item b still coming together with its like? (the like is in the jar, on the same orbit, and it has not taken too long)
+function swirlMeets(b, inJar) {
+    const o = b.orbit, m = o && o.meet;
+    return !!m && !m.isMerging && inJar.includes(m) && !!m.orbit && m.orbit.round === o.round && m.orbit.ring === o.ring && swirlStep - b.fell <= SWIRL.meet;
 }
 // a drop that did not meet its like, though one was in the jar: the combo is over
 function swirlMissed() {
@@ -2098,6 +2151,7 @@ function swirlMissed() {
 
 if (SWIRL) Events.on(engine, 'beforeUpdate', () => {
     swirlStep++;
+    if (swirlNote) { showToast(swirlNote); swirlNote = ''; }
     const inWorld = () => Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.isMerging);
     // an item that was let go falls straight in until it touches an item in the jar (its like: they merge), or
     // has passed them all, or comes to the far wall
@@ -2134,29 +2188,15 @@ if (SWIRL) Events.on(engine, 'beforeUpdate', () => {
     if (seen !== swirlSeen) {
         swirlSeen = seen;
         if (inJar.length) swirlPlan(inJar);
-        else { swirlOrder = []; swirlRings = []; }
+        else { swirlOrder = []; swirlRings = []; swirlPutBack = false; }
     }
     // a drop that has just come to rest: right by its like (they are coming together: it counts for the combo
     // when they meet), or not, though its like was in the jar (the combo is over); with no like there, nothing
+    // (...and with too many in the jar, a drop that meets its like starts the countdown again: here, or as it merged above)
     for (const b of inJar) {
-        if (b.fell === swirlStep) { if (b.orbit && b.orbit.meet) b.meeting = true; else if (b.hadLike) swirlMissed(); }
-        if (b.meeting && !(b.orbit && b.orbit.meet && !b.orbit.meet.isMerging && inJar.includes(b.orbit.meet))) b.meeting = false;   // (its like is gone)
+        if (b.fell === swirlStep) { if (b.orbit && b.orbit.meet) { b.meeting = true; dangerTimer = 0; } else if (b.hadLike) swirlMissed(); }
+        if (b.meeting && !swirlMeets(b, inJar)) b.meeting = false;   // (they are not coming together any more: it has a seat of its own)
     }
-    // the seats: one for each item in the jar (two that are coming together take one between them). A seat taken
-    // ticks, higher the fuller the jar is; the last ones say so
-    swirlCount = inJar.filter(b => !b.meeting).length;
-    if (swirlCount !== swirlWas) {
-        const free = SWIRL.seats - swirlCount;
-        if (swirlWas >= 0 && !isGameOver) {
-            if (swirlCount > swirlWas) {
-                Sound.play('seat', Math.min(1, swirlCount / SWIRL.seats));
-                if (free === 1) FX.onBeat(SWIRL.x, 108, 'ROOM FOR 1 MORE', true);
-                else if (free === 0) { FX.onBeat(SWIRL.x, 108, 'NO ROOM LEFT!', true); Sound.play('lastSeat'); }
-            } else if (swirlWas > SWIRL.seats && free >= 0) { FX.onBeat(SWIRL.x, SWIRL.y - 70, 'SAVED!'); Sound.play('saved'); }
-        }
-        swirlWas = swirlCount;
-    }
-    swirlShow();
     // along each orbit: the items spread out evenly, and those that are to meet close up
     for (const ring of swirlRings) {
         const n = ring.length;
@@ -2208,6 +2248,26 @@ if (SWIRL) Events.on(engine, 'beforeUpdate', () => {
             if (Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y) < (a.currentRadius + b.currentRadius) * SWIRL.touch) { mergeGems(a, b); break; }
         }
     }
+    // the seats, after all that: one for each item in the jar (two that are coming together take one between
+    // them). A seat taken ticks, higher the fuller the jar is; the last ones say so
+    swirlCount = inWorld().filter(b => !b.isDropping && !b.meeting).length;
+    if (swirlCount !== swirlWas) {
+        const free = SWIRL.seats - swirlCount;
+        if (swirlWas >= 0 && !isGameOver) {
+            if (swirlCount > swirlWas) {
+                Sound.play('seat', Math.min(1, swirlCount / SWIRL.seats));
+                if (free === 1) FX.onBeat(SWIRL.x, 108, 'ROOM FOR 1 MORE', true);
+                else if (free === 0) { FX.onBeat(SWIRL.x, 108, 'NO ROOM LEFT!', true); Sound.play('lastSeat'); }
+            } else if (swirlWas > SWIRL.seats && free >= 0) { FX.onBeat(SWIRL.x, SWIRL.y - 70, 'SAVED!'); Sound.play('saved'); }
+        }
+        swirlWas = swirlCount;
+    }
+    // the countdown: it runs for as long as the jar holds more than its seats, and the jar is full when it ends
+    if (!isGameOver) {
+        if (swirlCount <= SWIRL.seats) dangerTimer = 0;
+        else if (++dangerTimer > SWIRL.grace) gameOver('full');
+    }
+    swirlShow();
 });
 if (SWIRL) {
     FX.seats(() => [swirlCount, SWIRL.seats, SWIRL.x, SWIRL.y, SWIRL.ring, SWIRL.mouth]);
@@ -2468,8 +2528,9 @@ function revive() {
     lastDrop = null;   // (nothing to undo: the drop that filled the jar is gone)
     const clearAbove = DANGER_Y + 130;   // everything reaching into the top part of the jar (floating: the bottom part)
     const inThere = b => FLOAT ? b.bounds.max.y > GAME_HEIGHT - clearAbove : b.bounds.min.y < clearAbove;
-    // (a round jar: its smallest items, SWIRL.free of them, the newest first among alike: that many seats are free again)
-    const out = SWIRL ? Composite.allBodies(engine.world).filter(b => b.tier !== undefined).sort((p, q) => p.tier - q.tier || q.id - p.id).slice(0, SWIRL.free)
+    // (a round jar: its smallest items, the newest first among alike, until SWIRL.free seats are free again, however many it held)
+    const jar = SWIRL ? Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.isMerging).sort((p, q) => p.tier - q.tier || q.id - p.id) : [];
+    const out = SWIRL ? jar.slice(0, Math.max(0, jar.length - (SWIRL.seats - SWIRL.free)))
         : Composite.allBodies(engine.world).filter(b => (b.tier !== undefined || b.crate || b.cinder) && inThere(b));
     out.forEach(b => {
         if (b.crate) { Mine.breakCrate(b); return; }   // (a Gem Mine crate up there counts as broken)
@@ -2478,6 +2539,7 @@ function revive() {
         Composite.remove(engine.world, b);
     });
     if (LAVA) { lavaDrops = 0; eruptIn = -1; lavaUI(false); }   // (THE VOLCANO: the lava goes down, the same stone is asked again)
+    if (SWIRL) swirlWas = -1;   // (THE SWIRL: no sound for the seats that are free again)
     isGameOver = false;
     dangerTimer = 0;
     saving = !RUSH && !MINE;
@@ -2501,15 +2563,14 @@ const MAX_REVIVES = 2;
 
 function saveGame() {
     if (!saving || isGameOver) return;
-    const items = Composite.allBodies(engine.world)
-        .filter(b => b.tier !== undefined && !b.isMerging)
-        .map(b => HEAT ? [b.tier, +b.position.x.toFixed(1), +b.position.y.toFixed(1), +b.angle.toFixed(3), +(b.heat || 0).toFixed(2)]   // (THE HEAT: and how hot it is)
-            : [b.tier, +b.position.x.toFixed(1), +b.position.y.toFixed(1), +b.angle.toFixed(3)]);
+    const jar = Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.isMerging);
+    const items = jar.map(b => HEAT ? [b.tier, +b.position.x.toFixed(1), +b.position.y.toFixed(1), +b.angle.toFixed(3), +(b.heat || 0).toFixed(2)]   // (THE HEAT: and how hot it is)
+        : [b.tier, +b.position.x.toFixed(1), +b.position.y.toFixed(1), +b.angle.toFixed(3)]);
     const data = { v: 1, score, current: currentTier, next: nextTier, combo, dropsWithoutMerge, revived: revives, items, float: FLOAT };
     if (DAILY) Object.assign(data, { date: TODAY, rng: dropRandom.getState(), made, maxCombo });
     if (ERUPT) data.heat = heat;   // (full: a lava bomb is in the hand, or on its way down)
     if (TWINS) { data.mate = currentMate; data.nextMate = nextMate; }   // (the other gem of the pair in hand, and of the next)
-    if (SWIRL) data.swirl = [swirlMerges, swirlTop];                    // (how far the swirl has come: its pattern, and what is dropped)
+    if (SWIRL) { data.swirl = [swirlMerges, swirlTop, swirlNews, dangerTimer]; data.orbits = swirlKeep(jar); }   // (how far the swirl has come: its pattern, what is dropped, the levels found, the countdown; and who circles whom)
     if (BEAT) data.sour = !inTune;                                      // (out of tune: alike gems hop apart)
     if (LAVA) data.lava = [lavaAsk, lavaDrops];                         // (which stone the volcano asks for, and the drops since)
     if (HEAT) data.lavaHigh = +lavaWant.toFixed(1);                     // (how high the lava has come)
@@ -2532,14 +2593,15 @@ function loadGame() {
     // saved with a set that falls the other way (the set was changed): the pile is turned upside down
     const turn = !!data.float !== FLOAT;
     if (HEAT && data.lavaHigh > 0) { lavaWant = lavaY = Math.min(GAME_HEIGHT - DANGER_Y, +data.lavaHigh); lavaFloor(); }   // (the lava where it stood, before the pile is put on it)
-    for (const [tier, x, y, angle, hot] of data.items) {
-        if (!okTier(tier)) continue;
-        const body = spawnItem(x, turn ? GAME_HEIGHT - y : y, tier, false);
+    const back = [];   // (the items again, each at its place in the saved list)
+    data.items.forEach(([tier, x, y, angle, hot], k) => {
+        if (!okTier(tier)) return;
+        const body = back[k] = spawnItem(x, turn ? GAME_HEIGHT - y : y, tier, false);
         if (!BLOCKS) Body.setAngle(body, (turn ? -1 : 1) * (angle || 0));
         body.isDropping = false;   // it was already in the pile
         body.old = true;           // (WIRES: so it sends no spark)
         if (HEAT && hot > 0) body.heat = Math.min(0.99, +hot);
-    }
+    });
     score = shownScore = Math.max(0, data.score | 0);
     scoreEl.textContent = score;
     isNewBest = score > 0 && score >= bestScore;
@@ -2557,8 +2619,10 @@ function loadGame() {
     }
     if (SWIRL) {   // (a game saved before the swirl kept count: it has long been through its first patterns)
         const top = Math.max(0, ...data.items.map(it => it[0] | 0).filter(okTier));
-        if (Array.isArray(data.swirl)) { swirlMerges = Math.max(0, data.swirl[0] | 0); swirlTop = Math.max(top, Math.min(TIERS.length - 1, data.swirl[1] | 0)); }
+        if (Array.isArray(data.swirl)) { swirlMerges = Math.max(0, data.swirl[0] | 0); swirlTop = Math.max(top, Math.min(TIERS.length - 1, data.swirl[1] | 0)); swirlNews = Math.max(0, data.swirl[2] | 0); dangerTimer = Math.max(0, Math.min(SWIRL.grace, data.swirl[3] | 0)); }
         else if (data.items.length) { swirlMerges = SWIRL.chaos + 2; swirlTop = Math.max(top, SWIRL.twos - 1); }
+        if (!Array.isArray(data.orbits)) swirlTrim();   // (a game saved before the jar had seats)
+        swirlBack(back, data.orbits);
     }
     if (TWINS) {   // (a game saved in another set, or before the pairs: new mates for the gems it has)
         currentMate = okTier(data.mate) && data.mate < DROPS && (TWINS.same || data.mate !== currentTier) ? data.mate : mateFor(currentTier);
@@ -2913,12 +2977,13 @@ function trayLayout() {
 }
 
 function snapshot() {
+    const jar = Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.isMerging);
     return {
-        items: Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.isMerging).map(b => ({
+        items: jar.map(b => ({
             tier: b.tier, x: b.position.x, y: b.position.y, angle: b.angle,
             vx: b.velocity.x, vy: b.velocity.y, spin: b.angularVelocity, dropping: !!b.isDropping, heat: b.heat || 0 })),
         score, bestScore, isNewBest, combo, dropsWithoutMerge, current: currentTier, next: nextTier, mate: currentMate, nextMate, heat, bomb,
-        swirl: [swirlMerges, swirlTop], tune: inTune, lava: [lavaAsk, lavaDrops, lavaY, eruptIn], lavaHigh: [lavaWant, lavaY],
+        swirl: [swirlMerges, swirlTop], orbits: SWIRL ? swirlKeep(jar) : null, timer: dangerTimer, tune: inTune, lava: [lavaAsk, lavaDrops, lavaY, eruptIn], lavaHigh: [lavaWant, lavaY],
         cinders: CLASH || LAVA ? cinders().map(c => ({ x: c.position.x, y: c.position.y, r: c.circleRadius, angle: c.angle, vx: c.velocity.x, vy: c.velocity.y })) : [],
         daily: DAILY ? { rng: dropRandom.getState(), made: made.slice(), maxCombo } : null
     };
@@ -2930,14 +2995,16 @@ function undoLastDrop() {
     lastDrop = null;
     Composite.allBodies(engine.world).filter(b => b.tier !== undefined || b.bomb || b.cinder).forEach(b => { b.gone = true; Composite.remove(engine.world, b); });
     for (const c of s.cinders) Body.setVelocity(makeCinder(c.x, c.y, c.r, c.angle), { x: c.vx, y: c.vy });   // (FIRE AND STONE: the cinders as they were)
-    for (const it of s.items) {
+    const back = s.items.map(it => {
         const body = spawnItem(it.x, it.y, it.tier, false);
         if (!BLOCKS) { Body.setAngle(body, it.angle); Body.setAngularVelocity(body, it.spin); }
         Body.setVelocity(body, { x: it.vx, y: it.vy });
         body.isDropping = it.dropping;
         body.old = !it.dropping;   // (WIRES: a gem put back in the pile sends no spark)
         if (it.heat) body.heat = it.heat;
-    }
+        return body;
+    });
+    if (SWIRL) swirlBack(back, s.orbits);   // (THE SWIRL: who circles whom, and who was coming together)
     score = shownScore = s.score;
     scoreEl.textContent = score;
     bestScore = s.bestScore;
@@ -2963,7 +3030,7 @@ function undoLastDrop() {
     }
     if (ERUPT) { heat = s.heat || 0; bomb = s.bomb || 0; heatUI(); }   // (a lava bomb the drop earned or set off is taken back too)
     call = null;                                                  // (and the pets are not called to it any more)
-    dangerTimer = 0;
+    dangerTimer = SWIRL ? s.timer | 0 : 0;                        // (THE SWIRL: its countdown as it was then; elsewhere the line's starts again)
     dropX = clampX(dropX, currentTier);
     updateUI();
     undoUI();
