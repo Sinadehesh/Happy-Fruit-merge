@@ -14,7 +14,7 @@ SETS = [('rocks', 'Rocks & Gems'), ('crystal', 'Crystal Cave'), ('ocean', 'Ocean
         ('atoms', 'Spiral Atoms')]
 SEG, XF, END = 2.5, 0.25, 3.0
 W, H = 1080, 1920
-music = f'{REPO}/assets/music/easy_lemon.mp3'
+music = None if os.environ.get('AD_MUSIC') == 'none' else f'{REPO}/assets/music/easy_lemon.mp3'
 out = f'{D}/ad_all_sets.mp4'
 work = f'{D}/montage'; os.makedirs(work, exist_ok=True)
 segs = []
@@ -70,8 +70,9 @@ d.rounded_rectangle([bx0, by0 + 10, bx1, by1 + 10], radius=68, fill=(40, 110, 30
 d.rounded_rectangle([bx0 + 14, by0 + 10, bx1 - 14, by0 + 52], radius=30, fill=(160, 222, 104))
 f = ImageFont.truetype(FONT, 60); s = 'PLAY FREE'; d.text(((W - d.textlength(s, font=f)) / 2, by0 + 30), s, font=f, fill=(255, 255, 255), stroke_width=5, stroke_fill=(40, 110, 30))
 f = ImageFont.truetype(FONT, 34); s = 'on Google Play'; d.text(((W - d.textlength(s, font=f)) / 2, by1 + 34), s, font=f, fill=(255, 255, 255), stroke_width=4, stroke_fill=(60, 30, 120))
-f = ImageFont.truetype(FONT, 22); s = 'Music: "Easy Lemon" Kevin MacLeod (incompetech.com), CC BY 4.0'
-d.text(((W - d.textlength(s, font=f)) / 2, H - 52), s, font=f, fill=(225, 215, 255))
+if music:
+  f = ImageFont.truetype(FONT, 22); s = 'Music: "Easy Lemon" Kevin MacLeod (incompetech.com), CC BY 4.0'
+  d.text(((W - d.textlength(s, font=f)) / 2, H - 52), s, font=f, fill=(225, 215, 255))
 card.save(f'{work}/endcard.png')
 # the video: each segment from its frames, with its label; crossfades; the end card
 inputs, fc, k = [], [], 0
@@ -98,11 +99,15 @@ for sid, name, t in segs:
     i = int(pos * sr); mix[i:i + len(seg)] += seg[:len(mix) - i]; pos += SEG - XF
 mix = np.clip(mix, -1, 1)
 ww = wave.open(f'{work}/sfx.wav', 'wb'); ww.setnchannels(1); ww.setsampwidth(2); ww.setframerate(sr); ww.writeframes((mix * 32767).astype(np.int16).tobytes()); ww.close()
-inputs += ['-i', f'{work}/sfx.wav', '-i', music]
-ai, mi = endi + 1, endi + 2
-fc.append(f'[{ai}:a]aresample=44100,atrim=duration={total:.3f},alimiter=limit=0.89:level=false[s];'
-          f'[{mi}:a]aresample=44100,atrim=duration={total:.3f},asetpts=N/SR/TB,volume=0.32,afade=t=in:d=0.5,afade=t=out:st={total - 1.4:.3f}:d=1.4[m];'
-          f'[s][m]amix=inputs=2:duration=longest:normalize=0,atrim=duration={total:.3f},loudnorm=I=-15:TP=-1.5:LRA=11[a]')
+if music:
+    inputs += ['-i', f'{work}/sfx.wav', '-i', music]
+    ai, mi = endi + 1, endi + 2
+    fc.append(f'[{ai}:a]aresample=44100,atrim=duration={total:.3f},alimiter=limit=0.89:level=false[s];'
+              f'[{mi}:a]aresample=44100,atrim=duration={total:.3f},asetpts=N/SR/TB,volume=0.32,afade=t=in:d=0.5,afade=t=out:st={total - 1.4:.3f}:d=1.4[m];'
+              f'[s][m]amix=inputs=2:duration=longest:normalize=0,atrim=duration={total:.3f},loudnorm=I=-15:TP=-1.5:LRA=11[a]')
+else:   # the game's own sounds only
+    inputs += ['-i', f'{work}/sfx.wav']
+    fc.append(f'[{endi + 1}:a]aresample=44100,apad=whole_dur={total:.3f},atrim=duration={total:.3f},afade=t=out:st={total - 1.2:.3f}:d=1.2,alimiter=limit=0.89:level=false,loudnorm=I=-15:TP=-1.5:LRA=11[a]')
 cmd = ['ffmpeg', '-y', '-loglevel', 'error', *inputs, '-filter_complex', ';'.join(fc), '-map', '[v]', '-map', '[a]',
        '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '160k', '-t', f'{total:.3f}', out]
 subprocess.run(cmd, check=True)

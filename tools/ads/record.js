@@ -12,7 +12,7 @@ const FPS = 30, STEP = 1000 / 60;
 const SONG_BEAT = process.env.AD_BEAT ? process.env.AD_BEAT.split(',').map(Number) : null;   // the ad's song: beats a minute, its first beat (s), for a set with a beat
 const W = 432, H = 768, DPR = 2.5;   // 1080 x 1920
 
-function init([seed, set, audioSeconds]) {
+function init([seed, set, audioSeconds, voice]) {
   // ---- storage: a player who has everything open, boosters in hand, no pop-ups ----
   try {
     if (!sessionStorage.getItem('_rec')) {
@@ -22,7 +22,7 @@ function init([seed, set, audioSeconds]) {
       localStorage.setItem('gemJar.gift', JSON.stringify({ last: day, day: 3, streak: 3 }));
       localStorage.setItem('gemJar.unlock', JSON.stringify({ opened: 10, made: [], all: true }));
       localStorage.setItem('gemJar.skin', set);
-      localStorage.setItem('gemJar.audio', JSON.stringify({ sfx: true, music: -1, voice: true }));
+      localStorage.setItem('gemJar.audio', JSON.stringify({ sfx: true, music: -1, voice }));
       localStorage.setItem('gemJar.zaps', '3'); localStorage.setItem('gemJar.stars', '2'); localStorage.setItem('gemJar.undos', '2');
       localStorage.setItem('gemJar.floatTold', '9');
       localStorage.setItem('gemJar.mine', JSON.stringify({ stars: Array(20).fill(3), seen: 21 }));
@@ -200,7 +200,7 @@ function startBot(songBeat) {
   const b = await chromium.launch();
   const total = mode === 'capture' ? +process.argv[6] + 1 : +process.argv[5];
   const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR, isMobile: true, hasTouch: true });
-  await ctx.addInitScript(init, [+SEED, SET, total + 2]);
+  await ctx.addInitScript(init, [+SEED, SET, total + 2, process.env.AD_VOICE !== 'off']);   // AD_VOICE=off: no spoken words
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(BASE + '/gems/', { waitUntil: 'load' });

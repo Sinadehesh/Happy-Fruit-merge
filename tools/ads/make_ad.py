@@ -9,13 +9,14 @@ import sys, os, subprocess, glob
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 cap, set_id, set_name, out = sys.argv[1:5]
 music = sys.argv[5] if len(sys.argv) > 5 else f'{REPO}/assets/music/carefree.mp3'
+if os.environ.get('AD_MUSIC') == 'none': music = None   # the game's own sounds only
 mstart = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 FONT = os.path.join(HERE, 'TitanOne-Regular.ttf')   # Titan One, SIL Open Font License (TitanOne-OFL.txt)
 W, H = 1080, 1920
 frames = sorted(glob.glob(f'{cap}/f*.jpg'))
 play = len(frames) / 30
 END = 3.0; XF = 0.4; total = play + END - XF
-song = os.path.basename(music).rsplit('.', 1)[0]
+song = os.path.basename(music).rsplit('.', 1)[0] if music else None
 TITLES = {'carefree': 'Carefree', 'easy_lemon': 'Easy Lemon', 'wallpaper': 'Wallpaper', 'monkeys_spinning_monkeys': 'Monkeys Spinning Monkeys'}
 
 # ---------- the end card ----------
@@ -61,19 +62,25 @@ f = ImageFont.truetype(FONT, 60); s = 'PLAY FREE'
 d.text(((W - d.textlength(s, font=f)) / 2, by0 + 30), s, font=f, fill=(255, 255, 255), stroke_width=5, stroke_fill=(40, 110, 30))
 f = ImageFont.truetype(FONT, 34); s = 'on Google Play'
 d.text(((W - d.textlength(s, font=f)) / 2, by1 + 34), s, font=f, fill=(255, 255, 255), stroke_width=4, stroke_fill=(60, 30, 120))
-f = ImageFont.truetype(FONT, 22); s = f'Music: "{TITLES.get(song, song)}" Kevin MacLeod (incompetech.com), CC BY 4.0'
-d.text(((W - d.textlength(s, font=f)) / 2, H - 52), s, font=f, fill=(225, 215, 255))
+if music:
+  f = ImageFont.truetype(FONT, 22); s = f'Music: "{TITLES.get(song, song)}" Kevin MacLeod (incompetech.com), CC BY 4.0'
+  d.text(((W - d.textlength(s, font=f)) / 2, H - 52), s, font=f, fill=(225, 215, 255))
 card_path = f'{cap}/endcard.png'
 card.save(card_path)
 
 # ---------- the video ----------
-fc = (f"[0:v]fps=30,format=yuv420p[g];[1:v]fps=30,format=yuv420p,trim=duration={END}[e];"
-      f"[g][e]xfade=transition=fade:duration={XF}:offset={play - XF:.3f}[v];"
-      f"[2:a]aresample=44100,apad=whole_dur={total:.3f},alimiter=limit=0.89:level=false[s];"
-      f"[3:a]aresample=44100,atrim=start={mstart}:duration={total:.3f},asetpts=N/SR/TB,volume=0.30,afade=t=in:d=0.6,afade=t=out:st={total - 1.4:.3f}:d=1.4[m];"
-      f"[s][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5:LRA=11[a]")
+vfc = (f"[0:v]fps=30,format=yuv420p[g];[1:v]fps=30,format=yuv420p,trim=duration={END}[e];"
+       f"[g][e]xfade=transition=fade:duration={XF}:offset={play - XF:.3f}[v];")
+if music:
+    fc = vfc + (f"[2:a]aresample=44100,apad=whole_dur={total:.3f},alimiter=limit=0.89:level=false[s];"
+          f"[3:a]aresample=44100,atrim=start={mstart}:duration={total:.3f},asetpts=N/SR/TB,volume=0.30,afade=t=in:d=0.6,afade=t=out:st={total - 1.4:.3f}:d=1.4[m];"
+          f"[s][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5:LRA=11[a]")
+    ain = ['-i', f'{cap}/sfx.wav', '-i', music]
+else:
+    fc = vfc + f"[2:a]aresample=44100,apad=whole_dur={total:.3f},afade=t=out:st={total - 1.2:.3f}:d=1.2,alimiter=limit=0.89:level=false,loudnorm=I=-15:TP=-1.5:LRA=11[a]"
+    ain = ['-i', f'{cap}/sfx.wav']
 cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '30', '-i', f'{cap}/f%05d.jpg', '-loop', '1', '-t', str(END), '-i', card_path,
-       '-i', f'{cap}/sfx.wav', '-i', music, '-filter_complex', fc, '-map', '[v]', '-map', '[a]',
+       *ain, '-filter_complex', fc, '-map', '[v]', '-map', '[a]',
        '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
        '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-t', f'{total:.3f}', out]
 subprocess.run(cmd, check=True)

@@ -14,7 +14,7 @@ SONGS = ['carefree', 'easy_lemon', 'wallpaper', 'monkeys_spinning_monkeys']
 TEMPO = {'carefree': (96, 0), 'easy_lemon': (82, 0), 'wallpaper': (93, 0), 'monkeys_spinning_monkeys': (72, 0.616)}   # beats a minute, first beat (s): as in sound.js
 SONG_OF = {sid: SONGS[i % len(SONGS)] for i, (sid, _) in enumerate(SETS)}   # each set its song, whichever sets are made
 SONG_OF['neon'] = 'carefree'
-BEAT_SETS = {'neon'}   # sets whose jar keeps a beat: it is the beat of the ad's song
+BEAT_SETS = set() if os.environ.get('AD_MUSIC') == 'none' else {'neon'}   # sets whose jar keeps a beat: it is the beat of the ad's song
 def env_of(sid):
     e = dict(os.environ)
     if sid in BEAT_SETS: e['AD_BEAT'] = '%s,%s' % TEMPO[SONG_OF[sid]]
