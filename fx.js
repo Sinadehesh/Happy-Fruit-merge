@@ -623,6 +623,23 @@ const FX = (() => {
         boardEl.style.transform = `translate(${(Math.sin(shake.t * 63) * a * 0.35).toFixed(2)}px, ${(Math.sin(shake.t * 89) * a).toFixed(2)}px)`;
     }
 
+    // For every part of the game: a kick of the jar (k: 0 to 1), any short word in the middle of it (cool: ice blue,
+    // else fire), and a rain of confetti
+    function punch(k = 0.5) {
+        if (!boardEl || (lessMotion && lessMotion.matches)) return;
+        const amp = 2 + 8 * Math.max(0, Math.min(1, k));
+        const left = shake ? shake.amp * (1 - shake.t / shake.dur) : 0;
+        if (amp > left) shake = { amp, t: 0, dur: 0.18 + 0.22 * k };
+    }
+    function word(text, cool = false, dur = 1.1) {
+        effects = effects.filter(e => e.kind !== 'word');   // one at a time
+        effects.push({ kind: 'word', text, cool, t: 0, dur });
+    }
+    function confetti(n = 40) {
+        for (let i = 0; i < n; i++) effects.push({ kind: 'piece', name: randomPiece(), x: rand(0, W), y: rand(-60, -10),
+            vx: rand(-60, 60), vy: rand(40, 220), rot: rand(0, 6.3), vr: rand(-8, 8), size: rand(16, 28), t: 0, dur: rand(1.2, 2) });
+    }
+
     // ---------- animation ----------
 
     function drawCombo(e, dt) {
@@ -896,5 +913,5 @@ const FX = (() => {
         requestAnimationFrame(loop);
     }
 
-    return { init, flip, threads, water, splash, bubble, rumble, blast, burn, trails, seats, lava, calm, erupt, heatGlow, melt, clash, dangerGlow, crumble, pixels, wave, spark, onBeat, beatGlow, calling, hop, merge, praise, zap, banner, splinters, thud };
+    return { init, flip, threads, water, splash, bubble, rumble, blast, burn, trails, seats, lava, calm, erupt, heatGlow, melt, clash, dangerGlow, crumble, pixels, wave, spark, onBeat, beatGlow, calling, hop, merge, praise, zap, banner, splinters, thud, punch, word, confetti };
 })();

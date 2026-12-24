@@ -1407,6 +1407,16 @@ const runner = Runner.create();
 let clockOn = true, clockAt = null, owed = 0;   // owed: game time that has passed and is not stepped yet
 Runner.run = () => { clockOn = true; return runner; };
 Runner.stop = () => { clockOn = false; };
+// Slow motion for a moment (a great merge, the last gem over the line): the game runs `factor` times as fast for `ms`
+// of real time. Only how fast it plays changes, never what happens. Not in Gem Rush, whose clock is real time, nor in a
+// set that keeps the beat of the music, nor for a player who asked their phone for less motion.
+let slowFactor = 1, slowLeft = 0;
+const calmMotion = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+function slowMo(factor, ms) {
+    if (RUSH || BEAT || (calmMotion && calmMotion.matches)) return;
+    slowFactor = slowLeft > 0 ? Math.min(slowFactor, factor) : factor;
+    slowLeft = Math.max(slowLeft, ms);
+}
 function drawFrame(between) {   // between: how far the picture is from the step before the last (0) to the last (1)
     const moved = [];
     if (between < 1) for (const b of Composite.allBodies(engine.world)) {
@@ -1427,7 +1437,9 @@ function drawFrame(between) {   // between: how far the picture is from the step
     const dt = clockAt === null ? 0 : now - clockAt;
     clockAt = now;
     if (clockOn) {
-        owed += (dt > 250 ? STEP : dt) * SPEED;   // (back from another app, or a long hitch: no racing to catch up)
+        let slow = 1;
+        if (slowLeft > 0) { slow = slowFactor; slowLeft -= dt; }
+        owed += (dt > 250 ? STEP : dt) * SPEED * slow;   // (back from another app, or a long hitch: no racing to catch up)
         let n = 0;
         while (owed >= STEP && n++ < MAX_STEPS) {
             for (const b of Composite.allBodies(engine.world)) { if (!b.isStatic) { b.wasX = b.position.x; b.wasY = b.position.y; b.wasA = b.angle; } }

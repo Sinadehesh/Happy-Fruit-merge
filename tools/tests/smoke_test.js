@@ -4,6 +4,10 @@
 const { chromium, BASE, open, play, helpers, checker } = require('./lib.js');
 const ok = checker();
 const DROPS = +(process.env.DROPS || 45);
+// PART=1/4 runs the first quarter of the checks, PART=2/4 the second... (run_all.js runs the four at the same time)
+const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number);
+let nth = 0;
+const mine = () => nth++ % PARTS === PART - 1;
 
 // plays `drops` drops (onto a like when there is one, else anywhere), stepping the game itself, and says how it went
 function playSome(drops) {
@@ -28,6 +32,7 @@ function playSome(drops) {
     const browser = await chromium.launch();
     const skins = ['rocks', 'crystal', 'ocean', 'royal', 'cosmic', 'volcano', 'pixel', 'odd', 'cyber', 'neon', 'pets', 'atoms'];
     for (const skin of skins) {
+        if (!mine()) continue;
         const p = await open(browser, skin);
         const r = await p.evaluate(playSome, DROPS);
         // the game is saved and comes back as it was
@@ -44,21 +49,26 @@ function playSome(drops) {
     }
     // the modes: Gem Rush, the Daily Challenge, Gem Mine stages (one early, one late), each with a plain set and with the atoms
     for (const [skin, query] of [['rocks', '?rush'], ['atoms', '?rush'], ['rocks', '?daily'], ['atoms', '?daily'], ['rocks', '?mine=1'], ['volcano', '?mine=9'], ['atoms', '?mine=17']]) {
+        if (!mine()) continue;
         const p = await open(browser, skin, { query });
         const r = await p.evaluate(playSome, 30);
         ok(`${skin} ${query}: ${r.drops} drops, ${r.merges} merges, score ${r.score}${r.over ? ', over' : ''} (${r.rule})`, r.skin === skin && r.bad === 0 && r.drops > 3 && p.errs.length === 0 && p.bad.length === 0, p.errs.concat(p.bad).join('|'));
         await p.context().close();
     }
     // the menu, the Collection and the settings open without a hitch
-    let p = await open(browser, 'rocks');
+    if (mine()) {
+    const p = await open(browser, 'rocks');
     const ui = await p.evaluate(() => { Meta.openMenu(); renderSets(); return { cards: document.querySelectorAll('.set-card').length, notes: [...document.querySelectorAll('.set-card .set-note')].filter(n => n.textContent.length > 10).length, menu: !!document.getElementById('menu-play') }; });
     ok(`the menu and the Collection: ${ui.cards} sets, ${ui.notes} with a note`, ui.cards === 12 && ui.notes === 11 && ui.menu && p.errs.length === 0, p.errs.join('|'));
     await p.context().close();
+    }
     // the fruit game at the root of the site shares the code
-    p = await open(browser, 'rocks', { path: '/' });
+    if (mine()) {
+    const p = await open(browser, 'rocks', { path: '/' });
     const f = await p.evaluate(playSome, 30);
     ok(`the fruit game: ${f.drops} drops, ${f.merges} merges, score ${f.score} (${f.rule})`, f.skin === 'fruit' && f.rule === '-' && f.bad === 0 && f.merges > 0 && p.errs.length === 0 && p.bad.length === 0, p.errs.concat(p.bad).join('|'));
     await p.context().close();
+    }
     await browser.close();
     process.exit(ok.done() ? 1 : 0);
 })();
