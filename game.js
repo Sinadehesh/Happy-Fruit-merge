@@ -245,7 +245,8 @@ const WAVE = SKIN && SKIN.wave && !MINE ? Object.assign({
     push: 9,        // how hard it throws a gem right at the merge, px a step, for the smallest gem made...
     more: 1.1,      // ...and this much harder for every level above it
     lift: 0.9,      // every gem it throws is also tossed up by this much of its throw (so one on the floor flies too)
-    most: 17        // no gem is thrown faster than this
+    most: 17,       // no gem is thrown faster than this by one blast...
+    fastest: 22     // ...nor faster than this by several that add up (22 is enough to fly from the floor to the rim)
 }, SKIN.wave === true ? null : SKIN.wave) : null;
 // A rubber set (GAME.skins rubber: the Odd Shapes): everything is bouncy, see RUBBER below. Not in the Gem Mine,
 // whose stages are measured without it. (rubber: true, or an object that changes these numbers)
@@ -750,7 +751,7 @@ function splash(gem) {
 function shatter(x, y, tier, made) {
     const reach = TIERS[tier] * WAVE.reach + WAVE.extra, hard = WAVE.push + WAVE.more * (tier - 1), foot = TIERS[tier] * 0.9;
     for (const o of Composite.allBodies(engine.world)) {
-        if (o.tier === undefined || o === made || o.isMerging) continue;
+        if (o.tier === undefined || o === made || o.isMerging || o.isDropping) continue;   // (one still falling is left alone: it lands where it was aimed)
         const dx = o.position.x - x, dy = o.position.y - y, d = Math.hypot(dx, dy) || 1;
         if (d >= reach) continue;
         const v = Math.min(WAVE.most, hard * (1 - d / reach) * Math.pow((tier + 1) / (o.tier + 1), 0.5));
@@ -761,6 +762,18 @@ function shatter(x, y, tier, made) {
     FX.wave(x, y, reach, tier);
     Sound.play('shatter', tier);
 }
+// The blasts of a chain add up, and used to throw gems far out of the jar, to come back seconds later. Now no gem flies
+// faster than WAVE.fastest, nor higher than until it is almost over the rim: it turns there, in sight, and comes down.
+function keepInJar() {
+    const g = engine.gravity.scale * STEP * STEP;   // gravity, px a step each step
+    for (const b of Composite.allBodies(engine.world)) {
+        if (b.tier === undefined || b.isDropping || b.isStatic) continue;
+        const k = Math.min(1, WAVE.fastest / (b.speed || 1)), room = flipY(b.position.y) + TIERS[b.tier] * 0.5;   // (how far it may still rise)
+        const vx = b.velocity.x * k, up = Math.min(-b.velocity.y * DOWN * k, Math.sqrt(2 * g * Math.max(0, room)));
+        if (vx !== b.velocity.x || up !== -b.velocity.y * DOWN) Body.setVelocity(b, { x: vx, y: -up * DOWN });
+    }
+}
+if (WAVE) Events.on(engine, 'beforeUpdate', keepInJar);
 
 // --- LAVA BOMB --- (a set with erupt in GAME.skins, the Volcano Gems)
 // Every merge heats the volcano: the gem it makes adds its level to the heat, shown by the bar at the side of the
