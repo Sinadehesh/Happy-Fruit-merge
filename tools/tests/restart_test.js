@@ -104,7 +104,7 @@ function helpers([NAMES, hands]) {
     window.gems = () => Composite.allBodies(engine.world).filter(b => b.tier !== undefined);
     window.spoil = () => {
         for (const n of NAMES.game) {
-            if (hands.includes(n) || (n === 'fever' && !FEVER)) continue;   // (Fever is not in every mode)
+            if (hands.includes(n) || (n === 'fever' && !FEVER) || (n === 'rainbowTold' && !RAINBOW)) continue;   // (these two are not in every mode)
             const v = (0, eval)(n);
             if (typeof v === 'number') (0, eval)(`${n} = ${Number.isFinite(v) ? v + 3.5 : 3.5}`);
             else if (typeof v === 'boolean') (0, eval)(`${n} = ${!v}`);
