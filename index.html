@@ -806,6 +806,11 @@
         /* ----- end HUD: combo meter, danger, crown (hud.js) ----- */
 
         /* ===== AFTER A GAME: the finale, the panel, starting again (game.js, meta.js) ===== */
+        /* from one mode to another (game.js goTo): the page goes and comes behind its own colours, with no white in between */
+        html { background: var(--bg-bottom); }
+        #veil { position: fixed; inset: 0; z-index: 900; pointer-events: none; opacity: 0; background: linear-gradient(var(--bg-top), var(--bg-bottom)); transition: opacity 0.12s ease-out; }
+        :root.veiled #veil { opacity: 1; animation: unveil 0.2s 4s forwards; }   /* (it goes by itself if the script that takes it off never comes) */
+        @keyframes unveil { to { opacity: 0; } }
         /* ----- end AFTER A GAME: the finale, the panel, starting again (game.js, meta.js) ----- */
 
         /* ===== GEM BOOK: the ladder, discoveries (book.js) ===== */
@@ -818,6 +823,18 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
 </head>
 <body>
+    <!-- The page was left a moment ago for another of its modes (game.js goTo): it comes up behind the same colours -->
+    <div id="veil"></div>
+    <script>
+        try {
+            for (const k of Object.keys(sessionStorage)) if (k.endsWith('.veil')) {
+                const theme = sessionStorage.getItem(k), page = document.documentElement;
+                sessionStorage.removeItem(k);
+                if (theme && theme !== 'default') page.dataset.theme = theme;
+                page.classList.add('veiled');
+            }
+        } catch (e) {}
+    </script>
     <svg width="0" height="0" style="position: absolute;">
         <defs>
             <symbol id="crown" viewBox="0 0 40 32">

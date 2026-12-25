@@ -225,6 +225,14 @@
         }
     }
 
+    // a new game in the same page (game.js newGame): what is counted for one game starts again
+    onGame('restart', () => {
+        gameStartXP = P.xp; gameStartLevel = P.level; bestTier = -1;
+        ['go-xp', 'go-stars', 'go-boost', 'go-bonus', 'more-time', 'btn-go-home'].forEach(id => { $(id).style.display = 'none'; });
+        if (RUSH) rushAgain();
+        if (tut) { endTutorial(true); const no = gameNo; setTimeout(() => { if (no === gameNo) maybeTutorial(); }, 300); }   // (it was in the middle of it: from the start)
+    });
+
     // ---------- quests: three at a time, new ones every 8 hours ----------
     const QUEST_KEY = `${GAME.id}.quests`;
     const QUEST_HOURS = 8;
@@ -366,6 +374,7 @@
     const RUSH_REWARD = [{ xp: 1000 }, { xp: 3000, zaps: 1 }, { xp: 6000, zaps: 1, stars: 1 }];   // for each star reached
     let rushLeft = RUSH_MS, rushStarted = false, rushExtended = false, rushPaid = 0, lastTick = 0, last = performance.now();
     const rushStarsFor = sc => RUSH_STARS.filter(t => sc >= t).length;
+    let rushAgain = () => {};   // the clock back at the start (initRush)
     function rushUI() {
         const sec = Math.ceil(rushLeft / 1000);
         $('rush-time').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -411,7 +420,9 @@
         exit.style.display = '';
         exit.onclick = () => goHome();
         rushUI();
-        setTimeout(() => showToast('Hold to start the clock!'), 400);
+        const say = () => { const no = gameNo; setTimeout(() => { if (no === gameNo && !rushStarted) showToast('Hold to start the clock!'); }, 400); };
+        say();
+        rushAgain = () => { rushLeft = RUSH_MS; rushStarted = rushExtended = false; rushPaid = 0; lastTick = 0; rushUI(); say(); };
         onGame('pickup', () => { if (!rushStarted) { rushStarted = true; last = performance.now(); } });
         setInterval(rushTick, 100);
         $('btn-more-time').onclick = () => Ads.showRewarded(watched => {
@@ -533,7 +544,7 @@
     goHome = () => {
         if (DAILY || RUSH || MINE) {
             try { sessionStorage.setItem(MENU_NEXT, '1'); if (MINE) sessionStorage.setItem(`${GAME.id}.mapNext`, '1'); } catch (e) {}   // a stage: back to the map
-            location.href = location.pathname;
+            goTo(location.pathname);
         } else {
             settings.classList.remove('show');
             openMenu();
@@ -607,10 +618,9 @@
         updateUI();
         tutShow('Hold anywhere on the jar to pick up the gem', { x: 225, y: 420 });
     }
-    function endTutorial() {
+    function endTutorial(again) {   // (again: only put away, it will come again)
         tut = 0;
-        P.tutorial = true;
-        saveProfile();
+        if (again !== true) { P.tutorial = true; saveProfile(); }
         ring.style.display = bubble.style.display = 'none';
         document.querySelector('.danger-line').classList.remove('highlight');
     }
@@ -683,10 +693,11 @@
     $('btn-go-boost').onclick = () => offerBoost();
     setInterval(boostUI, 1000);
     boostUI();
+    // home after a game: the menu comes up in the same page, with a new game waiting behind it
     $('btn-go-home').onclick = () => Ads.showInterstitial(() => {
-        clearSave();
-        try { sessionStorage.setItem(MENU_NEXT, '1'); } catch (e) {}
-        location.href = location.pathname;
+        if (DAILY || RUSH) { goHome(); return; }   // (from another mode, which is a page of its own)
+        newGame();
+        if (GAME.menu) openMenu();
     });
     if (GAME.menu) {
         $('btn-home').style.display = '';

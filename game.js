@@ -509,7 +509,7 @@ const BEST_KEY = RUSH ? `${GAME.id}.best.rush` : DAILY ? `${GAME.id}.best.daily`
 let score = 0;
 let bestScore = 0;
 try { bestScore = parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) {}
-const startBest = bestScore;   // best before this game; the shown best counts up with the score once beaten
+let startBest = bestScore;     // best before this game; the shown best counts up with the score once beaten
 let isNewBest = false;
 let shownScore = 0;            // the big score counts up to `score` (Block Blast style)
 
@@ -1511,6 +1511,15 @@ Events.on(engine, 'beforeUpdate', () => {
 });
 // the Gem Mine counts physics steps: a stage ends a moment after its goal is met, or once the last drop has settled
 Events.on(engine, 'afterUpdate', () => { if (MINE) Mine.tick(); });
+
+// What is still to come in the finale and the panel after a game (put off with overLater), and all of it called off
+let overTimers = [];
+function overLater(fn, ms) { overTimers.push(setTimeout(fn, ms)); }
+function closeOver() {
+    overTimers.forEach(clearTimeout);
+    overTimers = [];
+    document.getElementById('gameover').classList.remove('show');
+}
 
 // The end of a game: the jar is full ('full'), in Gem Rush the clock ran out ('time', from meta.js), or in a
 // Gem Mine stage the goal was met ('win') or the drops ran out ('drops', from mine.js)
@@ -2524,10 +2533,120 @@ if (BLOCKS) SPRITES.forEach((src, tier) => {
 
 // --- RESTART & ADS ---
 
+// A new game starts in the same page: nothing goes blank, the sound stays unlocked and the music plays on. newGame
+// puts back everything that belongs to one game to how it is when the page has just loaded: the jar, the score, the
+// gem in hand, and all that the gem sets keep count of. What belongs to the player stays (best scores, boosters, what
+// was found, settings). Every other part puts back its own when it hears 'restart'. tools/tests/restart_test.js
+// compares the two ways to start a game in every set, variable by variable: one that is forgotten here makes it fail.
+let gameNo = 0;                            // which game of this page it is: what an earlier one put off (a spoken line, a timer) can tell that it comes too late
+const FIRST_ID = Matter.Common._nextId;    // the number the first gem of a game gets (THE SWIRL: where a wild item strays follows its number)
+// the floor as it was made (the lava moves it up and down, and it comes back off by a hair: enough for a pile to fall another way)
+const FLOOR = { x: ground.position.x, y: ground.position.y, corners: ground.vertices.map(v => ({ x: v.x, y: v.y })) };
+function floorAsNew() {
+    ground.vertices.forEach((v, i) => Object.assign(v, FLOOR.corners[i]));
+    Matter.Bounds.update(ground.bounds, ground.vertices);
+    for (const at of [ground.position, ground.positionPrev]) { at.x = FLOOR.x; at.y = FLOOR.y; }
+    Body.setVelocity(ground, { x: 0, y: 0 });
+    delete ground.touched; delete leftWall.touched; delete rightWall.touched;   // (COME HERE)
+}
+function newGame() {
+    gameNo++;
+    clearSave();
+    closeOver();                                   // the finale and the panel of the game before
+    // the jar: only what is fixed to it stays, and nothing touches anything
+    Composite.allBodies(engine.world).filter(b => b.tier !== undefined || b.bomb || b.cinder || b.crate).forEach(b => { b.gone = true; Composite.remove(engine.world, b); });
+    Engine.clear(engine);
+    Composite.setModified(engine.world, true, false, false);
+    engine.timing.timestamp = 0;
+    if (!MINE) Matter.Common._nextId = FIRST_ID;   // (a stage puts its own things in the jar first: mine.js)
+    floorAsNew();
+    board.querySelectorAll('.pop').forEach(p => p.remove());
+    toastEl.classList.remove('show');
+    toastEl.textContent = '';
+    // the clock and the countdown
+    clockAt = null; owed = 0; slowFactor = 1; slowLeft = 0;
+    dangerTimer = 0;
+    isGameOver = false;
+    // the score and the combo
+    score = shownScore = 0;
+    startBest = bestScore;
+    isNewBest = false;
+    combo = dropsWithoutMerge = 0;
+    clearTimeout(tickScore.unbump);
+    tickScore.crowned = false;
+    scoreEl.classList.remove('bump');
+    scoreEl.textContent = score;
+    bestEl.textContent = bestScore;
+    document.getElementById('best-box').classList.remove('new-best');
+    // the hand
+    if (holding !== null) { try { playArea.releasePointerCapture(holding); } catch (e) {} holding = null; }
+    setHeld(false);
+    dropX = GAME_WIDTH / 2;
+    setHinted = false;
+    // what the sets keep count of: the pets, the lava, the bomb, the glitches, the wires, the beat, the pull, the swirl
+    heldSteps = callStep = hopAt = 0; call = null;
+    lavaAsk = lavaDrops = lavaY = 0; eruptIn = -1; lavaWant = HEAT ? HEAT.base : 0; melting.length = 0;
+    lavaUI(false);
+    heat = bomb = 0;
+    heatUI();
+    glitches.length = 0; glitchStep = 0;
+    sparks.length = 0; wireStep = 0;
+    setTune(true);
+    pullLinks = [];
+    swirlMerges = swirlTop = swirlNews = 0;
+    swirlStep = figureSince = 0; figure = figureWas = -1; swirlMix = 1;
+    swirlSeen = ''; swirlOrder = []; swirlRings = []; swirlLoose = 1; swirlStray = 0; swirlSqueeze = 1;
+    swirlCount = 0; swirlWas = -1; swirlDirect = swirlPutBack = false; swirlNote = '';
+    if (SWIRL) {
+        swirlHud.shown = ''; swirlHud.clockWas = 0;
+        swirlHud.clock.classList.remove('show'); swirlHud.card.classList.remove('show');
+        swirlHud.clock.textContent = swirlHud.card.innerHTML = '';
+        board.classList.remove('full');
+        swirlShow();
+    }
+    // the gems to come, drawn in the same order as when the page loads (the Daily Challenge, a stage: the same ones again)
+    if (DAILY) dropRandom.setState(DAY_SEED); else if (MINE) dropRandom.setState(Mine.seed);
+    currentTier = randomDropTier();
+    nextTier = randomDropTier();
+    afterTier = MINE ? randomDropTier() : 0;
+    currentMate = TWINS ? mateFor(currentTier) : 0;
+    nextMate = TWINS ? mateFor(nextTier) : 0;
+    // what is saved with the game, the day's goal, the boosters that were armed
+    saving = !RUSH && !MINE;
+    revives = 0;
+    made.fill(0); maxCombo = 0;
+    if (DAILY) updateGoal();
+    lastDrop = null;
+    zapArmed = starArmed = false;
+    zapUI(); starUI(); undoUI();
+    emitGame('restart');
+    updateUI();
+    Runner.run(runner, engine);
+}
+// ...and the player asks for one: a little dust where the gems were, and a sound
+function playAgain() {
+    // a new day: the page loads again, so that the day's challenge, its goal and its gems are today's
+    if (localDate(0) !== TODAY) { clearSave(); goTo(location.href); return; }
+    const old = Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.isMerging).sort((a, b) => b.tier - a.tier).slice(0, 14)
+        .map(b => [b.position.x, b.position.y, TIERS[b.tier]]);
+    newGame();
+    old.forEach(([x, y, r]) => FX.merge(x, y, r * 0.7, 0));
+    Sound.play('start');
+}
+
 document.getElementById('btn-restart').addEventListener('click', () => {
     if (MINE) { Mine.again(); return; }   // the next stage, or the same one again
-    Ads.showInterstitial(() => { clearSave(); location.reload(); });
+    Ads.showInterstitial(playAgain);
 });
+
+// To another mode, set or stage, which is a page of its own: it goes and comes behind the page's own colours, so there
+// is no white in between (index.html: #veil; the script at the top of the page puts it up again as the next one loads)
+function goTo(url) {
+    let theme = '';
+    try { theme = document.documentElement.dataset.theme || 'default'; sessionStorage.setItem(`${GAME.id}.veil`, theme); } catch (e) {}
+    document.documentElement.classList.add('veiled');
+    setTimeout(() => { if (url === location.href) location.reload(); else location.href = url; }, 130);
+}
 
 // Keep going (Android app): the player chose to watch a rewarded ad, so the top of the jar is cleared
 // with a burst and the same game goes on, score and all. Twice a game at most (MAX_REVIVES).
@@ -2689,7 +2808,7 @@ const settings = document.getElementById('settings');
 document.getElementById('btn-settings').addEventListener('click', () => { settings.classList.add('show'); Runner.stop(runner); });
 document.getElementById('btn-close-settings').addEventListener('click', () => { settings.classList.remove('show'); Runner.run(runner, engine); });
 settings.addEventListener('click', (e) => { if (e.target === settings) document.getElementById('btn-close-settings').click(); });
-document.getElementById('btn-new-game').addEventListener('click', () => { clearSave(); location.reload(); });
+document.getElementById('btn-new-game').addEventListener('click', () => { settings.classList.remove('show'); playAgain(); });
 // Sound / music switches (green = on, grey = off)
 function audioButtons() {
     const p = Sound.prefs();
@@ -3163,7 +3282,7 @@ function renderSets() {
             use.addEventListener('click', () => {
                 try { localStorage.setItem(`${GAME.id}.skin`, sk.id); } catch (e) {}
                 saveGame();
-                location.reload();
+                goTo(location.href);
             });
             card.append(use);
         }
@@ -3195,7 +3314,7 @@ function initSkins() {
 }
 
 // back to the main game (meta.js replaces this with the home menu)
-function goHome() { location.href = location.pathname; }
+function goHome() { goTo(location.pathname); }
 
 // short message over the board
 const toastEl = document.getElementById('toast');
@@ -3225,3 +3344,4 @@ initSkins();
 window.addEventListener('resize', updateUI);
 updateUI();
 tickScore();
+window.addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => document.documentElement.classList.remove('veiled')));   // (RESTART: goTo)
