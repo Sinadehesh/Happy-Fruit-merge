@@ -125,14 +125,15 @@ const Worlds = (() => {
             }
             return at;
         };
-        // lays a tile on the ground: row by row, each nearer one bigger, from height y0 down (squeeze: how flat it lies)
-        p.lay = (tile, y0, size0, grow, squeeze, a, op = 'screen') => {
-            g.save(); g.globalCompositeOperation = op; g.imageSmoothingQuality = 'high';
-            const rows = 16, th = tile.height / rows;
-            for (let y = y0, s = size0, r = 0; y < h; r = (r + 1) % rows, s *= grow) {
-                const high = Math.max(1, s * tile.height / tile.width * squeeze / rows), k = clamp((y - y0) / 24);
-                g.globalAlpha = a * k; for (let x = w / 2 - Math.ceil(w / 2 / s) * s - s * 0.37; x < w; x += s) g.drawImage(tile, 0, r * th, tile.width, th, x, y, s + 0.5, high + 0.6);
-                y += high;
+        // lays a tile on the ground in true perspective, from height y0 down: it is `size0` px wide at y0 and lies as if the
+        // horizon were `deep` px higher (squeeze: how flat it is at y0). One thin strip after the other, each a little bigger
+        p.lay = (tile, y0, size0, deep, squeeze, a, op = 'screen') => {
+            const T = tile.width, H = tile.height, n = Math.ceil(w / size0 / 2) * 2 + 3, row = sheet(T * n, H * 2), rg = row.getContext('2d'), C = deep * deep / (squeeze * size0), at = y => C * (1 / deep - 1 / (y - y0 + deep)), step = 2.5;
+            rg.fillStyle = rg.createPattern(tile, 'repeat'); rg.fillRect(0, 0, row.width, row.height);
+            g.save(); g.globalCompositeOperation = op;
+            for (let y = y0; y < h; y += step) {
+                const s = size0 * (y - y0 + deep) / deep, v = at(y) % 1 * H, high = Math.max(0.7, (at(y + step) - at(y)) * H), wide = Math.min(w / s * T, row.width);
+                g.globalAlpha = a * clamp((y - y0) / 20 + 0.1); g.drawImage(row, (row.width - wide) / 2, v, wide, high, w / 2 - wide / T * s / 2, y, wide / T * s, step + 0.4);
             }
             g.restore();
         };
@@ -180,11 +181,13 @@ const Worlds = (() => {
             all.sort((q, r) => q[1] - r[1] || q[0] - r[0]);
             for (const [k, l] of all) p.prism(x + Math.cos(lean) * k * long * 0.2, y + Math.sin(lean) * k * long * 0.2, long * l, long * rnd(0.15, 0.22) * (0.6 + 0.4 * l), lean + k * spread, c, side, a);
         };
-        // darker at the top and the bottom, where there is text
+        // darker at the top and the bottom, where there is text: on a wide page only over and under the jar
         p.calm = (colour, top, bottom) => {
-            const to = view.jar.y + 30, from = Math.min(view.floor + 6, h - 60);
-            if (top) { g.fillStyle = p.lin(0, 0, 0, to, [0, rgba(colour, top)], [0.62, rgba(colour, top * 0.8)], [1, rgba(colour, 0)]); g.fillRect(0, 0, w, to); }
-            if (bottom) { g.fillStyle = p.lin(0, from, 0, h, [0, rgba(colour, 0)], [0.35, rgba(colour, bottom * 0.8)], [1, rgba(colour, bottom)]); g.fillRect(0, from, w, h - from); }
+            const { jar, floor } = view, mid = jar.x + jar.w / 2, soft = [[0, 1], [0.2, 0.96], [0.4, 0.8], [0.6, 0.5], [0.8, 0.18], [1, 0]];
+            const part = (y, rx, ry, a) => { g.save(); g.translate(mid, y); g.scale(rx, ry); g.fillStyle = p.rad(0, 0, 1, ...soft.map(([k, v]) => [k, rgba(colour, a * v)])); g.fillRect(-1, -1, 2, 2); g.restore(); };
+            const band = (y0, y1, a) => { g.fillStyle = p.lin(0, y0, 0, y1, ...soft.map(([k, v]) => [k, rgba(colour, a * v)])); g.fillRect(0, Math.min(y0, y1), w, Math.abs(y1 - y0)); };
+            if (view.wide) { part(jar.y * 0.42, jar.w * 1.05, jar.y * 1.25, top); part(h, jar.w * 1.15, (h - floor) * 1.35, bottom); return; }
+            band(0, jar.y + jar.h * 0.3, top); band(h, Math.min(floor - 6, h - 70), bottom);
         };
         return p;
     }
@@ -392,7 +395,7 @@ const Worlds = (() => {
             g.fillStyle = p.lin(0, F - 24, 0, h, [0, '#63c1b8'], [0.2, '#2f8d9c'], [0.55, '#125474'], [1, '#052440']);
             const sand = [[-30, h + 30], [-30, F - 20]]; for (let x = -30; x <= w + 70; x += 50) sand.push([x, F - 20 + 6 * Math.sin(x * 0.017) + rnd(-2, 2)]); sand.push([w + 70, h + 30]); p.curve(sand, g.fillStyle, true);
             const net = cells(144, 144, 6, 6, p.R, '#d8fff0', d => Math.pow(clamp(1 - d * 1.25), 5));
-            p.lay(net, F - 12, 118, 1.032, 0.4, 0.4); p.lay(net, F - 12, 171, 1.036, 0.36, 0.3);
+            p.lay(net, F - 12, 96, 90, 0.34, 0.42); p.lay(net, F - 12, 141, 110, 0.32, 0.3);
             // the near reef, dark, and a few corals in their colours
             p.soft(1.6, q => p.wide ? this.reef(q, h + 34, 8, '#083d63', 70, 62, h * 0.64) : this.reef(q, F + (h - F) * 0.9, 8, '#073252', 30, 46, h * 0.22));
             const hues = [['#ff8f8a', '#8a2f56'], ['#ffc27a', '#9a4a2c'], ['#c5a2f5', '#4b2f8a']], spot = p.wide ? [[0.2, 34, 74, 0, 0], [0.58, 60, 54, 1, 1], [0.86, 70, 34, 2, 2]] : [[0.06, 0.4, 32, 0, 0], [0.17, 0.52, 22, 1, 1]];
@@ -462,7 +465,8 @@ const Worlds = (() => {
                 const y0 = F - 30 + (h - F + 60) * Math.pow(r / 9, 1.5), y1 = F - 30 + (h - F + 60) * Math.pow((r + 1) / 9, 1.5), s = span * 0.16, x = (c, y) => mid + c * s * (y - far) / (F - far);
                 p.shape([[x(c, y0), y0], [x(c + 1, y0), y0], [x(c + 1, y1), y1], [x(c, y1), y1]], `rgba(214, 130, 120, ${0.2 * (1 - r / 11)})`);
             }
-            p.soft(7, q => { q.beam(mid + ww * 0.1, top + (foot - top) * 0.25, 0.1, h * 0.8, ww * 0.5, ww * 1.5, '#b9ccff', 0.5); q.light(mid, F + 16, span * 0.6, '#a9bcff', 0.4, 'screen', 0.24); });
+            for (const [k, a] of [[0.35, 0.2], [0.6, 0.17], [0.85, 0.14]]) p.soft(14, q => q.beam(mid + ww * 0.06, top + (foot - top) * 0.3, 0.1, h * 0.75, ww * k, ww * (0.6 + k * 1.1), '#b9ccff', a * 1.3));
+            p.soft(8, q => q.light(mid, F + 16, span * 0.6, '#a9bcff', 0.4, 'screen', 0.24));
             // curtains, held back by golden ropes
             for (const side of [-1, 1]) {
                 const wd = p.wide ? jar.x * 0.52 : w * 0.15, X = d => side < 0 ? d : w - d, tie = h * (p.wide ? 0.55 : 0.46), n = 7;
@@ -500,7 +504,7 @@ const Worlds = (() => {
         },
         glow(p) {
             const { w, h } = p, span = Math.min(w * 0.86, h * 0.72), mid = w / 2;
-            p.soft(8, q => { q.beam(mid + span * 0.05, h * 0.2, 0.1, h * 0.8, span * 0.3, span * 0.9, '#c4d3ff', 0.34, 'lighter'); q.light(mid, p.floor, Math.max(w * 0.6, 260), '#ffb95a', 0.42, 'lighter', 0.36); for (const x of [0, w]) q.light(x, p.floor + 30, 190, '#ffc25a', 0.5, 'lighter'); });
+            p.soft(8, q => { for (const k of [0.4, 0.75]) q.beam(mid + span * 0.04, h * 0.24, 0.1, h * 0.76, span * 0.36 * k, span * (0.3 + 0.7 * k), '#c4d3ff', 0.17, 'lighter'); q.light(mid, p.floor, Math.max(w * 0.6, 260), '#ffb95a', 0.42, 'lighter', 0.36); for (const x of [0, w]) q.light(x, p.floor + 30, 190, '#ffc25a', 0.5, 'lighter'); });
             for (const [x, y, s] of this.candles(p)) for (const [dx, dy] of this.arms) p.light(x + dx * s, y + (dy - 22) * s, 80 * s, '#ffc067', 0.7, 'lighter');
         },
         life(p) {
@@ -589,7 +593,7 @@ const Worlds = (() => {
                 for (let i = 0; i <= 14; i++) { const k = i / 14, d = lerp(half * 0.14, half * 1.25, Math.pow(k, 1.55)); L.push([mid - d + rnd(-5, 5), lerp(top, F, k)]); S.push([mid + d + rnd(-5, 5), lerp(top, F, k)]); }
                 q.light(mid, top, h * 0.26, '#ffb648', 0.95);
                 q.shape([...L, ...S.reverse()], q.lin(0, top, 0, F, [0, '#5a1f18'], [0.4, '#36130f'], [1, '#6a2412']));
-                for (const [x, y, b, l] of [[-0.05, 0, 1, 1], [0.1, 0.03, -0.7, 0.7], [-0.12, 0.05, -1.4, 0.5]]) {
+                for (const [x, y, b, l] of [[-0.02, 0, -0.35, 1], [0.1, 0.02, 1.5, 0.8], [-0.11, 0.03, -1.5, 0.6]]) {
                     let px = mid + x * half, py = top + y * h; const pts = [[px, py]]; for (let i = 0; i < 9 * l; i++) { py += (F - top) / 9; px += (rnd(-0.06, 0.06) + 0.05 * b) * half * (0.5 + i * 0.2); pts.push([px, py]); }
                     for (const [lw, col] of [[15, 'rgba(255, 90, 24, 0.5)'], [7, '#ff8a2a'], [2.6, '#fff0b0']]) { c.lineCap = c.lineJoin = 'round'; c.strokeStyle = col; for (let i = 1; i < pts.length; i++) { c.lineWidth = lw * (0.45 + i * 0.12); c.beginPath(); c.moveTo(...pts[i - 1]); c.lineTo(...pts[i]); c.stroke(); } }
                 }
@@ -609,14 +613,14 @@ const Worlds = (() => {
             // black ground with cracks; what glows in them is one of the lights
             p.ground(F - 8, ramp(['#070405', '#170e11', '#35191a', '#a83a1e']), { light: [mid, F - 20], reach: Math.max(w * 0.3, 170), gain: 0.6, base: 0.16 });
             const cracks = this.cracks = cells(192, 192, 5, 5, p.R, '#ff8a2c', d => d < 0.05 ? 1 : Math.exp(-(d - 0.05) * 13) * 0.75);
-            p.lay(cracks, F + 2, 210, 1.05, 0.44, 0.5);
+            p.lay(cracks, F + 2, 190, 96, 0.36, 0.5);
             p.calm('#0c0507', 0.5, 0.42);
         },
         glow(p) {
             const { w, h } = p, F = p.floor, mid = w / 2;
-            p.lay(this.cracks, F + 2, 210, 1.05, 0.44, 0.95, 'lighter');
+            p.lay(this.cracks, F + 2, 190, 96, 0.36, 0.95, 'lighter');
             const white = sheet(192, 192), c = white.getContext('2d'); c.drawImage(this.cracks, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#fff0b0'; c.fillRect(0, 0, 192, 192);
-            p.lay(white, F + 2, 210, 1.05, 0.44, 0.35, 'lighter');
+            p.lay(white, F + 2, 190, 96, 0.36, 0.35, 'lighter');
             p.soft(8, q => { q.light(mid, h * 0.26, h * 0.2, '#ffb040', 0.75, 'lighter'); q.light(mid, F - 14, Math.max(w * 0.75, 300), '#ff7a24', 0.75, 'lighter', 0.34); q.light(mid, F + (h - F) * 0.5, w * 0.7, '#ff5a18', 0.3, 'lighter', 0.5); });
             p.g.globalCompositeOperation = 'destination-out'; p.g.fillStyle = p.lin(0, F + 10, 0, h, [0, 'rgba(0, 0, 0, 0)'], [0.4, 'rgba(0, 0, 0, 0.35)'], [1, 'rgba(0, 0, 0, 0.6)']); p.g.fillRect(0, F, w, h - F); p.g.globalCompositeOperation = 'source-over';
         },
