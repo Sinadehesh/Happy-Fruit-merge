@@ -80,7 +80,7 @@ function namesOf(src, indent) {
             parts.push(part);
             parts.forEach(p => { const n = p.trim().match(/^[A-Za-z_$][\w$]*/); if (n) names.push(n[0]); });
         }
-        const c = line.slice(indent).match(/^const ([\w$]+) = (\[\]|\{\}|new (Map|Set|WeakMap|Array)\b)/);
+        const c = line.slice(indent).match(/^const ([\w$]+) = (\[\]|\{\}|new (Map|Set|WeakMap|Array)\b)/) || line.slice(indent).match(/^const ([a-z][\w$]*) = \{ /);
         if (c) names.push(c[1]);
     }
     return names;
@@ -104,13 +104,16 @@ function helpers([NAMES, hands]) {
     window.gems = () => Composite.allBodies(engine.world).filter(b => b.tier !== undefined);
     window.spoil = () => {
         for (const n of NAMES.game) {
-            if (hands.includes(n)) continue;
+            if (hands.includes(n) || (n === 'fever' && !FEVER)) continue;   // (Fever is not in every mode)
             const v = (0, eval)(n);
             if (typeof v === 'number') (0, eval)(`${n} = ${Number.isFinite(v) ? v + 3.5 : 3.5}`);
             else if (typeof v === 'boolean') (0, eval)(`${n} = ${!v}`);
             else if (typeof v === 'string') (0, eval)(`${n} = 'spoilt'`);
         }
+        if (RAINBOW) rainbow.now = rainbow.next = true;
+        if (FEVER) { fever = 200; feverLook(); }   // (Fever is running, in its last two seconds)
     };
+    if (RAINBOW) RAINBOW.odds = 7;   // (many of them, so that the few drops that are compared have some)
     window.mess = (seed, n) => {
         dice(seed);
         for (let i = 0; i < n && !isGameOver; i++) {
@@ -125,9 +128,14 @@ function helpers([NAMES, hands]) {
     // the same drops every time
     window.same = n => {
         dice(4242);
-        for (let i = 0; i < n && !isGameOver; i++) { dropX = clampX(40 + (i * 131 + 57) % 370, currentTier); tick(3); dropFruit(); tick(34); }
+        let rainbows = 0;
+        for (let i = 0; i < n && !isGameOver; i++) {
+            if (i === 8 && FEVER) startFever();
+            if (rainbow.now) rainbows++;
+            dropX = clampX(40 + (i * 131 + 57) % 370, currentTier); tick(3); dropFruit(); tick(34);
+        }
         const g = gems().map(b => `${b.tier}@${b.position.x.toFixed(6)},${b.position.y.toFixed(6)}`);
-        return { score, gems: g.length, state: JSON.stringify([score, combo, currentTier, nextTier, g]) };
+        return { score, gems: g.length, rainbows, state: JSON.stringify([score, combo, currentTier, nextTier, rainbow, rainbows, feverLeft(), g]) };
     };
     const seen = v => {   // anything as a string; bodies and elements by what they are
         const inside = new Set();
@@ -152,6 +160,7 @@ function helpers([NAMES, hands]) {
             let v; try { v = f === 'game' ? (0, eval)(n) : peek[f](n); } catch (e) { v = 'none'; }
             out[`${f}.${n}`] = seen(v);
         }
+        if (typeof feverLeft === 'function') out['fever'] = seen([feverLeft(), document.body.className]);
         const t = engine.timing;
         out['matter'] = seen([t.timestamp, t.timeScale, engine.pairs.list.length, Object.keys(engine.pairs.table).length, Matter.Common._nextId, engine.gravity.x, engine.gravity.y]);
         out['bodies'] = seen(Composite.allBodies(engine.world).map(b => [b.label, b.tier, b.position.x, b.position.y, b.velocity.x, b.velocity.y, b.angle, b.touched, b.isStatic]));
@@ -226,7 +235,7 @@ async function check(browser, name, skin, query = '', path = '/gems/') {
         .map(k => `${k}: ${String(x[k]).slice(0, 90)} | in the page: ${String(y[k]).slice(0, 90)}`);
     const d1 = differ(a.after, b.after), d2 = differ(a.end, b.end);
     ok(`${name}: all of the game is as after a page load (${Object.keys(a.after).length} things)`, d1.length === 0, d1.slice(0, 12).join('\n       '));
-    ok(`${name}: the same drops give the same score and gems`, a.played.state === b.played.state && a.played.gems > 2, `${a.played.score} points, ${a.played.gems} gems | in the page: ${b.played.score}, ${b.played.gems}`);
+    ok(`${name}: the same drops give the same score and gems`, a.played.state === b.played.state && a.played.gems > 2, `${a.played.score} points, ${a.played.gems} gems, ${a.played.rainbows} Rainbow | in the page: ${b.played.score}, ${b.played.gems}, ${b.played.rainbows}`);
     ok(`${name}: ...and all else is the same after them`, d2.length === 0, d2.slice(0, 12).join('\n       '));
     ok(`${name}: no script errors`, A.errs.length + B.errs.length === 0, [...A.errs, ...B.errs].join(', '));
     await ctx.close();
