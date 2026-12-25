@@ -1,12 +1,12 @@
 // Every test in this folder at the same time (the smoke test in four parts), a few browsers at once.
 //   node tools/tests/run_all.js  
-//   node tools/tests/run_all.js smoke      only the tests with that in their name
+//   node tools/tests/run_all.js smoke pets      only the tests with one of these in their name
 // Prints what failed and one line for each test. AT_ONCE: how many browsers at the same time (default 4);
 // SLOT: a program that waits for a free place before it runs a command, for a machine that is shared.
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
-const AT_ONCE = +(process.env.AT_ONCE || 4), only = process.argv[2] || '';
+const AT_ONCE = +(process.env.AT_ONCE || 4), only = process.argv.slice(2);
 const jobs = [];
-for (const f of fs.readdirSync(__dirname).filter(f => f.endsWith('_test.js') && f.includes(only)).sort())
+for (const f of fs.readdirSync(__dirname).filter(f => f.endsWith('_test.js') && (!only.length || only.some(w => f.includes(w)))).sort())
     if (f === 'smoke_test.js') for (let i = 1; i <= 4; i++) jobs.push([f, { PART: `${i}/4` }]); else jobs.push([f, {}]);
 let failed = 0, running = 0;
 const t0 = Date.now();
