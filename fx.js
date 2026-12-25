@@ -1,3 +1,397 @@
+// --- HOW SHARP ---
+// How many pixels are drawn for every px of the page: as many as the screen has, but 2 at the most (more is not seen
+// on a phone, and costs a lot). When the frames keep coming too slowly it goes down a step, 2, 1.5, 1, and stays there
+// for the visit: it never goes back up, so the picture never flickers between two of them.
+const Sharp = (() => {
+    const KEY = `${GAME.id}.sharp`, told = [];
+    let most = 2, sum = 0, n = 0, late = 0, before = 0;   // before: how long a frame took on average when it last went down
+    try { const v = +sessionStorage.getItem(KEY); if (v === 1.5 || v === 1) most = v; } catch (e) {}
+    const ratio = () => Math.max(1, Math.min(most, window.devicePixelRatio || 1));
+    function watch(ms) {   // every frame, with the time since the one before
+        if (!(ms > 0) || ms > 400 || ratio() <= 1) return;   // (back from another app)
+        sum += Math.min(ms, 100);
+        if (++n < 80) return;
+        const mean = sum / n;
+        sum = n = 0;
+        late = mean > 22 ? late + 1 : 0;   // (under about 45 frames a second, twice in a row)
+        if (late < 2 || (before && mean > before * 0.92)) return;   // (the last step down made no difference: it is not the picture that is slow)
+        late = 0; before = mean;
+        most = ratio() > 1.5 ? 1.5 : 1;
+        try { sessionStorage.setItem(KEY, most); } catch (e) {}
+        told.forEach(fn => fn());
+    }
+    return { ratio, watch, onChange: fn => told.push(fn) };
+})();
+
+// --- THE GEMS ---
+// Draws all that lies, falls and merges in the jar, at the screen's own resolution. (Matter can draw too, but always at
+// 450 x 640: stretched to the screen every gem was a little blurred.) Each picture is made once, at the very size it
+// has on this screen, and from then on only put in its place. On top of its physics every gem has a life of its own: it
+// gives when it lands and springs back, stretches a little when it falls fast, shivers when a neighbour is knocked, and a
+// gem that has just been made jumps out of a flash, past its size and back. The physics never sees any of this: a gem
+// plays the same whether it is drawn like this or not at all.
+const Gems = (() => {
+    const W = 450, H = 640, SIZE = 1.08;   // (a picture is drawn a little bigger than its gem: game.js SPRITE_FIT)
+    // (chance of its own: what is drawn takes nothing from the game's)
+    let dice = 987654321;
+    const chance = () => { dice ^= dice << 13; dice ^= dice >>> 17; dice ^= dice << 5; return (dice >>> 0) / 4294967296; };
+    const less = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const calm = () => !!less && less.matches;   // (less motion, please: nothing swells, shakes or flashes then)
+    let canvas = null, ctx = null, game = null, k = 1;   // k: pixels of the canvas for each px of the game
+    const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h || w)); return c; };
+
+    // The jar's canvas gets the size it has on the screen. (Read when the page changes size, never while drawing.)
+    function fit() {
+        const css = canvas.clientWidth || W, w = Math.round(css * Sharp.ratio()), h = Math.round(w * H / W);
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        k = w / W;
+        stale = true;
+        prepare();
+    }
+
+    // ---------- the pictures ----------
+    // A kit is one picture at the size it is used at: the picture itself, all white (its flash and its glints), and
+    // blurred: dark (its shadow) and in its own colour (its glow). They are made ahead, one a frame, so no gem ever
+    // makes the game wait when it turns up for the first time; until a new one is ready the one of another size will do.
+    const kits = new Map();       // the picture's name -> { size in px: kit }
+    const waiting = [];           // kits still to make: [name, width in the jar]
+    let blocky = false;           // big pixels (Pixel Treasure) stay square: no smoothing when they are made bigger
+    function picture(name) {      // an image or a canvas, or null while it loads
+        let p = game.textures[name];
+        if (!p) { p = game.textures[name] = new Image(); p.onload = () => { stale = true; }; p.src = name; }
+        return p.complete === false || !(p.naturalWidth || p.width) ? null : p;
+    }
+    const PAD = 2;                // px left free round each picture, so its edge stays smooth when it is turned
+    function blurred(pic, colour, w, h) {
+        // (small on purpose: it is blurred anyway. The blur is a shadow thrown into the canvas from outside it)
+        const s = 72 / Math.max(w, h), a = w * s, b = h * s, room = 18, c = sheet(a + room * 2, b + room * 2), x = c.getContext('2d');
+        x.shadowColor = colour; x.shadowBlur = 13; x.shadowOffsetX = 400;
+        x.drawImage(pic, room - 400, room, a, b);
+        return { art: c, room: room / a };   // (room: how far it reaches past the picture, as a share of its width)
+    }
+    function makeKit(name, width) {
+        const pic = picture(name);
+        if (!pic) return null;
+        const nw = pic.naturalWidth || pic.width, nh = pic.naturalHeight || pic.height, px = Math.max(4, Math.round(width * k)), py = Math.max(4, Math.round(px * nh / nw));
+        const art = sheet(px + PAD * 2, py + PAD * 2), x = art.getContext('2d');
+        x.imageSmoothingQuality = 'high';
+        x.imageSmoothingEnabled = !(blocky && px > nw);
+        x.drawImage(pic, PAD, PAD, px, py);
+        const kit = { name, px, art, tall: nh / nw, edge: PAD / px, white: null, shade: null, glow: null, pic };
+        if (!kits.has(name)) kits.set(name, {});
+        kits.get(name)[px] = kit;
+        return kit;
+    }
+    function whiteOf(kit) {
+        if (!kit.white) {
+            const s = Math.min(1, 160 / kit.px), c = kit.white = sheet(kit.art.width * s, kit.art.height * s), x = c.getContext('2d');
+            x.drawImage(kit.art, 0, 0, c.width, c.height);
+            x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        }
+        return kit.white;
+    }
+    const shadeOf = kit => kit.shade || (kit.shade = blurred(kit.pic, '#05020f', kit.px, kit.px * kit.tall));
+    const glowOf = kit => kit.glow || (kit.glow = blurred(kit.pic, coloursOf(kit.name)[0], kit.px, kit.px * kit.tall));
+    function kitOf(name, width) {   // the kit of a picture as wide as this in the jar, or the nearest there is
+        const px = Math.max(4, Math.round(width * k)), all = kits.get(name);
+        if (all && all[px]) return all[px];
+        let near = null;
+        if (all) for (const p in all) if (!near || Math.abs(p - px) < Math.abs(near.px - px)) near = all[p];
+        if (!near) return makeKit(name, width);
+        if (!waiting.some(q => q[0] === name && Math.round(q[1] * k) === px)) waiting.unshift([name, width]);
+        return near;
+    }
+    // every gem of the set, the ones that are dropped first; the sizes of another resolution are thrown away
+    function prepare() {
+        waiting.length = 0;
+        if (game) game.sprites.forEach((name, tier) => waiting.push([name, game.width(tier), true]));
+    }
+    function makeNext() {
+        while (waiting.length) {
+            const [name, width, all] = waiting[0], px = Math.max(4, Math.round(width * k)), have = kits.get(name);
+            let kit = have && have[px];
+            if (!kit) { if (!picture(name)) { if (waiting.length > 1) waiting.push(waiting.shift()); return; } kit = makeKit(name, width); stale = true; }
+            else if (!all || kit.glow) { waiting.shift(); if (all) for (const p in have) if (+p !== px) delete have[p]; continue; }
+            if (all) { coloursOf(name); whiteOf(kit); shadeOf(kit); glowOf(kit); }
+            return;   // (one a frame)
+        }
+    }
+
+    // A few colours out of each picture, taken once: every pixel votes for its own hue, the vivid ones and the light ones
+    // count more, and the colours most voted for win. They are made light enough to be seen on a dark jar. The first is
+    // the gem's own colour; the sparks of its merges have them all.
+    const palettes = new Map();
+    function coloursOf(name) {
+        if (palettes.has(name)) return palettes.get(name);
+        const pic = picture(name);
+        if (!pic) return ['#ffe9b0', '#ffffff', '#ffc65c', '#ffd98a'];
+        const n = 24, c = sheet(n), x = c.getContext('2d', { willReadFrequently: true }), bins = Array.from({ length: 13 }, () => [0, 0, 0, 0]);
+        let list = [];
+        try {
+            x.drawImage(pic, 0, 0, n, n);
+            const d = x.getImageData(0, 0, n, n).data;
+            for (let i = 0; i < d.length; i += 4) {
+                if (d[i + 3] < 160) continue;
+                const [h, s, l] = hsl(d[i], d[i + 1], d[i + 2]);
+                if (l < 0.13) continue;   // (the dark outline is not a colour of it)
+                const grey = s < 0.2, bin = bins[grey ? 12 : Math.floor(h * 12 + 0.5) % 12], vote = grey ? 0.3 : (0.15 + s * s) * (0.35 + Math.min(l, 0.75));
+                bin[0] += vote; bin[1] += d[i] * vote; bin[2] += d[i + 1] * vote; bin[3] += d[i + 2] * vote;
+            }
+            const most = Math.max(...bins.map(b => b[0]));
+            list = bins.filter(b => b[0] > most * 0.14).sort((p, q) => q[0] - p[0]).slice(0, 3).map(b => {
+                const [h, s, l] = hsl(b[1] / b[0], b[2] / b[0], b[3] / b[0]);
+                return [h, s < 0.12 ? s : Math.min(1, Math.max(0.62, s * 1.25)), Math.max(0.56, Math.min(0.74, l * 1.2))];
+            });
+        } catch (e) {}   // (a picture whose pixels may not be read)
+        if (!list.length) list = [[0.12, 0.9, 0.7]];
+        const css = ([h, s, l]) => `hsl(${Math.round(h * 360)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`, first = list[0];
+        const out = [css(first), css([first[0], first[1], 0.86]), css(list[1] || [first[0] + 0.04, first[1], 0.66]), css(list[2] || [first[0] - 0.05, first[1], 0.6])];
+        palettes.set(name, out);
+        return out;
+    }
+    function hsl(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        const hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo, l = (hi + lo) / 2;
+        if (!d) return [0, 0, l];
+        const h = hi === r ? (g - b) / d + (g < b ? 6 : 0) : hi === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        return [h / 6, d / (1 - Math.abs(2 * l - 1)), l];
+    }
+
+    // ---------- the life of a gem ----------
+    // What a gem looks like on top of where it is: sa and sb say how it is pressed or pulled out of shape (sa: wide and
+    // low, or, below 0, tall and thin; sb: the same along the diagonals), u how much bigger than its size it is, lean how
+    // it is tilted. Each is a spring that swings back to rest (va, vb, vu, vl: how fast it moves). dx, dy: how far it
+    // still is from its place (let go from the hand). wait: seconds until a gem that is being made can be seen.
+    const lookOf = b => b.look || (b.look = { sa: 0, sb: 0, va: 0, vb: 0, u: 0, vu: 0, lean: 0, vl: 0, dx: 0, dy: 0, wait: 0, white: 0, shine: 0, at: 0.6, popped: false, rays: null, x: 1e9, y: 0, a: 0, f: 1, scale: 0, name: '', nx: 0, ny: 0, na: 0, nf: 1, w: 0, kit: null });
+    // a small gem swings fast and far, a big one slowly, not so far and not for long (r: its size in the jar)
+    const lifeOf = r => { const s = Math.max(0, Math.min(1, (r - 18) / 150)); return { w: 38 - 19 * s, z: (0.2 + 0.17 * s) * (soft > 1.3 ? 0.7 : 1), far: (0.25 - 0.14 * s) * soft }; };
+    let soft = 1;   // how much the gems of this set give (rubber: a lot, rock: little)
+    function swing(o, dt, r, toA, toB) {
+        const L = lifeOf(r), n = Math.ceil(dt / 0.007), h = dt / n, w2 = L.w * L.w, c = 2 * L.z * L.w;
+        for (let i = 0; i < n; i++) {
+            o.va += (w2 * (toA - o.sa) - c * o.va) * h; o.sa += o.va * h;
+            o.vb += (w2 * (toB - o.sb) - c * o.vb) * h; o.sb += o.vb * h;
+            o.vu += (-w2 * o.u - c * 1.5 * o.vu) * h; o.u += o.vu * h;
+            o.vl += (-w2 * 0.35 * o.lean - c * 0.7 * o.vl) * h; o.lean += o.vl * h;
+        }
+        const back = Math.exp(-dt / 0.045);
+        o.dx *= back; o.dy *= back;
+        if (Math.abs(o.sa - toA) + Math.abs(o.sb - toB) + Math.abs(o.u) + Math.abs(o.lean) < 0.0015 && Math.abs(o.va) + Math.abs(o.vb) + Math.abs(o.vu) + Math.abs(o.vl) < 0.05 && Math.abs(o.dx) + Math.abs(o.dy) < 0.1) {
+            o.sa = toA; o.sb = toB; o.u = o.lean = o.va = o.vb = o.vu = o.vl = o.dx = o.dy = 0;
+            return false;   // (at rest)
+        }
+        return true;
+    }
+    // something hit a gem along (nx, ny), `hard` (0 to 1) of the hardest there is: it gives that way, and springs back
+    function hit(b, hard, nx, ny) {
+        if (calm() || !(hard > 0)) return;
+        const o = lookOf(b), L = lifeOf(b.currentRadius || 30), p = L.far * Math.min(1.15, hard) * L.w * 1.35, d = nx * nx + ny * ny || 1;
+        o.va -= p * (nx * nx - ny * ny) / d;
+        o.vb -= p * 2 * nx * ny / d;
+        const v = Math.hypot(o.va, o.vb), top = 0.34 * soft * L.w;   // (hit from all sides at once: not out of all shape)
+        if (v > top) { o.va *= top / v; o.vb *= top / v; }
+    }
+    // a gem of size r came down at (x, y): the pile feels it, the near gems and the light ones the most
+    function ripple(x, y, r, hard, but) {
+        if (calm()) return;
+        const reach = r * 2.2 + 46;
+        for (const b of game.bodies()) {
+            if (b.tier === undefined || b === but || b.isMerging || b.isDropping) continue;
+            const dx = b.position.x - x, dy = b.position.y - y, d = Math.hypot(dx, dy) || 1, near = 1 - (d - r - b.currentRadius) / reach;
+            if (near <= 0) continue;
+            hit(b, hard * Math.min(1, near) * Math.min(1, 0.35 + 0.65 * r / b.currentRadius) * 0.5, dx / d, dy / d);
+        }
+    }
+
+    // a gem that is made (or comes back) jumps out of a flash
+    function pop(b) {
+        const o = lookOf(b), L = lifeOf(b.targetRadius || b.currentRadius);
+        o.popped = true;
+        if (calm()) return;
+        o.u = -0.46; o.vu = 0.46 * L.w * 0.55; o.white = 1;
+    }
+
+    // A merge: pictures of the two gems rush into each other, and when they meet the new gem jumps out of the flash.
+    // `met` is called at that moment with the place (the sparks and the points start there).
+    const pairs = [];
+    function merge(a, b, made, met) {
+        const r = made.targetRadius || made.currentRadius, o = lookOf(made), far = Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y);
+        const rush = calm() ? 0 : Math.min(0.12, 0.062 + 0.02 * Math.max(0, far / (a.currentRadius + b.currentRadius) - 1.1) + 0.0008 * r / 10);
+        const ghost = g => { const q = lookOf(g), seen = q.x < 1e8 && q.wait <= 0; return { name: g.render.sprite.texture, w: game.width(g.tier), ox: g.render.sprite.xOffset, oy: g.render.sprite.yOffset,
+            x: seen ? q.x : g.position.x, y: seen ? q.y : g.position.y, a: g.angle, f: seen ? q.f : 0.55 }; };
+        o.wait = rush; o.popped = true;
+        pairs.push({ two: [ghost(a), ghost(b)], made, x: made.position.x, y: made.position.y, r, t: 0, dur: rush, met });
+        if (!rush) step(0);
+    }
+    function step(dt) {   // the pairs on their way
+        for (let i = pairs.length - 1; i >= 0; i--) {
+            const p = pairs[i], q = p.made.look;
+            if (!p.made.isMerging && !p.made.gone) { p.x = p.made.position.x; p.y = p.made.position.y; }
+            p.t += dt;
+            if (p.t < p.dur) continue;
+            pairs.splice(i, 1);
+            if (q) { q.wait = 0; pop(p.made); }
+            if (!calm()) ripple(p.x, p.y, p.r, Math.min(1, 0.3 + p.made.tier * 0.09), p.made);
+            if (p.met) p.met(p.x, p.y, p.made);
+        }
+    }
+
+    // ---------- drawing ----------
+    let stale = true, count = 0, ids = 0;   // stale: something changed that the gems' places do not show
+    const set = (x, y, a, f, sa, sb) => {   // the canvas as the gem lies: at (x, y), turned by a, f times its size, pressed out of shape
+        const c = Math.cos(a), s = Math.sin(a), q = k * f, xx = 1 + sa, yy = 1 - sa;
+        ctx.setTransform(q * (xx * c + sb * s), q * (sb * c + yy * s), q * (sb * c - xx * s), q * (yy * c - sb * s), k * x, k * y);
+    };
+    const put = (art, kit, w, ox, oy) => { const e = w * kit.edge, h = w * kit.tall; ctx.drawImage(art, -w * ox - e, -h * oy - e, w + e * 2, h + e * 2); };
+    const putSoft = (soft, w, ox, oy, tall) => { const e = w * soft.room, h = w * tall; ctx.drawImage(soft.art, -w * ox - e, -h * oy - e, w + e * 2, h + e * 2); };
+
+    // One frame: `between` is how far it is from the step before the last (0) to the last (1), dt the seconds since the
+    // last one. When nothing in the jar has moved or changed, nothing is drawn: a jar at rest costs next to nothing.
+    function draw(between, dt) {
+        makeNext();
+        if (canvas.width / W !== k) { k = canvas.width / W; stale = true; prepare(); }   // (someone gave it another size)
+        const list = game.bodies();
+        let busy = stale || pairs.length > 0, n = 0, sum = 0;
+        step(dt);
+        glint(list, dt);
+        for (const b of list) {
+            const sp = b.render.sprite;
+            if (!sp || !sp.texture || b.render.visible === false) continue;
+            n++; sum += b.id;
+            const o = lookOf(b);
+            let x = b.position.x, y = b.position.y, a = b.angle, f = 1;
+            if (between < 1 && !b.isStatic && b.wasX !== undefined && Math.abs(x - b.wasX) + Math.abs(y - b.wasY) <= 60) {   // (further: put somewhere else by hand, no in-between)
+                x = b.wasX + (x - b.wasX) * between; y = b.wasY + (y - b.wasY) * between; a = b.wasA + (a - b.wasA) * between;
+            }
+            if (b.tier !== undefined) {
+                let toA = 0, toB = 0;
+                if (b.isDropping && !calm()) {   // falling fast: a little longer the way it falls
+                    const v = b.velocity, q = v.x * v.x + v.y * v.y, e = Math.min(0.13, Math.max(0, Math.sqrt(q) - 4) * 0.012) * Math.min(1.4, soft);
+                    if (e > 0) { toA = e * (v.x * v.x - v.y * v.y) / q; toB = e * 2 * v.x * v.y / q; }
+                }
+                if (toA || toB || o.sa || o.sb || o.va || o.vb || o.u || o.vu || o.lean || o.vl || o.dx || o.dy) { if (swing(o, dt, b.currentRadius, toA, toB)) busy = true; }
+                if (o.wait > 0) { o.wait = Math.max(0, o.wait - dt); busy = true; }
+                if (o.white > 0) { o.white = Math.max(0, o.white - dt / 0.13); busy = true; }
+                if (o.shine > 0) { o.shine = Math.max(0, o.shine - dt / 0.8); busy = true; }
+                if (o.rays) { o.rays.t += dt; if (o.rays.t >= o.rays.dur) o.rays = null; busy = true; }
+                x += o.dx; y += o.dy; a += o.lean;
+                // (a gem that was just made is at its full size at once, while its physics still grows and makes room for it)
+                f = (o.popped && b.isGrowing ? 1 : sp.xScale / game.scale(b.tier)) * Math.max(0.05, 1 + o.u);
+                // pressed flat it stays on what it stands on: its middle comes down as its foot stays
+                if (!b.isDropping && !game.afloat) y += game.down * b.currentRadius * Math.max(-0.12, Math.min(0.3, o.sa));
+            }
+            if (!busy && (Math.abs(x - o.x) + Math.abs(y - o.y) > 0.04 || Math.abs(a - o.a) > 0.0008 || Math.abs(f - o.f) > 0.0008 || o.scale !== sp.xScale || o.name !== sp.texture)) busy = true;
+            o.nx = x; o.ny = y; o.na = a; o.nf = f;
+        }
+        if (n !== count || sum !== ids) busy = true;
+        if (!busy) return;
+        stale = false; count = n; ids = sum;
+
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // what they stand on: the soft dark of each on what is behind it (a set of light: its glow)
+        for (const b of list) {
+            const o = b.look, sp = b.render.sprite;
+            if (b.tier === undefined || !o || o.wait > 0 || b.render.visible === false) continue;
+            o.w = game.width(b.tier); o.kit = kitOf(sp.texture, o.w);
+            if (!o.kit) { stale = true; continue; }
+            set(o.nx, o.ny + (game.lit ? 0 : 3 + b.currentRadius * 0.05), o.na, o.nf, o.sa, o.sb);
+            ctx.globalAlpha = game.lit ? 0.55 : b.isDropping ? 0.22 : 0.5;
+            putSoft(game.lit ? glowOf(o.kit) : shadeOf(o.kit), o.w, sp.xOffset, sp.yOffset, o.kit.tall);
+        }
+        for (const b of list) {
+            const sp = b.render.sprite, o = b.look;
+            if (!sp || !sp.texture || !o || b.render.visible === false) continue;
+            o.x = o.nx; o.y = o.ny; o.a = o.na; o.f = o.nf; o.scale = sp.xScale; o.name = sp.texture;
+            if (o.wait > 0) continue;
+            if (b.tier === undefined) {   // a crate, a beam, a peg, a bomb, a cinder: as it is
+                const pic = picture(sp.texture), w = pic ? (pic.naturalWidth || pic.width) * sp.xScale : 0, kit = pic && kitOf(sp.texture, w);
+                if (!kit) { stale = true; continue; }
+                set(o.x, o.y, o.a, 1, 0, 0);
+                ctx.globalAlpha = b.render.opacity === undefined ? 1 : b.render.opacity;
+                put(kit.art, kit, w, sp.xOffset, sp.yOffset);
+                continue;
+            }
+            if (!o.kit) continue;
+            if (o.rays) raysOf(b, o);
+            set(o.x, o.y, o.a, o.f, o.sa, o.sb);
+            ctx.globalAlpha = 1;
+            put(o.kit.art, o.kit, o.w, sp.xOffset, sp.yOffset);
+            if (o.white > 0) { ctx.globalAlpha = o.white * o.white * (3 - 2 * o.white); put(whiteOf(o.kit), o.kit, o.w, sp.xOffset, sp.yOffset); }
+            if (o.shine > 0) shineOf(b, o, sp);
+        }
+        // the two that are coming together, faster and faster, and whiter
+        for (const p of pairs) for (const g of p.two) {
+            const kit = kitOf(g.name, g.w);
+            if (!kit) continue;
+            const q = p.dur ? p.t / p.dur : 1, e = q * q;
+            set(g.x + (p.x - g.x) * e, g.y + (p.y - g.y) * e, g.a, g.f * (1 - 0.2 * e), 0, 0);
+            ctx.globalAlpha = 1;
+            put(kit.art, kit, g.w, g.ox, g.oy);
+            ctx.globalAlpha = 0.8 * e;
+            put(whiteOf(kit), kit, g.w, g.ox, g.oy);
+        }
+        ctx.globalAlpha = 1;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+
+    // Now and then the light catches one of the great gems (level 8 and up): a band of light runs over it, and a small
+    // star flashes where it leaves.
+    let glintIn = 3, star = null;
+    function glint(list, dt) {
+        if (calm() || (glintIn -= dt) > 0) return;
+        const great = list.filter(b => b.tier >= 7 && !b.isDropping && !b.isGrowing && b.look && !b.look.shine);
+        glintIn = great.length ? 2.2 + chance() * 3.4 / Math.sqrt(great.length) : 1;
+        if (!great.length) return;
+        const o = great[Math.floor(chance() * great.length)].look;
+        o.shine = 1; o.at = 0.5 + chance() * 0.35;
+    }
+    function shineOf(b, o, sp) {
+        const p = 1 - o.shine, r = b.currentRadius * SIZE, run = Math.min(1, p / 0.6), at = r * (-1.5 + 3 * run * run * (3 - 2 * run)), wide = r * 0.17;
+        if (run < 1) {   // the band, leaning, across the gem alone
+            ctx.save();
+            ctx.setTransform(k, 0, 0, k, k * o.x, k * o.y);
+            ctx.beginPath();
+            for (const [from, to] of [[-wide, wide], [wide * 1.7, wide * 2.3]]) { ctx.moveTo(at + from + r * 0.4, -r); ctx.lineTo(at + to + r * 0.4, -r); ctx.lineTo(at + to - r * 0.4, r); ctx.lineTo(at + from - r * 0.4, r); ctx.closePath(); }
+            ctx.clip();
+            set(o.x, o.y, o.a, o.f, o.sa, o.sb);
+            ctx.globalAlpha = 0.42 * Math.sin(Math.PI * run);
+            put(whiteOf(o.kit), o.kit, o.w, sp.xOffset, sp.yOffset);
+            ctx.restore();
+        }
+        const q = (p - 0.38) / 0.62;
+        if (q > 0) {
+            if (!star) star = starArt();
+            const s = Math.sin(Math.PI * q) * r * 0.62;
+            ctx.setTransform(k, 0, 0, k, k * (o.x + r * o.at * 0.72), k * (o.y - r * o.at * 0.72));
+            ctx.rotate(q * 0.7);
+            ctx.globalAlpha = 1;
+            ctx.drawImage(star, -s / 2, -s / 2, s, s);
+        }
+    }
+    function starArt() {   // a four-pointed star of light
+        const c = sheet(96), x = c.getContext('2d'), g = x.createRadialGradient(48, 48, 0, 48, 48, 26);
+        g.addColorStop(0, 'rgba(255, 255, 255, 0.95)'); g.addColorStop(0.35, 'rgba(255, 255, 255, 0.35)'); g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        x.fillStyle = g; x.fillRect(0, 0, 96, 96);
+        x.fillStyle = '#fff'; x.beginPath();
+        for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; x.lineTo(48 + Math.cos(a) * 47, 48 + Math.sin(a) * 47); x.quadraticCurveTo(48, 48, 48 + Math.cos(a + Math.PI / 2) * 47, 48 + Math.sin(a + Math.PI / 2) * 47); }
+        x.fill();
+        return c;
+    }
+    function raysOf() {}
+
+    // the game's side: its canvas, its pictures, and what is in the jar (game.js THE PICTURE)
+    function init(g) {
+        game = g; canvas = g.canvas; ctx = canvas.getContext('2d');
+        soft = g.soft || 1; blocky = !!g.blocky;
+        fit();
+        Sharp.onChange(fit);
+        window.addEventListener('resize', fit);
+        if (window.ResizeObserver) new ResizeObserver(fit).observe(canvas);
+    }
+    return { init, draw, hit, ripple, merge, pop, lookOf, coloursOf, kitOf, redraw: () => { stale = true; }, calm, clear: () => { pairs.length = 0; stale = true; } };
+})();
+
 // --- COMBO EFFECTS ---
 // Draws merge bursts, flying candy pieces, "COMBO xN" labels and praise words on a transparent
 // canvas layered over the board. All art is from assets/fx (cut from the combo sheets).

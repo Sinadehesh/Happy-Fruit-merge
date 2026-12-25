@@ -1417,27 +1417,30 @@ function slowMo(factor, ms) {
     slowFactor = slowLeft > 0 ? Math.min(slowFactor, factor) : factor;
     slowLeft = Math.max(slowLeft, ms);
 }
-function drawFrame(between) {   // between: how far the picture is from the step before the last (0) to the last (1)
-    const moved = [];
-    if (between < 1) for (const b of Composite.allBodies(engine.world)) {
-        if (b.isStatic || b.wasX === undefined) continue;
-        const x = b.position.x, y = b.position.y, a = b.angle;
-        if (Math.abs(x - b.wasX) + Math.abs(y - b.wasY) > 60) continue;   // (put somewhere else by hand: no in-between)
-        moved.push(b, x, y, a);
-        b.position.x = b.wasX + (x - b.wasX) * between;
-        b.position.y = b.wasY + (y - b.wasY) * between;
-        b.angle = b.wasA + (a - b.wasA) * between;
-    }
-    Render.world(render);
-    for (let i = 0; i < moved.length; i += 4) { const b = moved[i]; b.position.x = moved[i + 1]; b.position.y = moved[i + 2]; b.angle = moved[i + 3]; }
+// --- THE PICTURE ---
+// The jar is drawn by Gems (fx.js), on Matter's canvas and with the pictures its bodies name (render.sprite), so the
+// rules that swell or change a picture work as they did. What it needs to know of the game is here. `soft` is how much
+// the gems of a set give when they land: rock and metal hardly, a pet or a rubber thing a lot.
+const SOFT = { rocks: 0.8, crystal: 0.7, ocean: 1, royal: 0.8, cosmic: 1, volcano: 0.85, pixel: 0.75, odd: 1.5, cyber: 0.75, neon: 1.05, pets: 1.3, atoms: 1.1, fruit: 1.1, animal: 1.2, sweets: 1.2 };
+const pictureWidth = tier => BLOCKS ? TIERS[tier] * BLOCKS.side : TIERS[tier] * 2 * SPRITE_FIT;   // how wide a gem's picture is in the jar
+Gems.init({
+    canvas: render.canvas, textures: render.textures, sprites: SPRITES,
+    bodies: () => Composite.allBodies(engine.world),
+    width: pictureWidth, scale: tier => pictureWidth(tier) / SPRITE_SIZE,
+    down: DOWN, afloat: !!SWIRL, soft: SOFT[SKIN ? SKIN.id : MODE], blocky: !!SKIN && SKIN.id === 'pixel', lit: !!SKIN && SKIN.id === 'neon'
+});
+// between: how far the picture is from the step before the last (0) to the last (1); dt: seconds since the last frame
+function drawFrame(between, dt = 1 / 60) {
+    Gems.draw(between, dt);
 }
 (function frame(now) {
     requestAnimationFrame(frame);
     if (now === undefined) return;
     const dt = clockAt === null ? 0 : now - clockAt;
     clockAt = now;
+    Sharp.watch(dt);
+    let slow = 1;
     if (clockOn) {
-        let slow = 1;
         if (slowLeft > 0) { slow = slowFactor; slowLeft -= dt; }
         owed += (dt > 250 ? STEP : dt) * SPEED * slow;   // (back from another app, or a long hitch: no racing to catch up)
         let n = 0;
@@ -1448,7 +1451,7 @@ function drawFrame(between) {   // between: how far the picture is from the step
         }
         if (owed >= STEP) owed = 0;
     }
-    drawFrame(clockOn ? owed / STEP : 1);
+    drawFrame(clockOn ? owed / STEP : 1, Math.min(dt, 50) / 1000 * slow);
 })();
 
 const wallOptions = { isStatic: true, render: { fillStyle: '#34495e' } };
@@ -1672,9 +1675,18 @@ function setHint() {
 function isLanded(body) {
     return body === ground || body.crate || body.jarPart || body.cinder || (body.tier !== undefined && !body.isDropping);
 }
-function landed(body, speed) {
+function landed(body, speed, pair) {
     body.isDropping = false;
+    const impact = impactOf(speed), n = pair ? pair.collision.normal : { x: 0, y: 1 };
+    Gems.hit(body, 0.3 + 0.7 * impact, n.x, n.y);   // it gives, and what it came down on feels it
+    if (!SWIRL) Gems.ripple(body.position.x, body.position.y, TIERS[body.tier], impact, body);
     thud(body, speed);
+    emitGame('land', body, Math.min(1, impact));
+}
+// two things in the jar knock together: each gem shivers, the more the heavier the other is
+function shiver(a, b, speed, n) {
+    if (speed < 1.1) return;
+    for (const [x, y] of [[a, b], [b, a]]) if (x.tier !== undefined && !x.isDropping) Gems.hit(x, impactOf(speed) * (y.isStatic ? 1 : Math.min(1, 1.5 * y.mass / (x.mass + y.mass))) * 0.8, n.x, n.y);
 }
 
 function handleCollisions(event) {
@@ -1691,10 +1703,10 @@ function handleCollisions(event) {
         }
         const speed = meetSpeed(pairs[i]);
         let fell = false;   // (one of the two has just come down on the other: FIRE AND STONE)
-        if (bodyA.isDropping && isLanded(bodyB)) { landed(bodyA, speed); fell = true; }
-        if (bodyB.isDropping && isLanded(bodyA)) { landed(bodyB, speed); fell = true; }
+        if (bodyA.isDropping && isLanded(bodyB)) { landed(bodyA, speed, pairs[i]); fell = true; }
+        if (bodyB.isDropping && isLanded(bodyA)) { landed(bodyB, speed, pairs[i]); fell = true; }
         if (bodyA.isDropping || bodyB.isDropping) continue;
-        if (event.name === 'collisionStart') knock(bodyA, bodyB, speed);
+        if (event.name === 'collisionStart') { knock(bodyA, bodyB, speed); shiver(bodyA, bodyB, speed, pairs[i].collision.normal); }
 
         if (bodyA.tier === undefined || bodyB.tier === undefined) continue;
         if (bodyA.isMerging || bodyB.isMerging) continue;
@@ -1729,9 +1741,7 @@ function mergeGems(bodyA, bodyB, at) {
     const midX = at ? at.x : (bodyA.position.x + bodyB.position.x) / 2;
     const midY = at ? at.y : (bodyA.position.y + bodyB.position.y) / 2;
     if (MINE) Mine.onMerge(midX, midY, mergedTier, bodyA, bodyB);   // goals, and the crates it touches
-    showPop(midX, midY, points);
     if (beat) { FX.onBeat(midX, midY - TIERS[mergedTier] - 16, `×${BEAT.times}`); Sound.play('beatHit', 1); }
-    FX.merge(midX, midY, TIERS[mergedTier], shown);
     Sound.play('pop', mergedTier);
     if (shown >= 2) Sound.play('combo', shown - 2);
     Haptics.play('merge', mergedTier, shown);
@@ -1744,6 +1754,10 @@ function mergeGems(bodyA, bodyB, at) {
     Composite.remove(engine.world, [bodyA, bodyB]);
     const merged = spawnItem(midX, midY, mergedTier, true);
     merged.made = true;
+    Gems.merge(bodyA, bodyB, merged, (x, y) => {   // (the two rush into each other first; then the sparks and the points)
+        showPop(x, y, points);
+        FX.merge(x, y, TIERS[mergedTier], shown);
+    });
     if (seeded) merged.seeded = true;
     if (call && bodyA.tier === call.tier && Math.abs(midX - call.x) < TIERS[mergedTier]) merged.sitFor = { x: call.x, tier: call.tier };   // (COME HERE: made where the pets are called to)
     if (WAVE) shatter(midX, midY, mergedTier, merged);
@@ -2448,6 +2462,7 @@ function spawnItem(x, y, tier, animateGrowth) {
     body.targetRadius = targetRadius;
 
     if (BLOCKS) syncSprite(body);
+    if (animateGrowth) Gems.pop(body);   // (it jumps out of a flash; its physics grows as it always did)
     Composite.add(engine.world, body);
     return body;
 }
