@@ -803,6 +803,30 @@
         /* ----- end FEEL: gems, merges, the hand (fx.js, game.js) ----- */
 
         /* ===== WORLDS: the scene of each set, the glass jar (worlds.js) ===== */
+        /* the place behind everything: the page's own picture, its lights, what moves, the light of a merge, the dark */
+        #world { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 0.35s; }
+        #world.ready { opacity: 1; }
+        /* the home menu shows the place too: it comes in front of the game, right behind the menu, a little darker behind the tiles */
+        #world.up { z-index: 149; }
+        :root[data-world] #menu { background: linear-gradient(rgba(12, 6, 20, 0.34), rgba(12, 6, 20, 0.06) 16%, rgba(12, 6, 20, 0.04) 36%, rgba(12, 6, 20, 0.42) 62%, rgba(12, 6, 20, 0.6)); }
+        #world canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+        #world.coarse canvas { image-rendering: pixelated; }
+        #world .w-glow { opacity: 0.4; will-change: opacity; }
+        #world .w-wave { position: absolute; left: -200px; top: -200px; width: 400px; height: 400px; border-radius: 50%; opacity: 0; will-change: transform, opacity; }
+        #world .w-dim { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at 50% 45%, rgba(40, 0, 8, 0.72), rgba(16, 0, 6, 0.95)); will-change: opacity; }
+        /* the jar is glass round the board (it reaches a little outside of it), in place of a box with a grid */
+        :root[data-world] .game-board { overflow: visible; background: none; border-color: transparent; box-shadow: none; isolation: isolate; }
+        .jar-back, .jar-warm, .jar-front { position: absolute; pointer-events: none; }
+        .jar-back, .jar-warm, .jar-shade { z-index: -1; }
+        .jar-warm { opacity: 0.1; will-change: opacity; }
+        .jar-shade { position: absolute; inset: 0; opacity: 0; background: #14020a; border-radius: 0 0 9px 9px; }
+        .jar-front { z-index: 9; }
+        .jar-sheen { position: absolute; inset: 0; z-index: 9; overflow: hidden; pointer-events: none; border-radius: 0 0 9px 9px; }
+        .jar-sheen::before { content: ''; position: absolute; inset: -10% 0; opacity: 0; background: linear-gradient(105deg, transparent 36%, rgba(255, 255, 255, 0.5) 47%, rgba(255, 255, 255, 0.12) 54%, transparent 62%); }
+        .jar-sheen.on::before { animation: jar-sheen 1s ease-in-out; }
+        @keyframes jar-sheen { 0% { opacity: 1; transform: translateX(-100%); } 100% { opacity: 1; transform: translateX(100%); } }
+        :root[data-world] #board.water::after { border-radius: 0 0 9px 9px; }
+        :root[data-world] #board.swirl::before { background: none; box-shadow: none; }   /* (a round jar: a glass bowl; the game goes on drawing its ring and seats) */
         /* ----- end WORLDS: the scene of each set, the glass jar (worlds.js) ----- */
 
         /* ===== HUD: combo meter, danger, crown (hud.js) ===== */
