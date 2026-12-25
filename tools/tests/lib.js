@@ -1,8 +1,25 @@
 // Shared by the tests in this folder: opens the game in a headless browser as a player who has every set open,
-// and puts a few helpers on the page.   (node, with Playwright; the game served at BASE, default http://localhost:8765:
-// from the repository's root:  python3 -m http.server 8765)
+// and puts a few helpers on the page.   (node, with Playwright. The tests serve the copy of the game they are in by
+// themselves; BASE=https://... tests a game that is served somewhere else, such as the live one)
 const { chromium, devices } = require('playwright');
-const BASE = process.env.BASE || 'http://localhost:8765';
+const BASE = process.env.BASE || serve();
+function serve() {
+    const http = require('http'), fs = require('fs'), path = require('path'), root = path.resolve(__dirname, '../..');
+    const kinds = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', webp: 'image/webp',
+        mp3: 'audio/mpeg', wav: 'audio/wav', json: 'application/json', txt: 'text/plain', woff2: 'font/woff2', ttf: 'font/ttf' };
+    const server = http.createServer((req, res) => {
+        let file = path.join(root, path.normalize(decodeURIComponent(req.url.split('?')[0])));
+        if (file.endsWith('/')) file += 'index.html';
+        if (!file.startsWith(root)) { res.writeHead(403); res.end(); return; }
+        fs.readFile(file, (err, data) => {
+            if (err) { res.writeHead(404); res.end(); return; }
+            res.writeHead(200, { 'Content-Type': kinds[file.split('.').pop()] || 'application/octet-stream', 'Content-Length': data.length, 'Cache-Control': 'no-store' });
+            res.end(data);
+        });
+    }).listen(0);
+    server.unref();   // (it does not keep a finished test running)
+    return `http://localhost:${server.address().port}`;
+}
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 // a page of the gem game with `skin` picked. opt: { query: '?rush', storage: { key: value } (more localStorage,

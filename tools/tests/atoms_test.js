@@ -1,6 +1,6 @@
 // The Spiral Atoms: the round jar and its seats, who circles whom, exact orbits, the laws, falling in, merging, the
 // combo, the levels found, the small start, Undo and the saved game.
-//   node tools/tests/atoms_test.js          (the game served at BASE, default http://localhost:8765; OUT=<folder> for pictures)
+//   node tools/tests/atoms_test.js          (OUT=<folder> for pictures)
 const { chromium, BASE, open, play, helpers, checker } = require('./lib.js');
 const ok = checker();
 const OUT = process.env.OUT || '';

@@ -1,6 +1,6 @@
 // Every gem set and every mode is opened and played for a while by a simple bot: nothing may throw, no file may be
 // missing, every item must stay a real place on the board, and a saved game must come back.
-//   node tools/tests/smoke_test.js          (the game served at BASE, default http://localhost:8765)
+//   node tools/tests/smoke_test.js
 const { chromium, BASE, open, play, helpers, checker } = require('./lib.js');
 const ok = checker();
 const DROPS = +(process.env.DROPS || 45);

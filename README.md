@@ -30,7 +30,7 @@ Styled after Block Blast: your best score with a crown at the top left, the big 
 Any static server works, e.g. `python3 -m http.server` and open http://localhost:8000.
 
 ### Tests (`tools/tests/`)
-Headless-browser tests (Node with Playwright), run against the game served locally (`python3 -m http.server 8765` in the repository's root; `BASE=<url>` for another address, such as the live site):
+Headless-browser tests (Node with Playwright). They serve the copy of the game they are in by themselves; `BASE=<url>` tests one that is served somewhere else, such as the live one. `node tools/tests/run_all.js` runs all of them at the same time (about 35 seconds):
 - `node tools/tests/smoke_test.js`: every gem set and every mode (Gem Rush, the Daily Challenge, Gem Mine stages), the menu, the Collection and the fruit game are opened and played by a simple bot: nothing may throw, no file may be missing, every item must stay a real place on the board, and a saved game must come back.
 - `node tools/tests/atoms_test.js`: the rules of the Spiral Atoms (the seats and the countdown, who circles whom, exact orbits, the laws, falling in, merging, the combo, the levels found, Undo, the saved game). `OUT=<folder>` saves pictures.
 - `node tools/tests/pets_test.js`: the hops of the called Gem Pets (in the air nothing but gravity moves them, no hop longer or higher than the pet's jump, loads, walls, merging at the finger, a real finger held down).

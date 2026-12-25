@@ -1,5 +1,5 @@
 // Every test in this folder at the same time (the smoke test in four parts), a few browsers at once.
-//   node tools/tests/run_all.js            (the game served at BASE, default http://localhost:8765)
+//   node tools/tests/run_all.js  
 //   node tools/tests/run_all.js smoke      only the tests with that in their name
 // Prints what failed and one line for each test. AT_ONCE: how many browsers at the same time (default 4);
 // SLOT: a program that waits for a free place before it runs a command, for a machine that is shared.

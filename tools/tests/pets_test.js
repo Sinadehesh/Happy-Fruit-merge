@@ -1,6 +1,6 @@
 // The Gem Pets: a called pet hops to the finger with real jumps (a push, then nothing but gravity: up, over, down,
 // and again), as far and as high as its own jump allows, less with a load on its back; it goes through nothing.
-//   node tools/tests/pets_test.js          (the game served at BASE, default http://localhost:8765)
+//   node tools/tests/pets_test.js
 const { chromium, open, checker } = require('./lib.js');
 const ok = checker();
 
