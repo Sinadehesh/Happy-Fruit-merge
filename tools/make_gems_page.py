@@ -47,6 +47,9 @@ swap('    <script src="config.js"></script>', '''    <script>
             meta: true,
             menu: true,
             mine: true,      // the Gem Mine: stages with crates and jar shapes (mine.js)
+            fever: true,     // a combo of 10 starts Fever: ten seconds of double points
+            rainbow: true,   // one drop in 50 is a Rainbow gem, which joins any gem
+            missions: true,  // three small goals in every normal game (missions.js)
             // gem sets to pick from (Settings > Gems), in the order they open
             skins: [
                 { id: 'rocks', name: 'Rocks & Gems' },

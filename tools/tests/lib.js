@@ -45,7 +45,7 @@ async function open(browser, skin = 'atoms', opt = {}) {
             put('skin', skin); put('undos', '3');
             put('audio', { sfx: !!sound, music: -1, voice: false });
             ['waterTold', 'floatTold', 'told.erupt', 'told.twins', 'told.call', 'told.wave', 'told.rubber', 'told.blocks', 'told.wires', 'told.beat', 'told.seats',
-                'told.heat', 'told.glitch', 'told.lava', 'told.clash'].forEach(k => put(k, '9'));
+                'told.heat', 'told.glitch', 'told.lava', 'told.clash', 'told.rainbow'].forEach(k => put(k, '9'));
             for (const k in storage || {}) { if (storage[k] === null) localStorage.removeItem('gemJar.' + k); else put(k, storage[k]); }
             sessionStorage.setItem('gemJar.session', '1'); sessionStorage.setItem('_test', '1');
         } catch (e) {}
@@ -58,6 +58,7 @@ async function open(browser, skin = 'atoms', opt = {}) {
     await page.waitForTimeout(700);
     await play(page);
     await helpers(page);
+    if (!opt.rainbow) await page.evaluate(() => { if (RAINBOW) RAINBOW.odds = 0; });   // (no Rainbow gem comes by chance, unless a test asks for them)
     return page;
 }
 // past the menu, into the game
@@ -71,7 +72,7 @@ async function helpers(page) {
     await page.evaluate(() => {
         window.run = n => { for (let i = 0; i < n; i++) Engine.update(engine, 1000 / 60); };
         window.gems = () => Composite.allBodies(engine.world).filter(x => x.tier !== undefined);
-        window.clearJar = () => { gems().forEach(x => Composite.remove(engine.world, x)); isGameOver = false; dangerTimer = 0; combo = 0; document.getElementById('gameover').classList.remove('show'); };
+        window.clearJar = () => { gems().forEach(x => Composite.remove(engine.world, x)); isGameOver = false; dangerTimer = 0; combo = 0; setFever(0); rainbow.now = rainbow.next = false; document.getElementById('gameover').classList.remove('show'); };
         window.put = (x, y, t) => { const g = spawnItem(x, y, t, false); g.isDropping = false; return g; };
         window.far = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y);
         if (typeof SWIRL !== 'undefined' && SWIRL) {

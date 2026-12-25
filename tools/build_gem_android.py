@@ -113,7 +113,7 @@ def build_www(www):
     (www / 'index.html').write_text(html)
 
     for js in ('config.js', 'shapes.js', 'ads.js', 'fx.js', 'sound.js', 'haptics.js', 'mine.js', 'game.js', 'meta.js', 'bonus.js',
-               'worlds.js', 'hud.js', 'book.js'):
+               'worlds.js', 'hud.js', 'book.js', 'missions.js'):
         shutil.copy(ROOT / js, www / js)
     cache = SDK / 'web-cache'
     for name, url in VENDOR.items():
