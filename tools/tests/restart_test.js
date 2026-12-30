@@ -30,7 +30,7 @@ const KEEP = {
     page: ['lvl-num']   // (the level on the menu's chip, which these modes do not show)
 };
 // ...and those of game.js that are the player's: right after a restart too, but not to be spoilt
-const PLAYERS = ['bestScore', 'zaps', 'stars', 'undos', 'swirlFound', 'bombUrl'];
+const PLAYERS = ['bestScore', 'zaps', 'stars', 'undos', 'bombUrl'];
 
 // ---------- the page with a clock and dice of its own, so that two games can be the same to the last bit ----------
 function clockAndDice() {

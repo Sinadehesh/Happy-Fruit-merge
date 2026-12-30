@@ -1,0 +1,120 @@
+// THE GEM BOOK (book.js): what was made is kept for every set, the first time ever has its NEW!, long-time players are not
+// flooded, and nothing of it is in the way.   node tools/tests/book_test.js
+const { chromium, BASE, open, checker } = require('./lib.js');
+const ok = checker();
+const only = process.argv[2];   // (part of the name of a page: only that one)
+
+(async () => {
+    const browser = await chromium.launch();
+    const part = async (name, skin, opt, fn) => {
+        if (only && !name.includes(only)) return;
+        const p = await open(browser, skin, opt);
+        await fn(p);
+        ok(`${name}: no errors`, p.errs.length === 0 && p.bad.length === 0, p.errs.concat(p.bad).join('|'));
+        await p.context().close();
+    };
+    // two gems side by side on the floor become one of level t + 1 (counted from 0): make(t) on the page
+    const tools = p => p.evaluate(() => {
+        Runner.stop(runner); clearJar(); saving = false;
+        window.make = (t, x = 225, y = 560) => { const r = TIERS[t - 1], a = put(x - r * 0.7, y, t - 1), b = put(x + r * 0.7, y, t - 1); return mergeGems(a, b); };
+        window.stored = k => localStorage.getItem('gemJar.' + k);
+        window.heard = []; onGame('discover', t => heard.push(t));
+        window.until = (fn, ms = 4000) => new Promise(done => { const t0 = performance.now(), look = () => { const v = fn(); if (v || performance.now() - t0 > ms) done(v); else requestAnimationFrame(look); }; look(); });
+        document.querySelectorAll('.mi-fly').forEach(e => e.remove());
+    });
+
+    // ---------- a new player ----------
+    await part('new player', 'rocks', { sound: true, storage: { unlock: { opened: 0, made: [], all: true } } }, async p => {
+        await p.waitForTimeout(3600);   // (the missions' card and its tokens have gone)
+        await tools(p);
+        const s = await p.evaluate(async () => {
+            const out = { start: [Book.found, stored('found.rocks'), stored('found.ocean'), Book.news.length], next: Book.next() };
+            [1, 2, 3, 4].forEach(t => make(t, 60 + t * 80, 500));
+            out.low = { events: heard.join(), waits: Book.waiting, counts: Book.record('rocks').n.join() };
+            clearJar(); FX.clear(); combo = 0;
+            const xpNow = () => JSON.parse(stored('profile')).xp, xp = xpNow();
+            window.snd.length = 0;
+            const g = make(5);
+            out.six = { found: Book.found, stored: stored('found.rocks'), made: JSON.parse(stored('made.rocks')), events: heard.join(), xp: xpNow() - xp, waits: Book.waiting, saying: !!Book.saying };
+            const t0 = performance.now();
+            await until(() => Book.saying);
+            out.came = Math.round(performance.now() - t0);
+            const at = Book.saying, box = at && at.boxes.map(b => b.slice());
+            out.where = at && { tier: at.tier, dx: Math.abs(box[1][0] - g.position.x), above: box[0][1] < g.position.y, under: box[1][1] > g.position.y };
+            dropX = 60; const before = gems().length; dropFruit(); out.drops = gems().length === before + 1;   // (a drop goes on as ever)
+            await until(() => !Book.saying);
+            out.long = Math.round(performance.now() - t0 - out.came);
+            out.snd6 = window.snd.filter(n => ['claim', 'discover'].includes(n)).join();
+            out.again = (clearJar(), make(5), [heard.join(), Book.waiting, Book.record('rocks').n[5]].join('|'));
+            clearJar(); FX.clear(); combo = 0; window.snd.length = 0;
+            make(6); await until(() => Book.saying); await new Promise(r => setTimeout(r, 60));
+            out.seven = { snd: window.snd.includes('discover'), paper: FX.count().paper, next: Book.next(), now: Book.madeNow().map(g => g.name).join() };
+            return out;
+        });
+        ok('a new player knows the five kinds that are dropped, and nothing is new about them', s.start.join('|') === '4|4|4|0' && s.low.events === '' && s.low.waits === null, JSON.stringify([s.start, s.low]));
+        ok('Book.next(): the first one never made, with its name and picture', s.next.tier === 5 && s.next.name === 'Amethyst Geode' && s.next.img.endsWith('06_amethyst_geode.png') && s.next.found === 5 && s.next.of === 12, JSON.stringify(s.next));
+        ok('a level made for the first time ever is kept at once, with its count, and gives its XP', s.six.found === 5 && s.six.stored === '5' && s.six.made.n.join() === '0,1,1,1,1,1,0,0,0,0,0,0' && s.six.events === '5' && s.six.xp >= 1500, JSON.stringify(s.six));
+        ok('...and its NEW! comes a moment later, on the gem, for 1.2 s, while the game goes on', !s.six.saying && s.six.waits === 5 && s.came > 200 && s.came < 1500 && s.where.tier === 5 && s.where.dx < 20 && s.where.above && s.where.under && s.long < 1450 && s.drops, JSON.stringify([s.came, s.long, s.where]));
+        ok('made again it is counted, and nothing more', s.again === '5||2', s.again);
+        ok('from level 7 up there is the fanfare and confetti, below that a small sound', s.snd6 === 'claim' && s.seven.snd && s.seven.paper > 10, JSON.stringify([s.snd6, s.seven]));
+        ok('Book.madeNow(): what this game has made for the first time ever', s.seven.now === 'Amethyst Geode,Turquoise' && s.seven.next.tier === 7, JSON.stringify(s.seven));
+
+        const w = await p.evaluate(async () => {
+            const out = {}, frames = n => new Promise(r => { const f = () => n-- ? requestAnimationFrame(f) : r(); f(); });
+            // it waits for a big word, for FEVER! and for a message; a gem that merges on leaves the word to the greater one
+            clearJar(); combo = 0; await until(() => !Book.saying); FX.clear(); FX.word('FEVER!', false, 0.9, 'gold');
+            const t0 = performance.now(); make(7); await until(() => Book.saying); out.word = Math.round(performance.now() - t0); out.spoke = FX.speaks();
+            await until(() => !Book.saying); await frames(2);
+            clearJar(); FX.clear(); combo = 0; make(8); make(9, 300); await until(() => Book.saying); out.greater = Book.saying && Book.saying.tier; await until(() => !Book.saying); await frames(30); out.once = !Book.saying && Book.waiting === null;
+            // the gem in hand has its place to itself
+            clearJar(); FX.clear(); combo = 0; Book.record('rocks').top = 5; make(6, 225, 90); await until(() => Book.saying); await frames(3);
+            const hand = 2 * TIERS[4] * SPRITE_FIT + 10; out.hand = Book.saying.boxes.every(b => b[1] - b[3] >= hand); out.top = Math.min(...Book.saying.boxes.map(b => b[1] - b[3])) - hand;
+            // Undo takes back the count, not the find
+            clearJar(); lastDrop = null; currentTier = 3; dropX = 225; dropFruit(); make(6); const n1 = Book.record('rocks').n[6]; undoLastDrop(); out.undo = [Book.record('rocks').n[6] - n1, Book.found].join();
+            // the Star lifts a gem, it makes none; what a stage starts with is not made either
+            clearJar(); Book.record('rocks').top = 5; heard.length = 0; const g = put(200, 500, 5); stars = 1; setStarArmed(true);
+            const b = board.getBoundingClientRect(); starAt({ clientX: b.left + 200 * b.width / 450, clientY: b.top + 500 * b.height / 640 });
+            out.star = [gems()[0].tier, Book.found, heard.length].join();
+            const s1 = put(100, 400, 6), s2 = put(130, 400, 6); s1.seeded = true; mergeGems(s1, s2); out.seeded = [Book.found, heard.length].join();
+            // a new game: nothing new yet, and what was found stays
+            Book.record('rocks').top = 9; newGame(); out.fresh = [Book.news.length, Book.found, Book.waiting].join();
+            return out;
+        });
+        ok('NEW! waits until a big word like FEVER! is over', w.word > 750 && !w.spoke, JSON.stringify(w));
+        ok('two new ones at once: only the greater has its word', w.greater === 9 && w.once, String(w.greater));
+        ok('it never stands where the gem in hand hangs', w.hand, `${Math.round(w.top)} px to spare`);
+        ok('Undo takes back the count of a level, not that it was found', w.undo === '-1,6', w.undo);
+        ok('the Star and what a stage starts with make nothing', w.star === '6,5,0' && w.seeded === '5,0', `${w.star} ${w.seeded}`);
+        ok('a new game has made nothing new yet, and what was found stays', w.fresh === '0,9,', w.fresh);
+    });
+
+    // ---------- a player of weeks: no flood ----------
+    await part('long-time player', 'rocks', { storage: { best: '21000', 'best.set.crystal': '9900', 'best.set.volcano': '900', 'best.set.neon': '300', 'found.atoms': '7', 'best.set.atoms': '40000', unlock: { opened: 5, made: [] } } }, async p => {
+        const s = await p.evaluate(() => ({ now: ['rocks', 'crystal', 'ocean', 'volcano', 'neon', 'atoms'].map(id => Book.record(id).top).join(), stored: ['rocks', 'crystal', 'ocean', 'atoms'].map(id => localStorage.getItem('gemJar.found.' + id)).join(), old: ['rocks', 'ocean', 'atoms'].map(id => Book.record(id).old).join(), waits: Book.waiting }));
+        ok('what a player must have made by the best scores counts as found, quietly, and the record of the atoms stays as it was', s.now === '9,8,4,6,4,7' && s.stored === '9,8,4,7' && s.old === '9,-1,7' && s.waits === null, JSON.stringify(s));
+        await tools(p);
+        const t = await p.evaluate(() => { for (let t = 5; t < 10; t++) make(t, 100 + t * 25, 300); const known = heard.length; make(10); return { known, then: heard.join(), found: localStorage.getItem('gemJar.found.rocks') }; });
+        ok('...so nothing they have made before is NEW!, and the next one is', t.known === 0 && t.then === '10' && t.found === '10', JSON.stringify(t));
+    });
+
+    // ---------- a saved game, broken storage, no storage ----------
+    await part('storage', 'pets', { storage: { 'found.pets': 'what?', 'made.pets': '{"n":[1,', 'made.rocks': { n: [1, 'x', -4, 2.5], old: 99, paid: 1 } } }, async p => {
+        await tools(p);
+        const s = await p.evaluate(() => { const a = [Book.found, Book.record('pets').n.join(''), Book.record('rocks').n.slice(0, 5).join(), Book.record('rocks').old]; make(5); make(6, 150, 300); saving = true; saveGame(); return { a, kept: [stored('found.pets'), JSON.parse(stored('made.pets')).n.join(), JSON.parse(localStorage.getItem(SAVE_KEY)).news.join()] }; });
+        ok('broken records are nothing worse than new ones', s.a.join('|') === '4|000000000000|1,0,0,2,0|11', JSON.stringify(s.a));
+        await p.goto(BASE + '/gems/'); await p.waitForTimeout(900);
+        const b = await p.evaluate(() => ({ news: Book.news.join(), found: Book.found, n: Book.record('pets').n.join(), old: Book.record('pets').old }));
+        ok('a reload keeps the finds, the counts and what the saved game had found first', s.kept[0] === '6' && b.news === '5,6' && b.found === 6 && b.n === '0,0,0,0,0,1,1,0,0,0,0,0', JSON.stringify([s.kept, b]));
+        await p.addInitScript(() => { for (const f of ['getItem', 'setItem', 'removeItem']) Storage.prototype[f] = () => { throw new Error('no storage'); }; });
+        await p.goto(BASE + '/gems/'); await p.waitForTimeout(900);
+        await p.evaluate(() => { const m = document.getElementById('menu-play'); if (m && m.offsetParent) m.click(); });
+        const n = await p.evaluate(() => { Runner.stop(runner); const a = spawnItem(180, 560, 4, false), b = spawnItem(260, 560, 4, false); a.isDropping = b.isDropping = false; mergeGems(a, b); return [Book.on, Book.found, Book.news.join(), Book.waiting].join('|'); });
+        ok('it works when the browser keeps nothing at all', n === 'true|5|5|5', n);
+    });
+    await part('fruit game', 'rocks', { path: '/' }, async p => {
+        const s = await p.evaluate(() => [Book.on, Book.found, Book.next(), Book.madeNow().length, Object.keys(localStorage).filter(k => /\.(found|made)\./.test(k) && !k.startsWith('gemJar')).length].join('|'));
+        ok('the fruit game has no book', s === 'false|-1||0|0', s);
+    });
+    await browser.close();
+    process.exit(ok.done() ? 1 : 0);
+})();

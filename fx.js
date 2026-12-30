@@ -1403,14 +1403,15 @@ const FX = (() => {
     // In a chain a lot is said at once, so every text gets a place of its own: the big word is in the middle, one at a
     // time, and a number stands where nothing is written yet, over its gem or beside it. written: what is there now,
     // as [middle x, middle y, half its width, half its height]
-    function written() {
+    function written(but) {   // (but: this one is not asked for)
         const list = [];
         for (const e of effects) {
-            if (e.t > e.dur - 0.15) continue;
+            if (e.t > e.dur - 0.15 || e === but) continue;
             if (e.kind === 'word') list.push([W / 2, wordY(), Letters.width(e.text, e.size) / 2, e.size * 0.5]);
             else if (e.kind === 'praise') { const i = img[e.name], w = Math.min(e.size, W - 30); list.push([e.x, e.y + (e.low || 0), w / 2, i && i.width ? w * i.height / i.width / 2 : 40]); }
-            else if (e.kind === 'title') list.push([W / 2, e.y, W / 2 - 40, e.tall]);
+            else if (e.kind === 'title') list.push([W / 2, e.y, W / 2 - 40, e.tall + e.size * 0.5]);
             else if (e.kind === 'combo') list.push([e.tx, e.ty + clearOfWord(e, e.ty, 66), Letters.width(e.text, e.size, 'cool') / 2 + 6, e.size * 0.62]);
+            else if (e.kind === 'guest') list.push(...e.boxes);
         }
         for (const f of flights) if (f.t < f.hold) list.push([f.x, f.y, f.half, f.size * 0.5]);
         return list;
@@ -1620,6 +1621,11 @@ const FX = (() => {
         effects.push({ kind: 'word', text: String(text), look, size: Math.min(look === 'gold' ? 84 : 60, 60 * (W - 40) / Letters.width(String(text), 60)), t: 0, dur });
         if (own()) cheer(wordY(), 12);
     }
+    // A sign that another part of the game draws itself, over the jar and among the words, until it is over: { dur, draw(ctx,
+    // K, e, k, dt), boxes: the places it takes just now, as in `written`, so that points and labels keep clear of them }.
+    // speaks: is one of the big words up?
+    function sign(e) { effects.push(Object.assign(e, { kind: 'guest', t: 0 })); return e; }
+    const speaks = () => effects.some(e => (e.kind === 'praise' || e.kind === 'word') && e.t < e.dur - 0.12);
     function fevered() {   // (Fever starts: its name in gold, a wave of golden light behind it)
         word('FEVER!', false, 1.35, 'gold');
         const y = wordY();
@@ -1655,7 +1661,7 @@ const FX = (() => {
     // ---------- animation ----------
     // How each kind of effect looks, k: 0 (it starts) to 1 (it is over). Those in SIGNS are words: they come last, over
     // all else, and one that would lie on another moves out of its way.
-    const SIGNS = { praise: 1, word: 1, title: 1, combo: 1, tag: 1 };
+    const SIGNS = { praise: 1, word: 1, title: 1, combo: 1, tag: 1, guest: 1 };
     function aside(e, y, need, dt) {   // (a label glides out of the way of the big word)
         e.off += (clearOfWord(e, y, need) - e.off) * Math.min(1, dt * 14);
         return y + e.off;
@@ -1737,6 +1743,7 @@ const FX = (() => {
                 return [q <= 0 ? 0 : elastic(Math.min(1, q)) * (off > 0 ? Math.max(0, 1 - off) : 1), 0, Math.sin(e.t * 5 - i * 0.55) * 2.4 - Math.max(0, off) * 14, Math.sin(e.t * 4 + i) * 0.03];
             });
         },
+        guest(e, k, dt) { e.draw(ctx, K, e, k, dt); ctx.globalAlpha = 1; },
         tag(e, k) {
             const s = elastic(Math.min(1, e.t / 0.35));
             ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
@@ -1886,6 +1893,6 @@ const FX = (() => {
     // for tests and tools: how much is in the air
     const count = () => ({ effects: effects.length, sparks: bits.length, points: flights.length, paper: papers.length, most: MOST });
 
-    return { init, flip, threads, water, splash, bubble, rumble, blast, burn, trails, seats, lava, calm, erupt, heatGlow, melt, clash, dangerGlow, crumble, pixels, wave, spark, onBeat, beatGlow, calling, hop, merge, praise, zap, banner, splinters, thud, punch, word, confetti,
+    return { init, flip, threads, water, splash, bubble, rumble, blast, burn, trails, seats, lava, calm, erupt, heatGlow, melt, clash, dangerGlow, crumble, pixels, wave, spark, onBeat, beatGlow, calling, hop, merge, praise, zap, banner, splinters, thud, punch, word, confetti, sign, speaks, texts: written,
         points, scored, flying, owe, time, clear, place, count, gemName: t => gemName(t) };
 })();
