@@ -1431,12 +1431,12 @@ const FX = (() => {
         if (now - notesAt < 200) return notesUp;
         notesAt = now;
         const up = [now < toastUntil && toastEl, ...document.querySelectorAll('#lesson.on, #mission-card.mi-on')].filter(Boolean);
-        if (!up.length) return notesUp = [];
+        if (!up.length || !boardEl.offsetWidth) return notesUp = [];   // (no width: the jar is not on the screen)
         const b = boardEl.getBoundingClientRect(), k = W / b.width, kk = W / boardEl.offsetWidth / 2;   // (their full size, also while they are popping up)
-        return notesUp = up.map(e => { const r = e.getBoundingClientRect(); return [(r.left + r.width / 2 - b.left) * k, (r.top + r.height / 2 - b.top) * k, e.offsetWidth * kk, e.offsetHeight * kk, e.id]; });
+        return notesUp = up.map(e => { const r = e.getBoundingClientRect(); return Object.assign([(r.left + r.width / 2 - b.left) * k, (r.top + r.height / 2 - b.top) * k, e.offsetWidth * kk, e.offsetHeight * kk], { card: e.id === 'mission-card' }); });
     }
     // where a big word pops up: in the middle of the jar, or beside the card with the missions as long as that lies there
-    const wordAt = () => wordY() - (notes().some(([, y, , h, id]) => id === 'mission-card' && Math.abs(y - wordY()) < h + 40) ? down * 84 : 0);
+    const wordAt = () => wordY() - (notes().some(b => b.card && Math.abs(b[1] - wordY()) < b[3] + 40) ? down * 84 : 0);
     // how far a label at y has to move so that it is `need` px from the big word in the middle of the jar
     // (and the combo from a message as well: it goes to the other side of the big word then)
     function clearOfWord(e, y, need) {

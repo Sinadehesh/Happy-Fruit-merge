@@ -3835,7 +3835,7 @@ function showToast(text) {
     void toastEl.offsetWidth;   // restart the animation
     toastEl.classList.add('show');
 }
-function hideToast() { toastUntil = 0; toastEl.classList.remove('show'); }   // (what it says is no longer true)
+function hideToast() { toastUntil = 0; toastEl.classList.remove('show'); toastEl.style.removeProperty('--toast-time'); }   // (what it says is no longer true)
 
 // the unlock link was used: show the Collection with every set open (or say they're closed again)
 if (UNLOCK_LINK && SKINS.length > 1) window.addEventListener('load', () => setTimeout(() => {

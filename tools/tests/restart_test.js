@@ -17,9 +17,9 @@ const fs = require('fs'), path = require('path'), ROOT = path.resolve(__dirname,
 const ok = checker(), only = process.argv[2] || '';
 
 const KEEP = {
-    game: ['gameNo', 'overTimers', 'clockAt', 'outdated'],   // which game of the page it is, the timers of the last panel (all called off), when the last frame came, whether another tab has the game by now
+    game: ['gameNo', 'overTimers', 'clockAt', 'outdated', 'toastUntil'],   // which game of the page it is, the timers of the last panel (all called off), when the last frame came, whether another tab has the game by now, until when a message is up
     // (what only decorates has dice of its own: where a spark flies differs from game to game; that none of the last game are left is checked below)
-    fx: ['last', 'sea', 'trailCanvas', 'trailCtx', 'dice', 'arts', 'waves', 'flashArt', 'placedAt', 'goalX', 'effects', 'bits', 'flights'], meta: ['last', 'loudUntil'],
+    fx: ['last', 'sea', 'trailCanvas', 'trailCtx', 'dice', 'arts', 'waves', 'flashArt', 'placedAt', 'notesAt', 'notesUp', 'goalX', 'effects', 'bits', 'flights'], meta: ['last', 'loudUntil'],
     // (meta's loudUntil: until when a big word is up, by the page's clock)
     hand: ['spots', 'was', 'speed', 'lean', 'hops', 'drawn'],   // (last: when the last frame came; sea: its ripples carry the time they began)
     haptics: ['busyUntil', 'busyPriority'], sound: ['ac', 'sfxBus', 'mixBus', 'desk', 'hurry'],   // (the sound is unlocked by the first tap)
