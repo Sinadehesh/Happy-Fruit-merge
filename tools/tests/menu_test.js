@@ -246,7 +246,7 @@ async function finger(p, x) {
         for (const [button, id] of [['#menu-settings', 'settings'], ['#tile-quests', 'quests'], ['#side-wheel', 'wheel'], ['#side-gift', 'gift'], ['#tile-gems', 'collection']]) {
             await p.evaluate(() => { ticks = 0; });
             await tap(button);
-            await p.waitForTimeout(330);
+            await wait(p, id => { const o = document.getElementById(id); return +getComputedStyle(o).opacity === 1 && o.getAnimations({ subtree: true }).every(a => a.effect.target !== o.querySelector('.panel') || a.playState === 'finished'); }, 2000, id);
             const s = await p.evaluate(id => { const o = document.getElementById(id), r = o.querySelector('.btn-close').getBoundingClientRect(); return { on: o.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && +getComputedStyle(o).opacity === 1, fits: o.scrollHeight <= o.clientHeight + 1, small: [...o.querySelectorAll('button, a')].filter(b => b.offsetParent && (b.offsetWidth < 44 || b.offsetHeight < 44)).length, ticks }; }, id);
             await p.touchscreen.tap(180, 8);
             const closed = await wait(p, id => { const o = document.getElementById(id); return !o.classList.contains('show') && getComputedStyle(o).display === 'none' && Meta.menuOpen; }, 500, id);
@@ -284,8 +284,8 @@ async function finger(p, x) {
             dropFruit(); document.getElementById('tut-skip').click();
             Meta.addXP(Meta.xpFor(2) + 10); score = 5000; gameOver('full');
             for (let i = 0; i < 60 && !document.getElementById('levelup').classList.contains('show'); i++) await sleep(100);
+            await sleep(400);
             const card = up('levelup') && text('lu-level').includes('2');
-            await sleep(350);
             document.getElementById('lu-collect').click(); await sleep(300);
             const home = document.getElementById('btn-go-home').classList.contains('has-present');
             newGame(); Meta.openMenu();
