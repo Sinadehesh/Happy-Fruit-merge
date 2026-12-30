@@ -638,6 +638,63 @@ const Worlds = (() => {
         }
     };
 
+    // A dusk of big square dots: everything is drawn in cells of 5 px, with few colours, one dithered into the next.
+    // Its pictures are only as big as their cells, and the page shows them unsmoothed (index.html, .coarse)
+    SCENES.pixel = {
+        glass: '#ffd6f2', wave: '#ffb4e2', dark: ['#6d5aa6', '#120a2e', 0.14, 0.4], coarse: 1 / 5,
+        // draws in cells: [canvas width, height, the ground's row, fill(x, y, w, h, colour)]
+        cells(p, g) { g.setTransform(1, 0, 0, 1, 0, 0); return [g.canvas.width, g.canvas.height, Math.round(p.floor / 5), (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }]; },
+        // a small picture written in letters, one for each cell
+        sprite(put, x, y, rows, colours) { rows.forEach((r, j) => [...r].forEach((k, i) => { if (colours[k]) put(x + i, y + j, 1, 1, colours[k]); })); },
+        paint(p) {
+            const { g, rnd } = p, [W, H, F, put] = this.cells(p, g), hor = Math.round(F * 0.9), big = p.wide ? 1.7 : 1;
+            const sky = ['#120e36', '#1d1650', '#2e1e6c', '#482a86', '#6e3796', '#a0479a', '#d6618c', '#f98a78', '#ffb873', '#ffe09a'].map(rgb), bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], im = g.createImageData(W, H);
+            for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) { const k = Math.round(clamp(Math.pow(clamp(y / hor), 1.15) * 9 + (bayer[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 0.95, 0, 9)), c = sky[k]; im.data[i] = c[0]; im.data[i + 1] = c[1]; im.data[i + 2] = c[2]; im.data[i + 3] = 255; }
+            g.putImageData(im, 0, 0);
+            for (let i = 0; i < W * 0.42; i++) put(rnd(0, W), rnd(0, hor * 0.5), 1, 1, p.pick(['#ffffff', '#b9a6ff', '#8f7be0']));
+            // the sun, with stripes cut out of it as it goes down
+            const sx = Math.round(W * 0.55), sy = Math.round(hor * 0.68), r = Math.round(15 * big);
+            for (let y = -r; y <= r; y++) { const k = (y + r) / (2 * r), half = Math.floor(Math.sqrt(r * r - y * y + r * 0.6)); if (k > 0.52 && (y + r) % Math.round(4 * big) < Math.round(1.4 * big * k)) continue; put(sx - half, sy + y, half * 2 + 1, 1, k < 0.3 ? '#fff6c2' : k < 0.55 ? '#ffe28c' : k < 0.78 ? '#ffc06a' : '#ff9a62'); }
+            // hills behind hills, in steps
+            const hills = (base, high, step, long, body, edge, seed) => { const at = []; for (let x = 0; x < W; x += step) { const y = Math.round(base - high * (0.5 + 0.32 * Math.sin(x / long + seed) + 0.18 * Math.sin(x / long * 2.7 + seed * 3))); at.push(y); put(x, y, step, H - y, body); put(x, y, step, 1, edge); } return x => at[clamp(Math.floor(x / step), 0, at.length - 1)]; };
+            hills(hor - 6, 34 * big, 2, 17 * big, '#8a3f94', '#b4559c', 1); const mid = hills(hor + 2, 24 * big, 2, 13 * big, '#55307f', '#7a419a', 4);
+            // a castle with light in its windows
+            const cx = Math.round(W * (p.wide ? 0.17 : 0.2)), cy = mid(cx) + 3, dark = '#38205f';
+            for (const [x, w, t] of [[0, 5, 20], [5, 9, 11], [14, 6, 27], [20, 8, 13], [28, 5, 18]]) { put(cx + x, cy - t, w, t + 6, dark); for (let i = 0; i < w; i += 2) put(cx + x + i, cy - t - 1, 1, 1, dark); put(cx + x + (w >> 1), cy - t + 4, 1, 2, '#ffd97a'); if (t > 15) put(cx + x + (w >> 1), cy - t + 9, 1, 2, '#ffb35c'); }
+            const near = hills(F + 1, 15 * big, 2, 11 * big, '#28356e', '#3d5a96', 2);
+            for (let i = 0; i < W / 9; i++) { const x = Math.round(rnd(0, W)), y = near(x) + 1, t = Math.round(rnd(7, 13)); for (let j = 0; j < t; j++) { const half = Math.floor((j % 4 + j * 0.42) * 0.62); put(x - half, y - t + j, half * 2 + 1, 1, j % 4 === 3 ? '#1d2c60' : '#24407a'); } }
+            // the ground: grass on top, then stones, darker and darker, with something shining here and there
+            put(0, F - 1, W, H, '#241a44');
+            for (let y = F + 3, row = 0; y < H; y += 5, row++) for (let x = (row & 1 ? -5 : 0) - 1; x < W; x += 10) {
+                const k = clamp((y - F) / (H - F)), tone = rnd(-0.12, 0.12); put(x, y, 9, 4, mix('#5a3f86', '#1b1236', k * 1.1 + tone)); put(x, y, 9, 1, mix('#7a59aa', '#2a1d4c', k * 1.1 + tone)); put(x + 1, y + 3, 8, 1, mix('#452f6c', '#140c2a', k * 1.1 + tone));
+                if (p.R() < 0.09) { const c = p.pick(['#5ff0e0', '#ff7ac0', '#ffd45c']); put(x + 3, y + 1, 2, 2, mix(c, '#241a44', 0.25 + k * 0.45)); put(x + 3, y + 1, 1, 1, '#ffffff'); }
+            }
+            put(0, F - 1, W, 2, '#6fe06a'); put(0, F + 1, W, 2, '#3fae5c'); for (let x = 0; x < W; x += 2) { const t = Math.floor(rnd(0, 3)); put(x, F + 3, 1 + (x % 3 ? 1 : 0), t, '#2f8a56'); if (p.R() < 0.3) put(x, F - 2 - (p.R() < 0.4 ? 1 : 0), 1, 2, '#8df07c'); }
+            const shroom = ['..rrrr..', '.rrwrrr.', 'rwrrrrwr', 'rrrrwrrr', '..cccc..', '..ckck..', '..cccc..'], bush = ['...gg...gg..', '.ggllgggllg.', 'gllggglggggg', 'gggggggggggg'], c = { r: '#ff5d73', w: '#fff3e0', c: '#ffdcb0', k: '#4a2a3a', g: '#2f9a58', l: '#63cf6c' };
+            this.sprite(put, p.wide ? W * 0.27 : 0, F - 8, shroom, c); this.sprite(put, p.wide ? W * 0.72 : W - 9, F - 5, bush, c); if (p.wide) { this.sprite(put, W * 0.06, F - 5, bush, c); this.sprite(put, W * 0.9, F - 8, shroom, c); }
+        },
+        glow(p) {
+            p.light(p.w * 0.55, p.floor * 0.62, p.h * 0.34, '#ffb27a', 0.6, 'lighter'); p.light(p.w / 2, p.floor, Math.max(p.w * 0.7, 260), '#8effa0', 0.35, 'lighter', 0.22);
+            const [W, , F, put] = this.cells(p, p.g); for (let i = 0; i < 9; i++) put(p.rnd(0, W), F + p.rnd(8, 34), 2, 2, p.pick(['#5ff0e0', '#ff7ac0', '#ffd45c']));
+        },
+        life(p) {
+            const W = Math.round(p.w / 5), F = Math.round(p.floor / 5), clouds = [], stars = [], flies = [], birds = [{ x: 0.2, y: 0.24, v: 5 }, { x: 0.7, y: 0.3, v: 4 }];
+            for (let i = 0; i < 4; i++) clouds.push({ x: p.R() * W, y: p.rnd(0.05, 0.42) * F, v: p.rnd(0.8, 2.2), w: Math.round(p.rnd(14, 26)) });
+            for (let i = 0; i < 12; i++) stars.push({ x: p.R() * W, y: p.R() * F * 0.45, a: p.R() * TAU, v: p.rnd(0.6, 1.8) });
+            for (let i = 0; i < 12; i++) flies.push({ x: p.R() * W, k: p.R(), v: p.rnd(0.06, 0.16), a: p.R() * TAU });
+            return (g, t, dt, e) => {
+                g.save(); const [, , , put] = this.cells(p, g);
+                for (const s of stars) if (Math.sin(t * s.v * (1 + e) + s.a) > 0.2) { put(s.x, s.y, 1, 1, '#ffffff'); if (Math.sin(t * s.v * (1 + e) + s.a) > 0.85) { put(s.x - 1, s.y, 3, 1, '#d9ccff'); put(s.x, s.y - 1, 1, 3, '#d9ccff'); } }
+                g.globalAlpha = 0.5;
+                for (const c of clouds) { c.x += c.v * dt; if (c.x > W + 4) c.x = -c.w - 4; for (const [dx, dy, k, col] of [[0.3, 0, 0.36, '#ffc4e0'], [0.14, 1, 0.7, '#ffb0d2'], [0, 2, 1, '#f49ac4'], [0.06, 3, 0.86, '#c877b4']]) put(c.x + dx * c.w, c.y + dy, Math.round(k * c.w), 1, col); }
+                g.globalAlpha = 1;
+                for (const b of birds) { const x = ((b.x * W + t * b.v) % (W + 20)) - 10, y = b.y * F + Math.sin(t * 0.7 + b.v) * 2, up = Math.sin(t * 9 + b.v) > 0; put(x, y, 1, 1, '#1b1240'); put(x - 2, y + (up ? -1 : 0), 2, 1, '#1b1240'); put(x + 1, y + (up ? -1 : 0), 2, 1, '#1b1240'); }
+                for (const f of flies) { f.k += f.v * dt * (1 + 2.5 * e); if (f.k > 1) { f.k = 0; f.x = Math.random() * W; } if (Math.sin(t * 5 + f.a) > -0.4) put(f.x + Math.sin(t + f.a) * 2, F - 2 - f.k * F * 0.5, 1, 1, f.k < 0.5 ? '#fff3a0' : '#ffb87a'); }
+                g.restore();
+            };
+        }
+    };
+
     // ---------- the page ----------
     const root = document.documentElement, el = (tag, cls) => { const e = document.createElement(tag); e.className = cls; e.setAttribute('aria-hidden', 'true'); return e; };
     const page = el('div', ''), still = el('canvas', 'w-still'), glow = el('canvas', 'w-glow'), gold = el('canvas', 'w-gold'), life = el('canvas', 'w-life'), dim = el('i', 'w-dim');
@@ -748,10 +805,10 @@ const Worlds = (() => {
         const top = bowl ? cy - R * Math.cos(mouth) : -2, half = bowl ? R * Math.sin(mouth) + lip : w / 2 + lip - 1;   // (the rim: how high, how wide)
 
         // what is behind the jar, out of focus: a small copy, blown up
-        const s = 5, small = sheet((w + 2 * wall) / s, (h + 2 * foot) / s), sg = small.getContext('2d'), r = still.width / view.w;
-        sg.imageSmoothingQuality = 'high';
+        const s = 5, small = sheet((w + 2 * wall) / s, (h + 2 * foot) / s), sg = small.getContext('2d'), r = still.width / view.w, sharp = !!scene.coarse;   // (a place of big dots stays one)
+        sg.imageSmoothingEnabled = !sharp; sg.imageSmoothingQuality = 'high';
         sg.drawImage(still, (jar.x - wall) * r, (jar.y - foot) * r, (w + 2 * wall) * r, (h + 2 * foot) * r, 0, 0, small.width, small.height);
-        const seen = g => { g.save(); if (FLOAT) { g.translate(0, h); g.scale(1, -1); } g.drawImage(small, -wall, -foot, w + 2 * wall, h + 2 * foot); g.restore(); };
+        const seen = g => { g.save(); g.imageSmoothingEnabled = !sharp; if (FLOAT) { g.translate(0, h); g.scale(1, -1); } g.drawImage(small, -wall, -foot, w + 2 * wall, h + 2 * foot); g.restore(); };
         // ...darker, in the place's own colour, and with less contrast, so that the gems stand out
         const [deep, dark, over, under] = scene.dark, dk = tint ? mix(dark, tint.board, 0.6) : dark, dp = tint ? mix(deep, tint.top, 0.55) : deep;
         const inside = sheet(w * 0.75 + 16, h * 0.75 + 16), n = inside.getContext('2d'), pad = 10;
