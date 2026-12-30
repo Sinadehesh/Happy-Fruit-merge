@@ -823,6 +823,7 @@
         /* the place behind everything: the page's own picture, its lights, what moves, the light of a merge, the dark */
         #world { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 0.35s; }
         #world.ready { opacity: 1; }
+        :root[data-world] body { background: none; }   /* (html has a colour of its own, so this one would lie over the place) */
         /* the home menu shows the place too: it comes in front of the game, right behind the menu, a little darker behind the tiles */
         #world.up { z-index: 149; }
         :root[data-world] #menu { background: linear-gradient(rgba(12, 6, 20, 0.34), rgba(12, 6, 20, 0.06) 16%, rgba(12, 6, 20, 0.04) 36%, rgba(12, 6, 20, 0.42) 62%, rgba(12, 6, 20, 0.6)); }

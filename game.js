@@ -1621,9 +1621,13 @@ Events.on(engine, 'beforeUpdate', () => {
 // Nothing gets out of the jar, nor deep into its walls. They hold, but whatever is caught between one of them and a much
 // heavier gem can be pushed right through it in a single step: it is set back before anybody sees it.
 const DEEP = 5;   // px that something may be pressed into a wall or the floor
+const NUDGE = 4;  // px a step that a gem still drifts on once it has been pressed out from between two others (without a
+                  // limit a small one between two big ones shot up out of the jar)
 function holdInside() {
     for (const b of Composite.allBodies(engine.world)) {
         if (b.isStatic) continue;
+        const push = Math.hypot(b.positionImpulse.x, b.positionImpulse.y);
+        if (push > NUDGE) { b.positionImpulse.x *= NUDGE / push; b.positionImpulse.y *= NUDGE / push; }
         let left = Infinity, right = -Infinity, low = Infinity, high = -Infinity;
         for (const v of b.vertices) { if (v.x < left) left = v.x; if (v.x > right) right = v.x; if (v.y < low) low = v.y; if (v.y > high) high = v.y; }
         const dx = left < -DEEP ? -DEEP - left : right > GAME_WIDTH + DEEP ? GAME_WIDTH + DEEP - right : 0;
