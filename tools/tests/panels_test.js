@@ -70,6 +70,29 @@ async function rushClock(browser) {
     await p.context().close();
 }
 
+// In the app: the jar is full, a level was reached, and Keep Going is tapped at once. Its ad takes longer than the level-up
+// card waits, so the card is there when the game goes on.
+async function goingOn(browser) {
+    const p = await open({ newContext: async o => { const ctx = await browser.newContext(o); await ctx.addInitScript(() => {
+        window.AndroidApp = { isAdFree: () => false, rewardedReady: () => true, noAdsPrice: () => '', privacyOptionsRequired: () => false, buyNoAds() {}, showPrivacyOptions() {}, setBannerVisible() {},
+            showFullscreenAd: () => setTimeout(() => window.onNativeAdDone(), 20), showRewardedAd: () => setTimeout(() => window.onRewardedDone(true), 2600) };
+    }); return ctx; } }, 'rocks');
+    await tools(p);
+    const r = await p.evaluate(async () => {
+        const out = {};
+        Meta.addXP(Meta.xpFor(Meta.P.level + 1) - Meta.P.xp + 1);
+        put(100, 740, 3); put(300, 740, 2); gameOver('full');
+        for (let i = 0; i < 60 && !overAt; i++) await wait(100);
+        await wait(300); $('btn-revive').click();
+        for (let i = 0; i < 60 && isGameOver; i++) await wait(100);
+        out.card = $('levelup').classList.contains('show'); out.behind = await moves();
+        await wait(300); $('levelup').click(); await wait(500);
+        out.goes = await moves(); tap(); out.drops = drops; return out;
+    });
+    ok('Keep Going with the level-up card in front: the game waits for the card and goes on once it is closed', r.card && !r.behind && r.goes && r.drops === 1, JSON.stringify(r));
+    await p.context().close();
+}
+
 async function turned(browser) {
     const p = await open(browser, 'rocks');
     const where = () => { const c = document.querySelector('.fx-over').style; return [c.left, c.top, c.width, c.height].join(); };
@@ -85,7 +108,7 @@ async function turned(browser) {
 
 (async () => {
     const browser = await chromium.launch();
-    await Promise.all([fingers, newGames, boosters, rushClock, turned].map(job => job(browser).catch(e => ok(`${job.name} ran`, false, e.message.split('\n')[0]))));
+    await Promise.all([fingers, newGames, boosters, rushClock, goingOn, turned].map(job => job(browser).catch(e => ok(`${job.name} ran`, false, e.message.split('\n')[0]))));
     const fails = ok.done();
     await browser.close();
     process.exit(fails ? 1 : 0);

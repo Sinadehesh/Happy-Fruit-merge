@@ -3264,10 +3264,11 @@ document.addEventListener('visibilitychange', () => { if (outdated && !document.
 window.addEventListener('pageshow', e => { if (e.persisted) { asleep(); location.reload(); } });
 
 // Physics is paused while an ad is on screen
-// (and stays paused after it while a panel or the home menu is still covering the game)
+// (and goes on after it, or as soon as nothing is in front of the game any more: a level-up card that came up during the
+// ad does not start the clock when it is closed)
 Ads.init({
     onPause: () => Runner.stop(runner),
-    onResume: () => { if (!document.querySelector('.overlay.show') && !(window.Meta && Meta.menuOpen)) Runner.run(runner, engine); }
+    onResume: () => Runner.run(runner, engine)
 });
 
 // Mode links keep the size setting; the size button flips it and keeps the mode
