@@ -1998,7 +1998,7 @@ function setHint() {
     let told = 0;
     try { told = +localStorage.getItem(key) || 0; localStorage.setItem(key, told + 1); } catch (e) {}
     if (told < 3) showToast(SET_HINT[1]);
-    else if (SWIRL && swirlFound > 0 && swirlFound < TIERS.length - 1) showToast(`Your best: ${kindName(swirlFound)}. Can you beat it?`);
+    else if (SWIRL && Book.found > 0 && Book.next()) showToast(`Your best: ${kindName(Book.found)}. Can you beat it?`);
 }
 
 // --- MERGING ---
@@ -2073,7 +2073,7 @@ function mergeGems(bodyA, bodyB, at) {
     if (!seeded) countForNextSet(mergedTier);
     emitGame('merge', mergedTier, points, combo, seeded);
     if (ERUPT) addHeat(mergedTier + 1);
-    if (SWIRL) { swirlGrew(swirlMerges + 1, mergedTier); swirlMade(mergedTier); }
+    if (SWIRL) swirlGrew(swirlMerges + 1, mergedTier);
 
     const midX = at ? at.x : (bodyA.position.x + bodyB.position.x) / 2;
     const midY = at ? at.y : (bodyA.position.y + bodyB.position.y) / 2;
@@ -2535,31 +2535,23 @@ function swirlTrim() {
     swirlNote = `The jar holds ${SWIRL.seats} now: the ${out.length} smallest are out`;
 }
 
-// What the player sees of it (index.html): the counter of the seats beside the mouth, the countdown in the middle
-// of the jar, the strip of every level along the top, and the card of a level made for the first time ever.
+// What the player sees of it (index.html): the counter of the seats beside the mouth, and the countdown in the middle
+// of the jar. (The ladder of its levels and the first time each one is made: book.js, as in every set.)
 const KIND = MODES[SKIN ? SKIN.id : MODE];   // (its names and a line about each, when the set has them: MODES)
-const FOUND_KEY = `${GAME.id}.found.${SKIN ? SKIN.id : MODE}`;
-let swirlFound = 0;   // the highest level ever made in this set (0: level 1), kept from game to game
-let swirlNews = 0;    // ...and how many levels this game has made for the first time ever
 const swirlHud = SWIRL ? (() => {
-    try { swirlFound = Math.max(0, Math.min(TIERS.length - 1, +localStorage.getItem(FOUND_KEY) || 0)); } catch (e) {}
     const make = (id, html = '') => { const el = document.createElement('div'); el.id = id; el.innerHTML = html; return board.appendChild(el); };
-    const hud = { chip: make('seat-chip'), clock: make('seat-clock'), card: make('atom-new'), shown: '', clockWas: 0,
-        strip: make('atom-strip', SPRITES.map(s => `<i><b style="background-image: url('${s}')"></b></i>`).join('')) };
-    hud.card.addEventListener('animationend', () => hud.card.classList.remove('show'));   // (the card has gone again)
+    const hud = { chip: make('seat-chip'), clock: make('seat-clock'), shown: '', clockWas: 0 };
     // --u: one px of the game's 450 as it is on this screen, so that what is written on the board is as big as the board
     const fit = () => board.style.setProperty('--u', `${board.clientWidth / GAME_WIDTH}px`);
     fit(); window.addEventListener('resize', fit);
     return hud;
 })() : null;
 const kindName = tier => (KIND.names && KIND.names[tier]) || `Level ${tier + 1}`;
-// the highest level this game has come to (in Gem Rush every kind that is dropped is there from the start)
-const swirlLit = () => Math.max(swirlTop, RUSH ? DROPS - 1 : 0);
 // the countdown while there are more items than seats (3, 2, 1; 0: there are not)
 const swirlClock = () => swirlCount > SWIRL.seats && !isGameOver ? Math.max(1, Math.min(3, Math.ceil((SWIRL.grace + 1 - dangerTimer) / (SWIRL.grace / 3)))) : 0;
 function swirlShow() {
-    const free = SWIRL.seats - swirlCount, clock = swirlClock(), lit = swirlLit();
-    const now = [swirlCount, clock, lit, swirlFound].join();
+    const free = SWIRL.seats - swirlCount, clock = swirlClock();
+    const now = [swirlCount, clock].join();
     if (now === swirlHud.shown) return;
     swirlHud.shown = now;
     swirlHud.chip.textContent = `${swirlCount}/${SWIRL.seats}`;
@@ -2576,37 +2568,20 @@ function swirlShow() {
             Haptics.play('land', 6, 1);
         }
     }
-    [...swirlHud.strip.children].forEach((el, k) => {
-        el.className = (k <= lit ? 'made' : k <= swirlFound ? 'known' : 'unknown') + (k === lit ? ' top' : '') + (k === lit + 1 ? ' next' : '');
-    });
-}
-// an item of level tier + 1 has been made: if it is the first ever, its card comes up, with its name and a line about it
-function swirlMade(tier) {
-    if (tier <= swirlFound) return;
-    swirlFound = tier; swirlNews++;
-    try { localStorage.setItem(FOUND_KEY, tier); } catch (e) {}
-    const fact = KIND.facts && KIND.facts[tier];
-    swirlHud.card.innerHTML = `<img src="${SPRITES[tier]}" alt=""><span><b>NEW! ${kindName(tier)}</b>${fact ? `<i>${fact}</i>` : ''}</span>`;
-    swirlHud.card.classList.remove('show');
-    void swirlHud.card.offsetWidth;
-    swirlHud.card.classList.add('show');
-    Sound.play('found');
-    Haptics.play('praise', 2);
-    emitGame('discover', tier);
 }
 // the game is over: what it came to, and what comes next (a line on the game over card)
 function swirlSummary() {
     let el = document.getElementById('go-atoms');
     if (!el) { el = document.createElement('div'); el.id = 'go-atoms'; document.getElementById('go-best').after(el); }
-    const made = swirlMerges > 0 ? swirlTop : -1, all = swirlFound >= TIERS.length - 1;   // (the biggest this game made; -1: it made nothing)
+    const made = swirlMerges > 0 ? swirlTop : -1, best = Book.found, all = !Book.next(), news = Book.news.length > 0;   // (the biggest this game made; -1: it made nothing)
     // (what it says under the name: something new was found; or the best was matched, one merge short of something new; or how far the best is)
     const line = made < 0 ? 'Drop one onto its like: the two merge'
-        : swirlNews ? `New! ${swirlFound + 1} of ${TIERS.length} found` + (all ? ': all of them!' : '')
+        : news ? `New! ${best + 1} of ${TIERS.length} found` + (all ? ': all of them!' : '')
         : all ? `All ${TIERS.length} found. Beat your best score!`
-        : made >= swirlFound ? 'Your best again. One more merge for a new one!'
-        : `${swirlFound + 1} of ${TIERS.length} found · your best: <b>${kindName(swirlFound)}</b>`;
+        : made >= best ? 'Your best again. One more merge for a new one!'
+        : `${best + 1} of ${TIERS.length} found · your best: <b>${kindName(best)}</b>`;
     el.innerHTML = `<img src="${SPRITES[Math.max(0, made)]}" alt=""><span>${made < 0 ? 'No merge this time' : `You made <b>${kindName(made)}</b>`}<i>${line}</i></span>`;
-    el.classList.toggle('new', made >= 0 && swirlNews > 0);
+    el.classList.toggle('new', made >= 0 && news);
 }
 // is item b still coming together with its like? (the like is in the jar, on the same orbit, and it has not taken too long)
 function swirlMeets(b, inJar) {
@@ -3062,14 +3037,14 @@ function newGame() {
     sparks.length = 0; wireStep = 0;
     setTune(true);
     pullLinks = [];
-    swirlMerges = swirlTop = swirlNews = 0;
+    swirlMerges = swirlTop = 0;
     swirlStep = figureSince = 0; figure = figureWas = -1; swirlMix = 1;
     swirlSeen = ''; swirlOrder = []; swirlRings = []; swirlLoose = 1; swirlStray = 0; swirlSqueeze = 1;
     swirlCount = 0; swirlWas = -1; swirlDirect = swirlPutBack = false; swirlNote = '';
     if (SWIRL) {
         swirlHud.shown = ''; swirlHud.clockWas = 0;
-        swirlHud.clock.classList.remove('show'); swirlHud.card.classList.remove('show');
-        swirlHud.clock.textContent = swirlHud.card.innerHTML = '';
+        swirlHud.clock.classList.remove('show');
+        swirlHud.clock.textContent = '';
         board.classList.remove('full');
         swirlShow();
     }
@@ -3082,7 +3057,7 @@ function newGame() {
     nextMate = TWINS ? mateFor(nextTier) : 0;
     // what is saved with the game, the day's goal, the boosters that were armed
     saving = !RUSH && !MINE;
-    revives = 0;
+    revives = 0; savedNews = null;
     made.fill(0); maxCombo = 0;
     if (DAILY) updateGoal();
     lastDrop = null;
@@ -3158,6 +3133,7 @@ function revive() {
 const SAVE_KEY = (DAILY ? `${GAME.id}.save.daily` : `${GAME.id}.save.${MODE}${REVERSE ? '.reverse' : ''}`) + (SWIRL ? '.swirl' : '');
 let saving = !RUSH && !MINE;     // a Gem Rush or a Gem Mine stage is not saved: leaving it ends it
 let revives = 0;       // how many times the "keep going" ad was used this game
+let savedNews = null;  // (what the saved game had made for the first time ever: book.js takes it from here)
 const MAX_REVIVES = 2;
 
 function saveGame() {
@@ -3176,7 +3152,8 @@ function saveGame() {
     if (rainbow.now || rainbow.next) data.rainbow = [+rainbow.now, +rainbow.next];
     if (ERUPT) data.heat = heat;   // (full: a lava bomb is in the hand, or on its way down)
     if (TWINS) { data.mate = currentMate; data.nextMate = nextMate; }   // (the other gem of the pair in hand, and of the next)
-    if (SWIRL) { data.swirl = [swirlMerges, swirlTop, swirlNews, dangerTimer]; data.orbits = swirlKeep(jar); }   // (how far the swirl has come: its pattern, what is dropped, the levels found, the countdown; and who circles whom)
+    if (SWIRL) { data.swirl = [swirlMerges, swirlTop, 0, dangerTimer]; data.orbits = swirlKeep(jar); }   // (how far the swirl has come: its pattern, what is dropped, the countdown; and who circles whom)
+    if (window.Book && Book.news.length) data.news = Book.news;         // (the gems it has made for the first time ever: book.js)
     if (BEAT) data.sour = !inTune;                                      // (out of tune: alike gems hop apart)
     if (LAVA) data.lava = [lavaAsk, lavaDrops];                         // (which stone the volcano asks for, and the drops since)
     if (HEAT) data.lavaHigh = +lavaWant.toFixed(1);                     // (how high the lava has come)
@@ -3218,6 +3195,7 @@ function loadGame() {
         startBest = Math.min(bestScore, data.best[1] | 0);
         tickScore.crowned = score > startBest;
     }
+    savedNews = data.news;
     if (okTier(data.current)) currentTier = data.current;
     if (okTier(data.next)) nextTier = data.next;
     if (RAINBOW && Array.isArray(data.rainbow)) {
@@ -3243,7 +3221,7 @@ function loadGame() {
     }
     if (SWIRL) {   // (a game saved before the swirl kept count: it has long been through its first patterns)
         const top = Math.max(0, ...back.filter(b => b && !b.rainbow).map(b => b.tier));
-        if (Array.isArray(data.swirl)) { swirlMerges = Math.max(0, data.swirl[0] | 0); swirlTop = Math.max(top, Math.min(TIERS.length - 1, data.swirl[1] | 0)); swirlNews = Math.max(0, data.swirl[2] | 0); dangerTimer = Math.max(0, Math.min(SWIRL.grace, data.swirl[3] | 0)); }
+        if (Array.isArray(data.swirl)) { swirlMerges = Math.max(0, data.swirl[0] | 0); swirlTop = Math.max(top, Math.min(TIERS.length - 1, data.swirl[1] | 0)); dangerTimer = Math.max(0, Math.min(SWIRL.grace, data.swirl[3] | 0)); }
         else if (data.items.length) { swirlMerges = SWIRL.chaos + 2; swirlTop = Math.max(top, SWIRL.twos - 1); }
         if (!Array.isArray(data.orbits)) swirlTrim();   // (a game saved before the jar had seats)
         swirlBack(back, data.orbits);
@@ -3373,7 +3351,10 @@ const Kept = (() => {
 })();
 const made = new Array(TIERS.length).fill(0);   // items made in today's daily game, per level
 let maxCombo = 0;
-const tierName = t => SPRITES[t].split('/').pop().replace(/^\d+_|\.png$/g, '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+// what a gem is called: the name its set gives it (MODES), or else the name of its picture (08_gold_nugget.png)
+const nameIn = (set, t) => (set.names && set.names[t]) || set.sprites[t].split('/').pop().replace(/^\d+_|\.png$/g, '').replace(/_/g, ' ')
+    .replace(/\b\w/g, c => c.toUpperCase()).replace(/\b(Cat|Dragon)s (?=Eye)/, "$1's ").replace(/\bLed\b/, 'LED');
+const tierName = t => nameIn(KIND, t);
 const aOrAn = name => (/^[AEIOU]/.test(name) ? 'an ' : 'a ') + name;
 const short = n => n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n);
 
@@ -3814,6 +3795,7 @@ function renderSets() {
         }
         list.append(card);
     });
+    if (window.Book && Book.on) Book.shelves(list);   // (how many of each set's gems were found, and the way to their page)
 }
 function initSkins() {
     if (SKINS.length < 2) return;
