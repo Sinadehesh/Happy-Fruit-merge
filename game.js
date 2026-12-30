@@ -3273,7 +3273,7 @@ sizeBtn.href = location.pathname + (GAME.mode ? (REVERSE ? '' : '?size=reverse')
 
 // Settings panel (gear)
 const settings = document.getElementById('settings');
-document.getElementById('btn-settings').addEventListener('click', () => { settings.classList.add('show'); Runner.stop(runner); });
+document.getElementById('btn-settings').addEventListener('click', () => { if (ending) return; settings.classList.add('show'); Runner.stop(runner); });   // (not in the finale: the panel after the game would come over it)
 document.getElementById('btn-close-settings').addEventListener('click', () => { settings.classList.remove('show'); Runner.run(runner, engine); });
 settings.addEventListener('click', (e) => { if (e.target === settings) document.getElementById('btn-close-settings').click(); });
 document.getElementById('btn-new-game').addEventListener('click', () => { settings.classList.remove('show'); playAgain(); });

@@ -737,7 +737,7 @@
     if (RUSH) initRush();
     else if (!DAILY && !MINE) {
         $('lvl-chip').style.display = '';
-        $('lvl-chip').onclick = () => { Sound.play('tap'); goHome(); };
+        $('lvl-chip').onclick = () => { if (ending) return; Sound.play('tap'); goHome(); };   // (not in the finale: the panel after the game would come over the menu)
         updateChip();
     }
     let showMenu = false;
