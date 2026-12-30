@@ -1811,7 +1811,7 @@ function mergeGems(bodyA, bodyB, at) {
     showPop(midX, midY, points);
     if (beat) { FX.onBeat(midX, midY - TIERS[mergedTier] - 16, `×${BEAT.times}`); Sound.play('beatHit', 1); }
     FX.merge(midX, midY, TIERS[mergedTier], shown);
-    Sound.play('pop', mergedTier);
+    Sound.play('pop', mergedTier, shown, !!bodyA.rainbow);
     if (shown >= 2) Sound.play('combo', shown - 2);
     Haptics.play('merge', mergedTier, shown);
     // the praise word, its voice and its buzz come together; the narrator says one line at a time,

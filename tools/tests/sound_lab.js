@@ -150,18 +150,19 @@ const wav = async (page, at = 0, len = 1e9) => {
 
 // what is recorded of a set: [label, seconds, [sounds that come together], how long after them the next set of sounds...]
 const one = (label, len, ...play) => ({ label, len, play });
-const merge = (tier, combo) => [['pop', tier], ...(combo >= 2 ? [['combo', combo - 2]] : [])];
+const merge = (tier, combo = 1) => [['pop', tier, combo], ...(combo >= 2 ? [['combo', combo - 2]] : [])];
 const SHEET = [
     one('drop 1', 0.8, ['drop', 0]), one('drop 5', 0.8, ['drop', 4]),
     ...[[1, 1], [3, 1], [5, 1], [8, 1], [3, 0.3]].map(([l, k]) => one(`land ${l}${k < 1 ? ' soft' : ''}`, 1.2, ['land', l - 1, k])),
     ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(l => ({ label: `merge to ${l}`, len: l > 6 ? 4.2 : 2.6, play: merge(l - 1, 1), ordinary: l <= 6 })),
     ...[2, 3, 4, 5, 6, 8, 10, 12, 15, 18].map(n => ({ label: `chain step ${n}`, len: 2.8, play: merge(2, n), chain: n })),
-    ...['danger 0.2', 'danger 0.9', 'saved', 'comboLost', 'multiplier 3', 'bigMerge 7', 'bigMerge 10', 'discover', 'countUp 0.1', 'countUp 0.9', 'whoosh', 'start', 'newBest', 'levelUp', 'tap', 'claim', 'star 2', 'gameOver', 'praise 1', 'maxMerge']
-        .map(s => { const [n, a] = s.split(' '); return one(s, /bigMerge|discover|maxMerge|levelUp|gameOver/.test(n) ? 4.4 : 2.6, a === undefined ? [n] : [n, +a]); })
+    ...['danger 0.2', 'danger 0.9', 'saved', 'comboLost', 'multiplier 3', 'bigMerge 7', 'bigMerge 10', 'discover', 'finale 3', 'finale 9', 'countUp 0.1', 'countUp 0.9', 'whoosh', 'start', 'gameOver',
+        'feverStart', 'feverEnd', 'rainbow', 'rainbowMerge 4', 'rainbowMerge 9', 'mission', 'missionSet', 'levelUp', 'claim', 'star 2', 'tap', 'newBest', 'praise 1', 'maxMerge']
+        .map(s => { const [n, a] = s.split(' '); return one(s, /bigMerge|discover|maxMerge|levelUp|gameOver|feverStart|rainbowMerge|missionSet|finale 9/.test(s) ? 4.4 : 2.6, n === 'finale' ? [n, +a, 10] : a === undefined ? [n] : [n, +a]); })
 ];
 function layOut(sheet, lead = 0.2) { let at = lead; const pieces = sheet.map(s => { const p = { ...s, at: Math.round(at * RATE / 128) * 128 / RATE }; at += s.len; return p; }); return { pieces, seconds: at + 0.5 }; }
 
-module.exports = { openStudio, record, measure, draw, wav, layOut, merge, one, SHEET, RATE };
+module.exports = { openStudio, record, measure, measurer, draw, wav, layOut, merge, one, SHEET, RATE };
 
 if (require.main === module) (async () => {
     const args = process.argv.slice(2), opt = k => { const a = args.find(a => a.startsWith(`--${k}`)); return a && (a.split('=')[1] || true); };
