@@ -560,6 +560,11 @@ function mateFor(tier) {
 const COMBO_BREAK = 2;
 // combo count -> praise step (GAME.praise / GAME.praiseAt in config.js); after the last step, every 5 merges
 let combo = 0, dropsWithoutMerge = 0;
+function breakCombo() {   // it is over: the event `comboBreak` (how long it was)
+    const was = combo;
+    combo = 0;
+    if (was > 1) emitGame('comboBreak', was);
+}
 const LAST_PRAISE = GAME.praiseAt[GAME.praiseAt.length - 1];
 const praiseFor = n => GAME.praiseAt.includes(n) ? GAME.praiseAt.indexOf(n)
     : (n > LAST_PRAISE && (n - LAST_PRAISE) % 5 === 0 ? GAME.praise.length - 1 : undefined);
@@ -1687,7 +1692,7 @@ function dropFruit() {
     Sound.play('drop', currentTier);   // (higher and lighter for a small gem, lower for a heavy one)
     Haptics.play('drop', currentTier);
     if (UNDO_HERE) lastDrop = snapshot();   // the Undo booster can take this drop back
-    if (++dropsWithoutMerge > COMBO_BREAK && !SWIRL) combo = 0;   // (a swirl: the combo ends with a drop that misses its like, THE SWIRL)
+    if (++dropsWithoutMerge > COMBO_BREAK && !SWIRL) breakCombo();   // (a swirl: the combo ends with a drop that misses its like, THE SWIRL)
 
     if (TWINS) dropTwins();
     else {
@@ -2350,7 +2355,7 @@ function swirlMeets(b, inJar) {
 // a drop that did not meet its like, though one was in the jar: the combo is over
 function swirlMissed() {
     if (combo >= 2) FX.onBeat(dropX, spawnY(0) + 60, 'MISS', true);
-    combo = 0;
+    breakCombo();
 }
 
 if (SWIRL) Events.on(engine, 'beforeUpdate', () => {
