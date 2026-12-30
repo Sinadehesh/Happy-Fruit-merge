@@ -480,7 +480,17 @@
         t.classList.toggle('has-news', !locked && !!news);
         t.querySelector('small').textContent = locked ? `Level ${FEATURES[feature]}` : sub;
     }
+    // The app stays open for days. On another day than the one the page began on it begins anew behind the menu: the Daily
+    // Challenge said "Done today" all day long, and a streak was lost by believing it.
+    function newDay() {
+        if (!menuOpen || localDate(0) === TODAY || document.hidden || document.querySelector('.overlay.show')) return;
+        saveGame();
+        try { sessionStorage.setItem(MENU_NEXT, '1'); } catch (e) {}
+        goTo(location.href);
+    }
+    document.addEventListener('visibilitychange', () => { if (menuOpen && !document.hidden) updateMenu(); });
     function updateMenu() {
+        newDay();
         const n = P.level, lo = xpFor(n), hi = xpFor(n + 1);
         $('menu-level').textContent = n;
         $('menu-rank-name').textContent = titleFor(n);
