@@ -17,10 +17,12 @@ const ok = checker();
                 for (let n = 0, steps = 0; n < 90 && !isGameOver && steps < 5000; n++) {
                     for (let i = 0; i < 40 && !isGameOver; i++, steps++) {
                         Engine.update(engine, 1000 / 60);
+                        const rests = new Set();   // (gems that touch another one: they fly no more, a full pile reaches over the rim too)
+                        for (const c of engine.pairs.list) if (c.isActive && !c.bodyA.isStatic && !c.bodyB.isStatic) { rests.add(c.bodyA.id); rests.add(c.bodyB.id); }
                         for (const g of gems()) {
                             const { x, y } = g.position, r = TIERS[g.tier];
                             out.high = Math.max(out.high, (-y - r) / r);   // 0: its lower edge at the rim, so just out of sight
-                            const [up, side] = gone.get(g.id) || [0, 0], now = [y < 0 ? up + 1 : 0, x < 0 || x > GAME_WIDTH || y > GAME_HEIGHT ? side + 1 : 0];
+                            const [up, side] = gone.get(g.id) || [0, 0], now = [y < 0 && !rests.has(g.id) ? up + 1 : 0, x < 0 || x > GAME_WIDTH || y > GAME_HEIGHT ? side + 1 : 0];
                             gone.set(g.id, now); out.away = Math.max(out.away, now[0]); out.out = Math.max(out.out, now[1]);
                         }
                     }
@@ -38,7 +40,7 @@ const ok = checker();
     const most = k => Math.max(...rs.map(r => r[k])), sum = k => rs.reduce((a, r) => a + r[k], 0);
     ok('no gem is ever thrown far over the rim', most('high') <= 2, `${sum('drops')} drops, ${sum('merges')} merges in 8 games, highest ${most('high').toFixed(2)} of its radius over it`);
     ok('nor through a wall or the floor', most('out') <= 3, `longest outside: ${most('out')} steps (a growing gem may squeeze one for a moment)`);
-    ok('and it is back within a second', most('away') <= 78, `longest over the top edge: ${most('away')} steps`);
+    ok('and it is back within a second', most('away') <= 60, `longest in the air over the top edge: ${most('away')} steps`);
     // and it is still a blast: gems beside a big merge fly
     const p = await open(browser, 'crystal');
     const up = await p.evaluate(() => {

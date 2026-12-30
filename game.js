@@ -1598,6 +1598,23 @@ Events.on(engine, 'beforeUpdate', () => {
     }
 });
 // the Gem Mine counts physics steps: a stage ends a moment after its goal is met, or once the last drop has settled
+// Nothing gets out of the jar, nor deep into its walls. They hold, but whatever is caught between one of them and a much
+// heavier gem can be pushed right through it in a single step: it is set back before anybody sees it.
+const DEEP = 5;   // px that something may be pressed into a wall or the floor
+function holdInside() {
+    for (const b of Composite.allBodies(engine.world)) {
+        if (b.isStatic) continue;
+        let left = Infinity, right = -Infinity, low = Infinity, high = -Infinity;
+        for (const v of b.vertices) { if (v.x < left) left = v.x; if (v.x > right) right = v.x; if (v.y < low) low = v.y; if (v.y > high) high = v.y; }
+        const dx = left < -DEEP ? -DEEP - left : right > GAME_WIDTH + DEEP ? GAME_WIDTH + DEEP - right : 0;
+        const dy = FLOAT ? (low < -DEEP ? -DEEP - low : 0) : high > GAME_HEIGHT + DEEP ? GAME_HEIGHT + DEEP - high : 0;
+        if (!dx && !dy) continue;
+        const { x, y } = b.velocity;
+        Body.setPosition(b, { x: b.position.x + dx, y: b.position.y + dy });
+        Body.setVelocity(b, { x: x * dx < 0 ? 0 : x, y: y * dy < 0 ? 0 : y });   // (and it goes no further that way)
+    }
+}
+if (!SWIRL) Events.on(engine, 'afterUpdate', holdInside);   // (a round jar has no walls: everything keeps to its orbit)
 Events.on(engine, 'afterUpdate', () => { if (MINE) Mine.tick(); });
 
 // --- THE FINALE ---
