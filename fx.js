@@ -239,7 +239,7 @@ const Gems = (() => {
     }
 
     // ---------- drawing ----------
-    let stale = true, count = 0, ids = 0, clock = 0, aimed = null;   // stale: something changed that the gems' places do not show; aimed: the gem the hand is over (aim)
+    let stale = true, count = 0, ids = 0, clock = 0, aimed = [];   // stale: something changed that the gems' places do not show; aimed: the gems the hand is over, alike (aim)
     const set = (x, y, a, f, sa, sb) => {   // the canvas as the gem lies: at (x, y), turned by a, f times its size, pressed out of shape
         const c = Math.cos(a), s = Math.sin(a), q = k * f, xx = 1 + sa, yy = 1 - sa;
         ctx.setTransform(q * (xx * c + sb * s), q * (sb * c + yy * s), q * (sb * c - xx * s), q * (yy * c - sb * s), k * x, k * y);
@@ -277,7 +277,8 @@ const Gems = (() => {
                 if (o.wait > 0) { o.wait = Math.max(0, o.wait - dt); busy = true; }
                 if (o.white > 0) { o.white = Math.max(0, o.white - dt / 0.13); busy = true; }
                 if (o.bloom > 0) { o.bloom = Math.max(0, o.bloom - dt / 0.36); busy = true; }
-                if (b === aimed || o.lit > 0) { o.lit = Math.max(0, Math.min(1, o.lit + (b === aimed ? dt : -dt) / 0.12)); busy = true; }
+                const like = aimed.length > 0 && aimed.includes(b);
+                if (like || o.lit > 0) { o.lit = Math.max(0, Math.min(1, o.lit + (like ? dt : -dt) / 0.12)); busy = true; }
                 if (o.shine > 0) { o.shine = Math.max(0, o.shine - dt / 0.8); busy = true; }
                 if (o.rays) { o.rays.t += dt; if (o.rays.t >= o.rays.dur) o.rays = null; busy = true; }
                 x += o.dx; y += o.dy; a += o.lean;
@@ -494,9 +495,9 @@ const Gems = (() => {
         Sharp.onChange(fit);
         window.addEventListener('resize', fit);
         if (window.ResizeObserver) new ResizeObserver(fit).observe(canvas);
-        if (typeof onGame === 'function') onGame('restart', () => { pairs.length = 0; aimed = null; stale = true; });
+        if (typeof onGame === 'function') onGame('restart', () => { pairs.length = 0; aimed = []; stale = true; });
     }
-    return { init, draw, hit, ripple, merge, pop, lookOf, coloursOf, kitOf, shineOut, wheel, expect, strip, last: () => last, aim: b => { aimed = b; }, redraw: () => { stale = true; }, calm, clear: () => { pairs.length = 0; aimed = null; stale = true; } };
+    return { init, draw, hit, ripple, merge, pop, lookOf, coloursOf, kitOf, shineOut, wheel, expect, strip, last: () => last, aim: list => { aimed = list; }, redraw: () => { stale = true; }, calm, clear: () => { pairs.length = 0; aimed = []; stale = true; } };
 })();
 
 // --- COMBO EFFECTS ---
@@ -570,6 +571,118 @@ const Letters = (() => {
         }
     }
     return { draw, width, look };
+})();
+
+// --- THE HAND ---
+// The gem in the hand is alive as well: it swings the way the finger pulls it, and when it is let go the next one hops up
+// to it from the tray (never in the way: a quicker finger takes it at once). The dashed line ends where the gem will
+// touch something first, and when that is its like the two glow. It is only what can be seen anyway, and the same for all.
+const Hand = (() => {
+    const W = 450, H = 640;
+    let g = null, on = false, lean = 0, speed = 0, lastX = null, drawn = 0, lines = [], hops = [], spots = null;
+    // g: what it needs of the game (game.js THE HAND)
+    function init(game) {
+        g = game;
+        onGame('pickup', () => { settle(); measure(); });
+        onGame('gameOver', settle);
+        onGame('restart', () => { settle(); lean = speed = 0; });
+        window.addEventListener('resize', () => { spots = null; });
+    }
+    // The y at which a round gem (its middle over x, its size r) that comes down touches this body: against a corner of
+    // its outline, or against a side of it pushed out by r. (down: -1 in a set whose gems float up)
+    function touch(x, r, b, down) {
+        const q = b.bounds, v = b.vertices, n = v.length;
+        if (x + r <= q.min.x || x - r >= q.max.x) return Infinity;
+        let best = Infinity;
+        for (let i = 0; i < n; i++) {
+            const p = v[i], o = v[i + 1 === n ? 0 : i + 1], dx = x - p.x, py = p.y * down, oy = o.y * down;
+            if (dx < r && dx > -r) best = Math.min(best, py - Math.sqrt(r * r - dx * dx));
+            const ex = o.x - p.x, ey = oy - py, len = Math.hypot(ex, ey) || 1, side = ex > 0 ? 1 : -1, nx = ey / len * side, ny = -ex / len * side;   // (the way out of it that points up)
+            const ax = p.x + nx * r, bx = o.x + nx * r;
+            if (ax !== bx && (x - ax) * (x - bx) <= 0) best = Math.min(best, py + ny * r + (oy - py) * (x - ax) / (bx - ax));
+        }
+        return best;
+    }
+    // where the line of each gem in the hand ends, and what it would touch there
+    function aim() {
+        const list = g.spots(), found = [], down = g.down, scale = g.board.clientWidth / W;
+        list.forEach(([x, y, r, tier], i) => {
+            const floor = g.floor(tier), from = y * down;
+            let end = (down > 0 ? floor : 0) - r, hit = null;
+            for (const b of g.bodies()) {
+                if (b.isDropping || b.isMerging || b.isSensor || !b.render.sprite || !b.render.sprite.texture) continue;   // (the walls are not in the way of a gem that is let go)
+                const at = touch(x, r, b, down);
+                if (at < end && at > from - r) { end = Math.max(at, from); hit = b; }
+            }
+            if (hit && g.joins(i, hit)) found.push(hit);
+            const top = (from + r) * scale, long = Math.max(0, end - from) * scale, line = g.lines[i], was = lines[i] || (lines[i] = [-1, -1]);
+            if (Math.abs(top - was[0]) + Math.abs(long - was[1]) > 0.4) {
+                lines[i] = [top, long];
+                line.style.bottom = 'auto'; line.style.height = `${long.toFixed(1)}px`;
+                line.style.top = down > 0 ? `${top.toFixed(1)}px` : `${(-top - long).toFixed(1)}px`;
+            }
+            g.guides[i].classList.toggle('match', !!hit && g.joins(i, hit));
+        });
+        Gems.aim(found);
+    }
+    function held(yes) {
+        on = yes;
+        if (!yes) { Gems.aim([]); g.guides.forEach(e => e && e.classList.remove('match')); lines = []; }
+    }
+    // Every frame: the gem in the hand hangs from the finger, and swings as it is pulled along
+    function step(dt) {
+        if (!g || !(dt > 0)) return;
+        const x = g.spots()[0][0], v = lastX === null ? 0 : (x - lastX) / dt;
+        lastX = x;
+        if (!Gems.calm()) {
+            const to = Math.max(-0.38, Math.min(0.38, v * 0.0009)), n = Math.ceil(dt / 0.012), h = dt / n;
+            for (let i = 0; i < n; i++) { speed += ((to - lean) * 230 - speed * 13) * h; lean += speed * h; }
+            if (Math.abs(lean) < 0.003 && Math.abs(speed) < 0.03) lean = speed = 0;
+            if (Math.abs(lean - drawn) > 0.004 || (!lean && drawn)) {
+                drawn = lean;
+                g.guides.forEach((e, i) => { if (e) e.style.rotate = lean ? `${((i ? -lean : lean) * g.down).toFixed(3)}rad` : ''; });
+            }
+        }
+        if (on && g.aims) aim();
+    }
+    // Let go: it falls from just where it was seen, as big and as tilted as it was, and swings back to itself
+    function letGo(b, i = 0) {
+        if (Gems.calm()) return;
+        const o = Gems.lookOf(b);
+        o.lean = (i ? -lean : lean) * g.down; o.vl = (i ? -speed : speed) * g.down;
+        if (on || was) { o.u = 0.2; o.dy = b.currentRadius * 0.18 * g.down; }
+    }
+    let was = false;   // was it held just now? (the finger is up before the drop)
+    // where the tray and the jar are, read as the finger comes down (the page is laid out then), not while anything moves
+    function measure() {
+        was = true;
+        const b = g.board.getBoundingClientRect();
+        spots = { x: b.left + g.board.clientLeft, y: b.top + g.board.clientTop, scale: g.board.clientWidth / W, tray: g.tray().map(e => { const r = e && e.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2, r.width] : null; }) };
+    }
+    // The next gem hops from the tray into the hand, and the tray's new one pops up in its place
+    function hop() {
+        was = false;
+        settle();
+        const s = spots;
+        if (!s || Gems.calm() || !g.board.animate) return;
+        g.spots().forEach(([x, y, r], i) => {
+            const from = s.tray[i], guide = g.guides[i];
+            if (!from || !guide) return;
+            const size = r * 2.16 * s.scale, x1 = s.x + x * s.scale, y1 = s.y + y * s.scale, e = document.createElement('img'), at = (px, py, k, tall = 1) => `translate(${(px - size / 2).toFixed(1)}px, ${(py - size / 2).toFixed(1)}px) scale(${k.toFixed(3)}, ${(k * tall).toFixed(3)})`;
+            e.className = 'hop'; e.alt = ''; e.src = g.picture(i); e.style.width = e.style.height = `${size}px`;
+            document.body.appendChild(e);
+            guide.style.visibility = 'hidden';
+            // (it is stretched and faint on its way, so it never hides what the player watches)
+            const run = e.animate([{ transform: at(from[0], from[1], Math.min(1.4, from[2] / size)), opacity: 1 }, { transform: at(from[0] + (x1 - from[0]) * 0.6, from[1] + (y1 - from[1]) * 0.6, 0.9, 1.5), opacity: 0.4, offset: 0.55 }, { transform: at(x1, y1, 1), opacity: 0.85 }], { duration: 150, easing: 'cubic-bezier(0.4, 0, 0.3, 1)' });
+            const h = { e, run, guide };
+            hops.push(h);
+            run.onfinish = () => { land(h); if (CSS.supports('scale', '1')) guide.animate([{ scale: 0.86 }, { scale: 1.14, offset: 0.45 }, { scale: 1 }], { duration: 170, easing: 'ease-out' }); };
+        });
+        for (const e of g.tray()) if (e) e.animate([{ transform: 'translateY(12px) scale(0.35)', opacity: 0 }, { transform: 'translateY(-3px) scale(1.12)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 250, easing: 'ease-out' });
+    }
+    function land(h) { h.run.onfinish = null; h.run.cancel(); h.e.remove(); h.guide.style.visibility = ''; hops = hops.filter(q => q !== h); }
+    function settle() { hops.slice().forEach(land); }
+    return { init, step, held, letGo, hop, touch, settle };
 })();
 
 const FX = (() => {

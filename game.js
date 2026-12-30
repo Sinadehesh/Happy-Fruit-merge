@@ -629,16 +629,13 @@ function updateUI() {
     const [x, x2] = TWINS ? twinSpots(dropX, currentTier, currentMate) : [dropX];
     dropGuide.style.left = `${x * scale}px`;
     aimLine.style.left = `${x * scale}px`;
-    // the guide line: from the gem to the far end of the jar
-    if (FLOAT) aimLine.style.height = `${Math.max(0, spawnY(currentTier) - r) * scale}px`;
-    else aimLine.style.top = `${(spawnY(currentTier) + r) * scale}px`;
+    if (SWIRL) aimLine.style.top = `${(spawnY(currentTier) + r) * scale}px`;   // (the guide line: else see THE HAND)
     if (TWINS) {   // the other gem of the pair, mirrored
         const r2 = TIERS[currentMate] * SPRITE_FIT;
         dropGuide2.style.backgroundImage = `url('${SPRITES[currentMate]}')`;
         dropGuide2.style.width = `${r2 * 2 * scale}px`;
         dropGuide2.style.top = `${(spawnY(currentMate) - r2) * scale}px`;
         dropGuide2.style.left = aimLine2.style.left = `${x2 * scale}px`;
-        aimLine2.style.top = `${(spawnY(currentMate) + r2) * scale}px`;
     }
 }
 
@@ -663,6 +660,7 @@ function dropTwins() {
     if (TWINS.same) currentMate = currentTier;
     const [x, x2] = twinSpots(dropX, currentTier, currentMate);
     const a = spawnHeld(x), b = spawnItem(x2, spawnY(currentMate), currentMate, false);
+    Hand.letGo(a); Hand.letGo(b, 1);
     if (a.rainbow || currentMate !== currentTier || Math.abs(x - x2) > 2 * TIERS[currentTier] + 1.5) return;
     // twins side by side in the middle: set edge to edge (a gem's outline is seldom as wide as its size) and
     // pressed gently together, so the two are touching when they land and merge there
@@ -1457,6 +1455,22 @@ Gems.init({
     width: pictureWidth, scale: tier => pictureWidth(tier) / SPRITE_SIZE,
     down: DOWN, afloat: !!SWIRL, soft: SOFT[SKIN ? SKIN.id : MODE], blocky: !!SKIN && SKIN.id === 'pixel', lit: !!SKIN && SKIN.id === 'neon'
 });
+// --- THE HAND --- (fx.js Hand: how the gem in the hand moves, and where its guide line ends)
+Hand.init({
+    board, down: DOWN, aims: !SWIRL, guides: [dropGuide, dropGuide2], lines: [aimLine, aimLine2], tray: () => [nextImg, nextMateImg],
+    spots() {   // [x, y, size, level] of the gem in the hand (of both, in a pairs set)
+        const [x, x2] = TWINS ? twinSpots(dropX, currentTier, currentMate) : [dropX], one = [x, spawnY(currentTier), TIERS[currentTier], currentTier];
+        return TWINS ? [one, [x2, spawnY(currentMate), TIERS[currentMate], currentMate]] : [one];
+    },
+    picture: i => i ? SPRITES[currentMate] : rainbow.now ? RAINBOW.url : (BLOCKS && blockUrl[currentTier]) || SPRITES[currentTier],
+    bodies: () => Composite.allBodies(engine.world),
+    floor: tier => WATER && !rainbow.now && underWater(tier) < 0 ? WATER.y : GAME_HEIGHT,   // (a gem that floats goes no deeper than the water's surface)
+    joins(i, b) {   // would the two become one? (the same rule as when they touch)
+        const tier = i ? currentMate : currentTier, plain = i || !rainbow.now;
+        if (b.tier === undefined || bomb === 2) return false;
+        return plain ? tier < TIERS.length - 1 && (b.rainbow || b.tier === tier) : canLift(b);
+    }
+});
 // between: how far the picture is from the step before the last (0) to the last (1); dt: seconds since the last frame
 function drawFrame(between, dt = 1 / 60) {
     Gems.draw(between, dt);
@@ -1480,6 +1494,7 @@ function drawFrame(between, dt = 1 / 60) {
         if (owed >= STEP) owed = 0;
     }
     FX.time(slow);
+    Hand.step(Math.min(dt, 50) / 1000);
     drawFrame(clockOn ? owed / STEP : 1, Math.min(dt, 50) / 1000 * slow);
 })();
 
@@ -1634,6 +1649,7 @@ let holding = null;   // pointer id of the finger holding the fruit
 
 function setHeld(on) {
     held = on;   // (COME HERE: the Gem Pets answer)
+    Hand.held(on);
     dropGuide.classList.toggle('held', on);
     aimLine.classList.toggle('show', on);
     if (TWINS) { dropGuide2.classList.toggle('held', on); aimLine2.classList.toggle('show', on); }
@@ -1687,6 +1703,7 @@ function dropFruit() {
     if (TWINS) dropTwins();
     else {
         const gem = spawnHeld(dropX);
+        Hand.letGo(gem);
         if (!gem.rainbow) callPets(dropX, currentTier, gem);
         if (BEAT && onTheBeat()) {   // let go on the beat: the jar is in tune, and its merge will count double
             gem.onBeat = true;
@@ -1710,6 +1727,7 @@ function dropFruit() {
     if (TWINS) { currentMate = nextMate; nextMate = mateFor(nextTier); }
     dropX = clampX(dropX, currentTier);
     updateUI();
+    Hand.hop();   // (the next one comes up from the tray)
     if (MINE) Mine.afterDrop();
     bombToHand();
 
