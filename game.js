@@ -3242,7 +3242,7 @@ function loadGame() {
         for (const c of data.cinders) if (Array.isArray(c) && [c[0], c[1], c[2], c[3] || 0].every(Number.isFinite) && c[2] > 4 && c[2] < 200) makeCinder(c[0], turn ? GAME_HEIGHT - c[1] : c[1], c[2], c[3] || 0);
     }
     if (SWIRL) {   // (a game saved before the swirl kept count: it has long been through its first patterns)
-        const top = Math.max(0, ...back.filter(Boolean).map(b => b.tier));
+        const top = Math.max(0, ...back.filter(b => b && !b.rainbow).map(b => b.tier));
         if (Array.isArray(data.swirl)) { swirlMerges = Math.max(0, data.swirl[0] | 0); swirlTop = Math.max(top, Math.min(TIERS.length - 1, data.swirl[1] | 0)); swirlNews = Math.max(0, data.swirl[2] | 0); dangerTimer = Math.max(0, Math.min(SWIRL.grace, data.swirl[3] | 0)); }
         else if (data.items.length) { swirlMerges = SWIRL.chaos + 2; swirlTop = Math.max(top, SWIRL.twos - 1); }
         if (!Array.isArray(data.orbits)) swirlTrim();   // (a game saved before the jar had seats)
