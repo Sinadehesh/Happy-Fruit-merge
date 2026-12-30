@@ -362,7 +362,7 @@ const Sound = (() => {
         },
         // glass marbles on their rounds: notes that swing round you as they fade
         atoms: {
-            key: 2, tone: { parts: [[1, 1, 1.25], [2.76, 0.1, 0.4], [5.4, 0.03, 0.15], [2, 0.12, 0.8]], pair: 14, sway: [3.1, 6], tick: [1600, 0.26, 0.01], room: [1.5, 3400, 0.42] },
+            key: 2, tone: { parts: [[1, 1, 1.25], [2.76, 0.1, 0.4], [5.4, 0.03, 0.15], [2, 0.12, 0.8]], pair: 9, sway: [3.1, 4], tick: [1600, 0.26, 0.01], room: [1.5, 3400, 0.42] },
             body(k) { ring(mix(620, 330, k), 0.4, mix(0.14, 0.3, k), { sway: [13, 90] }); ring(mix(930, 495, k), 0.2, mix(0.12, 0.24, k), { sway: [13, -90], at: 0.02 }); thud(mix(220, 100, k), mix(0.5, 0.95, k), mix(0.1, 0.32, k)); hiss(mix(700, 420, k), mix(0.16, 0.28, k), mix(0.14, 0.3, k), { type: 'bandpass', to: mix(1700, 1100, k), attack: 0.006 }); tape(pick('pop_2', 'bubble_2'), 0.24, mix(1.05, 0.7, k)); },
             land(k) { thud(mix(200, 92, k), mix(0.45, 0.9, k), mix(0.08, 0.22, k)); ring(mix(900, 500, k), 0.2, mix(0.07, 0.12, k)); ring(mix(1500, 830, k), 0.08, 0.05); hiss(1600, 0.1, 0.02); },
             drop(k) { ring(mix(880, 620, k), 0.34, 0.09, { bend: -2, slide: 0.05 }); }
