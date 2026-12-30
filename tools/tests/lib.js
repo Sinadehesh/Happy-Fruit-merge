@@ -45,7 +45,7 @@ async function open(browser, skin = 'atoms', opt = {}) {
             put('skin', skin); put('undos', '3');
             put('audio', { sfx: !!sound, music: -1, voice: false });
             ['waterTold', 'floatTold', 'told.erupt', 'told.twins', 'told.call', 'told.wave', 'told.rubber', 'told.blocks', 'told.wires', 'told.beat', 'told.seats',
-                'told.heat', 'told.glitch', 'told.lava', 'told.clash', 'told.rainbow'].forEach(k => put(k, '9'));
+                'told.heat', 'told.glitch', 'told.lava', 'told.clash', 'told.rainbow', 'told.fever'].forEach(k => put(k, '9'));
             for (const k in storage || {}) { if (storage[k] === null) localStorage.removeItem('gemJar.' + k); else put(k, storage[k]); }
             sessionStorage.setItem('gemJar.session', '1'); sessionStorage.setItem('_test', '1');
         } catch (e) {}
