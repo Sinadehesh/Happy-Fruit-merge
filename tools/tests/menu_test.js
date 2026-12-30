@@ -252,7 +252,7 @@ async function finger(p, x) {
             await p.evaluate(() => { ticks = 0; });
             await tap(button);
             await wait(p, id => { const o = document.getElementById(id); return +getComputedStyle(o).opacity === 1 && o.getAnimations({ subtree: true }).every(a => a.effect.target !== o.querySelector('.panel') || a.playState === 'finished'); }, 2000, id);
-            const s = await p.evaluate(id => { const o = document.getElementById(id), r = o.querySelector('.btn-close').getBoundingClientRect(); return { on: o.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && +getComputedStyle(o).opacity === 1, fits: o.scrollHeight <= o.clientHeight + 1, small: [...o.querySelectorAll('button, a')].filter(b => b.offsetParent && (b.offsetWidth < 44 || b.offsetHeight < 44)).length, ticks }; }, id);
+            const s = await p.evaluate(id => { const o = document.getElementById(id), r = o.querySelector('.btn-close').getBoundingClientRect(); return { on: o.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && +getComputedStyle(o).opacity === 1, fits: o.scrollHeight <= o.clientHeight + 1, small: [...o.querySelectorAll('button, a')].map(b => b.closest('.gb-door') ? b.closest('.set-card') : b).filter(b => b.offsetParent && (b.offsetWidth < 44 || b.offsetHeight < 44)).length, ticks }; }, id);
             await p.touchscreen.tap(180, 8);
             const closed = await wait(p, id => { const o = document.getElementById(id); return !o.classList.contains('show') && getComputedStyle(o).display === 'none' && Meta.menuOpen; }, 500, id);
             if (!(s.on && s.fits && !s.small && s.ticks === 1 && closed)) out.push(`${id} ${JSON.stringify(s)} ${closed}`);

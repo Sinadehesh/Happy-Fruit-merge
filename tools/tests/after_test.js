@@ -12,6 +12,8 @@ async function game(browser, skin, opt = {}) {
     if (opt.calm) await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.evaluate(opt => {
         Runner.stop(runner);
+        // (the quests change every eight hours: here they are always the same three, far from done)
+        if (window.Meta && Meta.quests) Meta.quests.list = [['easy', { k: 'games', n: 400 }], ['medium', { k: 'total', n: 90000000 }], ['hard', { k: 'total', n: 99000000 }]].map(([d, q]) => ({ d, q, have: 0, claimed: false, swapped: false, told: false }));
         window.log = [];
         const note = (what, a) => log.push({ what, at: performance.now(), a });
         const burst = FX.merge; FX.merge = (x, y, r, ...more) => { note('pop', r); return burst(x, y, r, ...more); };
@@ -185,6 +187,7 @@ const took = p => p.evaluate(() => Math.round(when('panel') - when('gameOver')))
         const p = await game(browser, name, Object.assign({ small: true, app: true }, opt));
         await end(p, 'full', 3000);
         await panel(p); await p.waitForTimeout(350);
+        await p.evaluate(() => Promise.all(document.getElementById('gameover').getAnimations({ subtree: true }).filter(a => a.effect.getComputedTiming().endTime < 1e5).map(a => a.finished.catch(() => {}))));   // (it springs in: on a slow machine that takes longer)
         const r = await p.evaluate(() => ({ fits: (o => o.scrollHeight <= o.clientHeight)(document.getElementById('gameover')), button: shown('btn-restart'), gem: shown('go-gem'), goal: shown('go-next'), left: gems().length, meta: !!window.Meta }));
         const ms = await took(p);
         ok(`${opt.path ? 'the fruit game' : name}: finale and panel`, ms <= LONGEST + 200 && r.fits && r.button && r.gem && r.goal === r.meta && r.left === 0 && !p.errs.length && !p.bad.length, `${ms} ms ${JSON.stringify(r)} ${p.errs.concat(p.bad).join('|')}`);

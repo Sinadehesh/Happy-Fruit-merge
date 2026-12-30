@@ -92,7 +92,7 @@ function monkey(seed) {
     if (window.navigation) navigation.addEventListener('navigate', e => { if (T.live || !e.cancelable) return; e.preventDefault(); wants = wants || { url: e.destination.url, reload: e.navigationType === 'reload' }; });
 
     const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-    const panel = () => document.querySelector('.overlay.show'), menuOn = () => shown($('menu')), mapOn = () => shown($('mine-map'));
+    const panel = () => document.querySelector('.overlay.show'), menuOn = () => shown($('menu')) && !$('menu').classList.contains('out'), mapOn = () => shown($('mine-map'));
     const covered = () => [...document.querySelectorAll('.overlay.show')].some(p => p.id !== 'gameover') || menuOn() || mapOn();
     const loose = () => Matter.Composite.allBodies(engine.world).filter(b => b.tier !== undefined);
 

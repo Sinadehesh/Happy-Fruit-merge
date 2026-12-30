@@ -34,7 +34,7 @@ async function newGames(browser) {
     ok('Restart in the settings over the menu: the new game waits behind the menu', !r.behind, JSON.stringify(r));
     ok('...and goes on with Play', r.goes, JSON.stringify(r));
     // the level-up card can come up while an ad is on the screen, just before the next game begins
-    r = await p.evaluate(async () => { Meta.addXP(Meta.xpFor(Meta.P.level + 1) - Meta.P.xp + 1); Meta.showLevelCard(); newGame(); const behind = await moves(); $('lu-collect').click(); return { behind, goes: await moves() }; });
+    r = await p.evaluate(async () => { Meta.addXP(Meta.xpFor(Meta.P.level + 1) - Meta.P.xp + 1); Meta.showLevelCard(); newGame(); const behind = await moves(400); $('lu-collect').click(); await wait(700); return { behind, goes: await moves() }; });   // (the card is still there for a moment, and its rewards fly)
     ok('a new game that begins behind the level-up card waits for it, and goes on once it is collected', !r.behind && r.goes, JSON.stringify(r));
     // the last moments of a game
     r = await p.evaluate(async () => {

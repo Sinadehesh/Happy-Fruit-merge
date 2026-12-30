@@ -1081,7 +1081,8 @@ const Worlds = (() => {
     page.id = 'world';
     // the rays of a Fever: one small picture that turns slowly, behind the jar and in it (to turn a picture costs a phone next to nothing)
     const rays = [el('canvas', 'w-rays'), el('canvas', 'w-rays')], within = el('div', 'jar-rays');
-    within.append(rays[1]);
+    within.append(rays[1]); within.style.opacity = 0;
+    if (typeof SWIRL !== 'undefined' && SWIRL) within.style.display = 'none';   // (a round jar has the rays behind it only)
     page.append(still, glow, gold, rays[0], life);
     const waves = [0, 1, 2, 3].map(() => { const e = el('i', 'w-wave'); page.append(e); return e; });
     page.append(dim);
@@ -1179,7 +1180,6 @@ const Worlds = (() => {
         size(rays[1], n, n, 1).drawImage(c, 0, 0);
         const at = (e, dx, dy) => Object.assign(e.style, { left: `${x - dx - far}px`, top: `${y - dy - far}px`, width: `${2 * far}px`, height: `${2 * far}px` });
         at(rays[0], 0, 0); at(rays[1], jar.x, jar.y);
-        within.style.display = bowl ? 'none' : '';
     }
 
     // ---------- the jar ----------

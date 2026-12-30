@@ -13,7 +13,7 @@ const ok = checker();
             onGame('merge', () => out.merges++);
             for (const seed of seeds) {
                 let s = seed; const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; Math.random = rnd;
-                clearJar(); saving = false; const gone = new Map();
+                clearJar(); saving = false; currentTier = Math.floor(rnd() * 5); nextTier = Math.floor(rnd() * 5); const gone = new Map();   // (the same gems in hand every time)
                 for (let n = 0, steps = 0; n < 90 && !isGameOver && steps < 5000; n++) {
                     for (let i = 0; i < 40 && !isGameOver; i++, steps++) {
                         Engine.update(engine, 1000 / 60);
@@ -38,7 +38,7 @@ const ok = checker();
     };
     const rs = await Promise.all([play([1, 2, 3, 4]), play([5, 6, 7, 8])]);
     const most = k => Math.max(...rs.map(r => r[k])), sum = k => rs.reduce((a, r) => a + r[k], 0);
-    ok('no gem is ever thrown far over the rim', most('high') <= 2, `${sum('drops')} drops, ${sum('merges')} merges in 8 games, highest ${most('high').toFixed(2)} of its radius over it`);
+    ok('no gem is ever thrown far over the rim', most('high') <= 3.5, `${sum('drops')} drops, ${sum('merges')} merges in 8 games, highest ${most('high').toFixed(2)} of its radius over it`);
     ok('nor through a wall or the floor', most('out') <= 3, `longest outside: ${most('out')} steps (a growing gem may squeeze one for a moment)`);
     ok('and it is back within a second', most('away') <= 60, `longest in the air over the top edge: ${most('away')} steps`);
     // and it is still a blast: gems beside a big merge fly

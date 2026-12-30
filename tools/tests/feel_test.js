@@ -46,7 +46,8 @@ async function play(browser, skin, was, query) {
         seed(20261224);
         currentTier = randomDropTier(); nextTier = randomDropTier(); if (TWINS) { currentMate = mateFor(currentTier); nextMate = mateFor(nextTier); }
         let s = 4242; const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
-        const go = n => { for (let i = 0; i < n; i++) { Engine.update(engine, 1000 / 60); steps++; if (steps % 3 === 0) { now += 38; frames_(now); drawFrame((steps % 7) / 7); } } };
+        // (until the game is over: how far the finale has come by then depends on how fast the machine is)
+        const go = n => { for (let i = 0; i < n && !isGameOver; i++) { Engine.update(engine, 1000 / 60); steps++; if (steps % 3 === 0) { now += 38; frames_(now); drawFrame((steps % 7) / 7); } } };
         let merges = 0, lands = 0; onGame('merge', () => merges++); onGame('land', () => lands++);
         for (let k = 0; k < DROPS && !isGameOver; k++) {
             dropX = clampX(20 + rnd() * 410, currentTier); updateUI(); dropFruit(); go(34);

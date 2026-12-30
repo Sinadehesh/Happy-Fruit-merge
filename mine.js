@@ -655,7 +655,7 @@ const Mine = (() => {
     // ---------- for the menu tile (meta.js) ----------
     function tileText() {
         const c = cleared();
-        return c >= STAGES.length ? `All ${STAGES.length} cleared · ★ ${totalStars()}` : `Stage ${current()} · ★ ${totalStars()}`;
+        return c >= STAGES.length ? `All done · ★ ${totalStars()}` : `Stage ${current()} · ★ ${totalStars()}`;
     }
     const hasNews = () => current() > progress.seen && cleared() < STAGES.length;
 

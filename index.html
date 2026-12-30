@@ -1291,6 +1291,14 @@
             #menu-boost { height: 30px; padding: 0 9px; font-size: 12px; }
             .menu-tile > img, .menu-tile > .icon-watch { width: 42px; height: 42px; }
         }
+        @media (max-width: 310px) {   /* (a folding phone, closed) */
+            .menu-tile b, .menu-tile.main b { font-size: 11px; } .menu-tile small { font-size: 10px; padding: 0 3px; }
+            .tray-label, #lvl-chip .xp-bar { display: none; }
+        }
+        @media (max-height: 430px) {   /* (a phone held on its side) */
+            #menu { padding-bottom: 6px; } .menu-logo { width: 170px; margin-top: -8px; animation: none; } #menu-best { display: none; }
+            .menu-dock { margin-top: 18px; padding-bottom: 4px; } #menu-goal { height: 46px; margin-top: 6px; }
+        }
         @media (prefers-reduced-motion: reduce) {
             #menu *, #menu.in, #tut-hand, #tut-ghost, #tut-ring::before, #tut-ring i, .unwrapped > *, .wrapped::after { animation: none !important; }
             #tut-ghost { opacity: 0; }
