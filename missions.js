@@ -30,52 +30,54 @@ const Missions = window.Missions = (() => {
         ocean:   { score: 20000, combo: 16, chain: 5, row: 6, empty: 7, fevers: 2 },
         royal:   { score: 28000, combo: 48, chain: 6, row: 9, empty: 11, fevers: 2 },
         cosmic:  { score: 18000, combo: 16, chain: 5, row: 5, empty: 6, fevers: 2 },
-        volcano: { score: 3000, combo: 8, chain: 3, row: 3, empty: 7, fevers: 0 },
+        volcano: { score: 3000, combo: 8, chain: 3, row: 3, empty: 7, fevers: 0, make: 0.3, most: 6 },
         pixel:   { score: 16000, combo: 16, chain: 5, row: 5, empty: 5, fevers: 2 },
         odd:     { score: 17000, combo: 15, chain: 4, row: 4, empty: 6, fevers: 2 },
         cyber:   { score: 28000, combo: 24, chain: 4, row: 7, empty: 5, fevers: 2 },
         neon:    { score: 22000, combo: 16, chain: 5, row: 5, empty: 7, fevers: 2 },
         pets:    { score: 15000, combo: 16, chain: 4, row: 6, empty: 6, fevers: 2 },
-        atoms:   { score: 11000, combo: 16, chain: 4, row: 7, empty: 3, fevers: 2 }
+        atoms:   { score: 11000, combo: 16, chain: 4, row: 7, empty: 3, fevers: 2, make: 0.8 }
     };
     const HERE = REACH[SKIN ? SKIN.id : ''] || REACH.rocks;
-    // Gems made in a game, on average, in every set nearly the same: 13 each of levels 4, 5 and 6 (13, 13, 15), 7 of
-    // level 7, 3 of level 8, 1 of level 9. By step: [level (0 is level 1), how many], one of them is picked.
+    // Gems made in a game on average, in every set nearly the same: 13 each of levels 4 and 5, 15 of level 6, 7 of level
+    // 7, 3 of level 8 and 1 of level 9 (in the Volcano, where games are short, about 3 in 10 of that: `make`, and
+    // nothing above level 7: `most`). By step: [level (0 is level 1), how many], one of them is picked.
     const MAKE = [
-        [[3, 1]], [[3, 3], [4, 1]], [[4, 2], [4, 3]], [[4, 5], [5, 1]], [[5, 3], [5, 4]], [[5, 7], [6, 1]],
-        [[6, 2], [6, 3]], [[6, 5], [5, 14]], [[6, 7], [7, 2]], [[7, 3], [6, 9]], [[7, 4], [6, 12], [8, 1]], [[7, 6], [6, 14], [8, 2]]
+        [[3, 1]], [[3, 5], [4, 4]], [[4, 7], [5, 5]], [[5, 8], [6, 3]], [[5, 11], [6, 5]], [[6, 6], [7, 2]],
+        [[6, 8], [7, 3]], [[6, 9], [7, 3]], [[6, 10], [7, 4], [8, 1]], [[6, 12], [7, 5]], [[6, 13], [7, 5], [8, 2]], [[6, 14], [7, 6], [8, 2]]
     ];
-    const climb = (s, from, to) => from + (to - from) * s / TOP;
+    const climb = (s, from, to) => from + (to - from) * (s / TOP) ** 0.75;   // (a little quicker at first)
     const nice = n => n < 10000 ? Math.round(n / 500) * 500 : Math.round(n / 1000) * 1000;
     // XP for all three: 1,500 at first, 4,000 at the top; and a Zap with every ZAP_EVERY-th three
-    const xpOf = s => Math.round(climb(s, 1500, 4000) / 100) * 100;
+    const xpOf = s => Math.round((1500 + 2500 * s / TOP) / 100) * 100;
     const ZAP_EVERY = 5;
 
     // ---------- the kinds of missions ----------
     // at: its count in this game, which starts again with every game (a score, a combo ...); without it, it is counted
     // across games. A mission that comes in the middle of a game counts from there: m.from is where its count stood then.
     // ask(s): what the ladder asks for at step s (null: not there yet, or not in this set).
+    // most: no set asks for more of it; a saved number above it is wrong.
     // fits(m): whether it can be done in the set that is played now, for one that was given in another set.
     let sawSaved = false;   // the event `saved` (hud.js) has come in this page, so there is such a thing
     const KINDS = {
-        score:   { group: 0, at: () => score, ask: s => s ? { n: Math.max(1500, nice(climb(s, 1000, HERE.score))) } : { n: 500 }, fits: m => m.n <= HERE.score * 1.25,
+        score:   { most: 60000, group: 0, at: () => score, ask: s => s ? { n: Math.max(1500, nice(climb(s, 1000, HERE.score))) } : { n: 500 }, fits: m => m.n <= HERE.score * 1.25,
             words: m => `Score ${fmt(m.n)}`, tag: m => short(m.n) },
-        combo:   { group: 0, at: () => combo, ask: s => ({ n: Math.round(climb(s, 3, HERE.combo)) }), fits: m => m.n <= HERE.combo + 3,
+        combo:   { most: 80, group: 0, at: () => combo, ask: s => ({ n: Math.round(climb(s, 3, HERE.combo)) }), fits: m => m.n <= HERE.combo + 3,
             words: m => `Get a ×${m.n} combo` },
-        make:    { group: 1, ask: s => { const [t, n] = one(MAKE[s]); return { t, n }; }, fits: m => m.t < TIERS.length,
+        make:    { most: 14, group: 1, ask: s => { const [t, n] = one(MAKE[s].filter(([t], i) => !i || t <= (HERE.most || 99))); return { t, n: Math.max(1, Math.round(n * (HERE.make || 1))) }; }, fits: m => m.t <= (HERE.most || TIERS.length - 1),
             words: m => m.n > 1 ? `Make ${m.n} of these` : 'Make this gem', tag: m => m.n > 1 ? m.n - m.have : '' },
-        chain:   { group: 2, at: () => G.chain, ask: s => ({ n: Math.max(2, Math.round(climb(s, 1.8, HERE.chain))) }), fits: m => m.n <= HERE.chain,
+        chain:   { most: 9, group: 2, at: () => G.chain, ask: s => ({ n: Math.max(2, Math.round(climb(s, 1.8, HERE.chain))) }), fits: m => m.n <= HERE.chain,
             words: m => `${m.n} merges from one drop`, tag: m => m.n, more: () => 'One gem sets off the next' },
-        row:     { group: 2, at: () => G.row, ask: s => ({ n: Math.max(2, Math.round(climb(s, 1.8, HERE.row))) }), fits: m => m.n <= HERE.row,
+        row:     { most: 12, group: 2, at: () => G.row, ask: s => ({ n: Math.max(2, Math.round(climb(s, 1.8, HERE.row))) }), fits: m => m.n <= HERE.row,
             words: m => `Merge ${m.n} drops in a row`, tag: m => m.n },
-        fever:   { group: 2, at: () => G.fevers, ask: s => !FEVER || !HERE.fevers || s < 3 ? null : { n: s < 8 ? 1 : HERE.fevers }, fits: m => !!FEVER && m.n <= HERE.fevers,
+        fever:   { most: 2, group: 2, at: () => G.fevers, ask: s => !FEVER || !HERE.fevers || s < 3 ? null : { n: s < 8 ? 1 : HERE.fevers }, fits: m => !!FEVER && m.n <= HERE.fevers,
             words: m => m.n > 1 ? `Start Fever ${m.n} times in one game` : 'Start Fever', tag: m => m.n > 1 ? `${m.n}×` : '', more: () => `${FEVER.every} merges in one combo` },
-        rainbow: { group: 2, ask: s => !RAINBOW || s < 2 ? null : { n: s < 5 ? 1 : s < 9 ? 2 : 3 }, fits: () => !!RAINBOW,
+        rainbow: { most: 3, group: 2, ask: s => !RAINBOW || s < 2 ? null : { n: s < 5 ? 1 : s < 9 ? 2 : 3 }, fits: () => !!RAINBOW,
             words: m => m.n > 1 ? `Use ${m.n} Rainbow gems` : 'Use a Rainbow gem', tag: m => m.n > 1 ? m.n - m.have : '' },
         // (n: the gems that may be left; it is done or not: 0 of 1 or 1 of 1)
-        empty:   { group: 2, at: () => G.drops, ask: s => s < 3 ? null : { n: Math.round(climb(s, HERE.empty + 4, HERE.empty)) }, fits: m => m.n >= HERE.empty,
+        empty:   { most: 20, group: 2, at: () => G.drops, ask: s => s < 3 ? null : { n: Math.round(climb(s, HERE.empty + 4, HERE.empty)) }, fits: m => m.n >= HERE.empty,
             words: m => `Clear the jar down to ${m.n} gems`, tag: m => m.n, more: () => 'After 20 drops', once: true, after: 20 },
-        saved:   { group: 2, ask: s => sawSaved && s > 2 ? { n: 1 } : null, fits: () => true,
+        saved:   { most: 1, group: 2, ask: s => sawSaved && s > 2 ? { n: 1 } : null, fits: () => true,
             words: () => 'Save a jar that is nearly full' }
     };
     const need = m => KINDS[m.k].once ? 1 : m.n;
@@ -186,8 +188,8 @@ const Missions = window.Missions = (() => {
         let d = null;
         try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
         const whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
-        const good = m => m && Object.hasOwn(KINDS, m.k) && whole(m.n, 1e7) && m.n > 0 && Number.isFinite(m.have) && (m.k !== 'make' || whole(m.t, TIERS.length - 1));
-        d = d && d.v === 1 ? d : {};
+        const good = m => m && Object.hasOwn(KINDS, m.k) && whole(m.n, KINDS[m.k].most) && m.n > 0 && whole(m.have, m.n + 1e7) && (m.k !== 'make' || whole(m.t, TIERS.length - 1));
+        d = d && typeof d === 'object' && d.v === 1 ? d : {};
         sets = whole(d.sets, 1e6) ? d.sets : 0;
         // a player who comes with a level (one who played before there were missions) starts further up the ladder: at
         // level 12 (an hour or so of play) or more at the top
@@ -226,7 +228,8 @@ const Missions = window.Missions = (() => {
     // (a Fever that comes back with a saved game or a drop taken back is not a new one: only a new one is whole)
     onGame('fever', on => { if (on && fever === FEVER.steps) { G.fevers++; check(); } });
     onGame('rainbow', what => { if (what === 'merge') { count('rainbow'); } });
-    onGame('saved', () => { sawSaved = true; count('saved'); });
+    // (hud.js sends it with how far the time over the line had run, 0 to 1: a gem that only trembles there is no save)
+    onGame('saved', (k = 1) => { if (k < 0.5) return; sawSaved = true; count('saved'); });
     function count(kind) { for (const m of list) if (m.k === kind && !m.done) m.have++; check(); save(); }
     // Undo: a drop that is taken back has not happened, so what it counted is taken back too and nothing can count
     // twice. But what it finished stays finished, as the XP of an undone drop stays: a tick that was given is never
@@ -246,6 +249,7 @@ const Missions = window.Missions = (() => {
         save();
     });
     onGame('restart', () => {
+        pay();
         G = nothing(); air = []; fresh = false; back = null;
         for (const m of list) if (!m.done && KINDS[m.k].at) m.have = m.from = m.now = 0;
         save();
@@ -353,13 +357,15 @@ const Missions = window.Missions = (() => {
             const now = Date.now(), same = seen && seen.what === what() && Math.abs(now - seen.at) < 10 * 60000;
             seen = { what: what(), at: now };
             save();
-            add(done => {
+            let waited = 0;
+            add(function show(done) {
                 if (same) {
                     put();
                     tokens.forEach((t, i) => { t.e.style.setProperty('--i', i); t.e.classList.add('mi-hop'); });
                     later(done, 700);
                     return;
                 }
+                if (toastUp() && waited++ < 12) { later(() => show(done), 300); return; }   // (a message is up: after it)
                 put(true);
                 card.innerHTML = `<b>Missions</b>${list.map((m, i) => `<p style="--i:${i}"${m.done ? ' class="mi-done"' : ''}><i class="mi"><i class="mi-face">${face(m)}</i>${TICK}</i><span>${KINDS[m.k].words(m)}</span></p>`).join('')}`;
                 card.className = 'mi-on';
@@ -377,6 +383,7 @@ const Missions = window.Missions = (() => {
                 if (jar().length > 6) hello.go = go;   // (over a pile that came back with the game: only until a gem is picked up)
             });
         }
+        const toastUp = () => !!toastEl.getAnimations && toastEl.getAnimations().some(a => a.playState === 'running');
 
         // One is done: a star flies from the gem that did it to the token, which turns green with a tick; and its words
         function tick(m, at) {
