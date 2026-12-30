@@ -664,7 +664,7 @@
         updateMenu();
         wrap();
         gemsOnMenu();
-        if (pending) whenSeen(() => setTimeout(() => { if (menuOpen) showLevelCard(); }, 400));
+        whenSeen(() => setTimeout(() => { if (menuOpen) showLevelCard(); }, 400));   // (if a level was reached; a mission's reward that is paid as the page opens may bring one too)
         openPresents(700);
     }
     function closeMenu() {
@@ -756,7 +756,7 @@
         on('tile-gems', '', () => openCollection(true));
         on('menu-goal', '', () => { if (menuGoal && menuGoal.claim) { renderQuests(); $('quests').classList.add('show'); } else if (menuGoal && /^set/.test(menuGoal.id)) openCollection(true); else { closeMenu(); maybeTutorial(); } });
         document.querySelector('.menu-profile').onclick = () => showToastMenu(nextWords(), 3200);
-        $('btn-close-quests').onclick = () => { $('quests').classList.remove('show'); updateMenu(); if (overReady()) fillGoal(true); if (!menuOpen) Runner.run(runner, engine); };
+        $('btn-close-quests').onclick = () => { $('quests').classList.remove('show'); updateMenu(); if (overReady()) fillGoal(true); if (!menuOpen) Runner.run(runner, engine); showLevelCard(); };   // (a reward may have brought a level)
         // the settings panel opened from the menu: keep the game paused behind the menu when it closes
         $('btn-close-settings').addEventListener('click', () => { if (menuOpen) Runner.stop(runner); });
         $('menu-boost').onclick = () => { if (!boostOn()) offerBoost(); };
