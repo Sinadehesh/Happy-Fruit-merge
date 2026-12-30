@@ -93,7 +93,8 @@ function monkey(seed) {
 
     const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
     const panel = () => document.querySelector('.overlay.show'), menuOn = () => shown($('menu')) && !$('menu').classList.contains('out'), mapOn = () => shown($('mine-map'));
-    const covered = () => [...document.querySelectorAll('.overlay.show')].some(p => p.id !== 'gameover') || menuOn() || mapOn();
+    const fronts = () => [...document.querySelectorAll('.overlay.show')].filter(p => p.id !== 'gameover' && !p.classList.contains('out')), covered = () => fronts().length > 0 || menuOn() || mapOn();
+    const front = () => [...fronts().map(p => `#${p.id}.${p.className.split(' ').slice(1).join('.')}`), ...(menuOn() ? [`#menu.${$('menu').className}`] : []), ...(mapOn() ? ['#mine-map'] : [])].join();
     const loose = () => Matter.Composite.allBodies(engine.world).filter(b => b.tier !== undefined);
 
     // ---- fingers ----
@@ -105,9 +106,10 @@ function monkey(seed) {
     function down(x, y, id = ++taps * 10 + 1) {
         const to = at(x, y), f = { to, x, y, x0: x, y0: y, t: T.now, open: !covered() && !isGameOver, inJar: !!to.closest('#app') && !to.closest('.topbar, .booster, .no-drop') };
         fingers.set(id, f);
+        const what = front();
         send('pointerdown', to, id, x, y);
         f.held = holding === id;
-        if (f.held && !f.open) wrong('a gem is picked up while something covers the game', name(to));
+        if (f.held && !f.open) wrong('a gem is picked up while something covers the game', `${name(to)} behind ${what || 'the end panel'}`);
         return id;
     }
     function move(id, x, y) { const f = fingers.get(id); if (!f) return; f.x = x; f.y = y; send('pointermove', f.held ? app : f.to, id, x, y); }

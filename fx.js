@@ -1083,9 +1083,10 @@ const FX = (() => {
         'word_combo', 'word_congratulations', 'word_levelup', 'word_timesup', ...GAME.praise.map(w => `word_${w}`),
         ...(GAME.mine ? ['word_stageclear', 'word_outofdrops'] : [])];
     const img = {};
-    NAMES.forEach(n => { img[n] = new Image(); img[n].src = `assets/fx/${n}.png`; });
+    const fetchLater = (im, src) => { GAME.later(() => { im.src = src; }); return im; };   // (config.js)
+    NAMES.forEach(n => { img[n] = fetchLater(new Image(), `assets/fx/${n}.webp`); if (n.startsWith('word_')) img[n].fetchPriority = 'low'; });
     const digit = {};
-    ['x', ...'0123456789'].forEach(d => { digit[d] = new Image(); digit[d].src = `assets/fx/digit_${d}.png`; });
+    ['x', ...'0123456789'].forEach(d => { digit[d] = fetchLater(new Image(), `assets/fx/digit_${d}.webp`); });
     const ready = i => i && i.complete && i.naturalWidth > 0;
 
     // Pieces that fly out of a merge, with how often each shows up
@@ -1289,7 +1290,7 @@ const FX = (() => {
             effects.push({ kind: 'trace', pts: [x1, y1, x2, y2, x2 + Math.cos(q) * more, y2 + Math.sin(q) * more], len: [out, more], col: cols[i % 3 === 2 ? 2 : 0], t: -i * 0.012, dur: 0.45 });
         }
     }
-    // a gem's name: the set's own (game.js names), else from its picture (assets/royal/10_black_opal.png)
+    // a gem's name: the set's own (game.js names), else from its picture (assets/royal/10_black_opal.webp)
     function gemName(tier) {
         const names = typeof KIND !== 'undefined' && KIND.names;
         if (names && names[tier]) return String(names[tier]).toUpperCase();
@@ -1538,7 +1539,7 @@ const FX = (() => {
 
     // Any word art from assets/fx (LEVEL UP!, TIME'S UP!), popped in the middle like the biggest praise
     function banner(name) {
-        if (!img[name]) { img[name] = new Image(); img[name].src = `assets/fx/${name}.png`; }
+        if (!img[name]) { img[name] = new Image(); img[name].src = `assets/fx/${name}.webp`; }
         effects = effects.filter(e => e.kind !== 'praise');
         const y = wordY();
         effects.push({ kind: 'praise', name, x: W / 2, y, size: W - 60, big: true, t: 0, dur: 2.0 });
@@ -1561,10 +1562,10 @@ const FX = (() => {
         merge(x, y, r, 0);
     }
 
-    // Gem Mine: wood splinters flying off a crate at (x, y) (assets/mine/splinter_*.png, or plain chips until they
+    // Gem Mine: wood splinters flying off a crate at (x, y) (assets/mine/splinter_*.webp, or plain chips until they
     // load); broke = it broke apart, otherwise it only cracked
     const WOOD = ['#f3b65f', '#d9893a', '#a85a22', '#ecaa52'];
-    const SPLINTERS = GAME.mine ? [1, 2, 3, 4, 5, 6].map(k => { const i = new Image(); i.src = `assets/mine/splinter_${k}.png`; return i; }) : [];
+    const SPLINTERS = GAME.mine ? [1, 2, 3, 4, 5, 6].map(k => fetchLater(new Image(), `assets/mine/splinter_${k}.webp`)) : [];
     function splinters(x, y, size, broke) {
         const n = broke ? 14 : 6;
         for (let i = 0; i < n; i++) {

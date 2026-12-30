@@ -1,5 +1,5 @@
 # Usage: python3 tools/make_shapes.py shapes.js assets/farm/[01]*.png assets/barn/[01]*.png assets/cars*/[01]*.png assets/rocks/[01]*.png assets/sweets/[01]*.png assets/crystal/[01]*.png assets/ocean/[01]*.png assets/royal/[01]*.png assets/cosmic/[01]*.png assets/volcano/[01]*.png assets/pixel/[01]*.png assets/odd/[01]*.png assets/cyber/[01]*.png assets/neon/[01]*.png assets/pets/[01]*.png assets/atoms/[01]*.png
-# Trace a convex outline of each sprite (largest opaque blob, so sparkles/glow are ignored)
+# Trace a convex outline of each sprite (largest opaque blob, so sparkles/glow are ignored) (the keys name the .webp the game shows: tools/make_webp.py)
 import sys, json, glob
 import numpy as np
 from PIL import Image
@@ -28,7 +28,7 @@ for path in sorted(sys.argv[2:]):
     ys, xs = np.nonzero(m)
     pts = np.stack([xs + 0.5, ys + 0.5], 1)
     hull = pts[ConvexHull(pts).vertices]
-    out[path] = [[round(x, 1), round(y, 1)] for x, y in simplify(hull, 18)]
+    out[path.replace('.png', '.webp')] = [[round(x, 1), round(y, 1)] for x, y in simplify(hull, 18)]
 with open(sys.argv[1], 'w') as f:
     f.write('// Generated: convex outline of each sprite in 256x256 sprite pixels, used as its hitbox.\n')
     f.write('const SHAPES = ' + json.dumps(out, indent=0).replace('\n', '') + ';\n')

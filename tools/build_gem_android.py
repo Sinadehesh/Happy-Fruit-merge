@@ -34,12 +34,6 @@ CMDLINE_TOOLS = ('commandlinetools-linux-16111833_latest.zip', 'e025545c62a8e64c
 SDK_PACKAGES = ['platforms;android-36', 'build-tools;36.1.0']   # keep in step with android/gemjar/build.gradle.kts
 BUNDLETOOL = 'https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar'
 GEM_SETS = ['rocks', 'crystal', 'ocean', 'royal', 'cosmic', 'volcano', 'pixel', 'odd', 'cyber', 'neon', 'pets', 'atoms']   # art folders of the gem sets in the gem page's GAME_SETUP skins
-VENDOR = {      # files the web page loads from the internet, packed into the app instead
-    'matter.min.js': 'https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js',
-    'fonts/poppins-600.woff2': 'https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.0.8/files/poppins-latin-600-normal.woff2',
-    'fonts/poppins-700.woff2': 'https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.0.8/files/poppins-latin-700-normal.woff2',
-    'fonts/poppins-800.woff2': 'https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.0.8/files/poppins-latin-800-normal.woff2',
-}
 
 
 def run(*cmd, **kw):
@@ -90,6 +84,7 @@ def admob_ids():
 
 def build_www(www):
     """The gem game page and only the files it uses, set up to run offline."""
+    run(sys.executable, ROOT / 'tools' / 'make_webp.py', 'check')   # (the .webp of every picture is the newest)
     shutil.rmtree(www, ignore_errors=True)
     www.mkdir(parents=True)
     html = (ROOT / 'gems' / 'index.html').read_text()
@@ -101,28 +96,12 @@ def build_www(www):
         assert html.count(old) == 1, old
         html = html.replace(old, new)
     swap('    <base href="../">\n', '')
-    swap('    <link rel="preconnect" href="https://fonts.googleapis.com">\n', '')
-    swap('    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n', '')
-    swap('    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">\n',
-         '    <style>\n' + ''.join(
-             f"        @font-face {{ font-family: 'Poppins'; font-weight: {w}; font-display: swap; src: url('fonts/poppins-{w}.woff2') format('woff2'); }}\n"
-             for w in (600, 700, 800)) + '    </style>\n')
-    swap('<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>',
-         '<script src="matter.min.js"></script>')
     assert 'https://' not in html, 'the app page must not load anything from the internet'
     (www / 'index.html').write_text(html)
 
     for js in ('config.js', 'shapes.js', 'ads.js', 'fx.js', 'sound.js', 'haptics.js', 'mine.js', 'game.js', 'meta.js', 'bonus.js',
                'worlds.js', 'hud.js', 'book.js', 'missions.js'):
         shutil.copy(ROOT / js, www / js)
-    cache = SDK / 'web-cache'
-    for name, url in VENDOR.items():
-        if not (cache / name).exists():
-            print('downloading', url)
-            fetch(url, cache / name)
-        (www / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(cache / name, www / name)
-
     def copy(pattern, skip=()):
         for f in ROOT.glob(pattern):
             if any(s in f.name for s in skip):
@@ -131,16 +110,17 @@ def build_www(www):
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(f, dest)
     for gem_set in GEM_SETS:
-        copy(f'assets/{gem_set}/*.png')
-    copy('assets/fx/*.png', skip=('sheet',))
+        copy(f'assets/{gem_set}/*.webp', skip=('sheet',))
+    copy('assets/fx/*.webp')
+    copy('vendor/*')            # Matter.js and the Poppins font, with their licenses
     copy('assets/sfx/*.wav', skip=('voice_',))
     copy('assets/sfx/CREDITS.txt')
     for v in praise + ['congratulations', 'new_highscore', 'game_over']:
         copy(f'assets/voice/{v}.mp3')
     copy('assets/voice/CREDITS.txt')
     copy('assets/music/*')
-    copy('assets/ui/*.png')
-    copy('assets/mine/*.png')   # Gem Mine: crates, splinters, stage buttons, lantern, beam, peg, icon
+    copy('assets/ui/*.webp')
+    copy('assets/mine/*.webp')  # Gem Mine: crates, splinters, stage buttons, lantern, beam, peg, icon
     copy('assets/mine/*.jpg')   # the map's background and entrance (not the source or template sheets)
 
 

@@ -15,8 +15,8 @@ const Mine = (() => {
     const on = !!GAME.mine;
     const KEY = `${GAME.id}.mine`;
     const MAP_NEXT = `${GAME.id}.mapNext`, MENU_NEXT = `${GAME.id}.menuNext`;
-    const ART = { crate: 'assets/mine/crate.png', strong: 'assets/mine/crate_strong.png', cracked: 'assets/mine/crate_cracked.png',
-        beam: 'assets/mine/beam.png', peg: 'assets/mine/peg.png', icon: 'assets/mine/icon_pickaxe.png', lantern: 'assets/mine/lantern.png' };
+    const ART = { crate: 'assets/mine/crate.webp', strong: 'assets/mine/crate_strong.webp', cracked: 'assets/mine/crate_cracked.webp',
+        beam: 'assets/mine/beam.webp', peg: 'assets/mine/peg.webp', icon: 'assets/mine/icon_pickaxe.webp', lantern: 'assets/mine/lantern.webp' };
     const STAR_XP = 1000;    // XP for each new star
     const S = 60;            // crate size
     const BEAM = 16;         // beam thickness
@@ -159,7 +159,7 @@ const Mine = (() => {
         g.arcTo(x, y, x + w, y, r);
         g.closePath();
     }
-    // the beam's picture: the plank's wood (assets/mine/beam.png) repeated along it, with a chocolate outline
+    // the beam's picture: the plank's wood (assets/mine/beam.webp) repeated along it, with a chocolate outline
     function beamTexture(b) {
         const pad = 3, len = b.len, th = BEAM;
         const c = document.createElement('canvas');
@@ -326,7 +326,7 @@ const Mine = (() => {
     const $ = id => document.getElementById(id);
     const img = (src, cls) => { const i = document.createElement('img'); i.src = src; i.alt = ''; if (cls) i.className = cls; return i; };
     const short = n => n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n);
-    function goalIcon(g) { return g.k === 'crates' ? ART.crate : g.k === 'make' ? SPRITES[g.t] : 'assets/ui/icon_coin.png'; }
+    function goalIcon(g) { return g.k === 'crates' ? ART.crate : g.k === 'make' ? SPRITES[g.t] : 'assets/ui/icon_coin.webp'; }
     function chip(g, haveN) {
         const s = document.createElement('span');
         s.className = 'goal-chip' + (haveN >= g.n ? ' done' : '');
@@ -344,7 +344,7 @@ const Mine = (() => {
         ['go-cheer', 'go-score', 'go-best'].forEach(id => { $(id).style.display = 'none'; });
         const word = $('go-word');
         word.style.display = win || reason === 'drops' ? '' : 'none';
-        word.src = win ? 'assets/fx/word_stageclear.png' : 'assets/fx/word_outofdrops.png';
+        word.src = win ? 'assets/fx/word_stageclear.webp' : 'assets/fx/word_outofdrops.webp';
         $('go-title').textContent = reason === 'full' ? $('go-title').textContent : `Stage ${N}`;
         // the goals: how close it was
         const goal = $('go-goal');
@@ -371,8 +371,8 @@ const Mine = (() => {
             if (newStars) { if (window.Meta) Meta.addXP(newStars * STAR_XP); r.push([null, `+${short(newStars * STAR_XP)} XP for ${newStars === 1 ? 'a new star' : `${newStars} new stars`}`]); }
             if (before === 0 && stage.boss) {
                 const b = stage.boss;
-                if (b.zaps) { addZaps(b.zaps); r.push(['assets/ui/icon_bolt.png', `×${b.zaps}`]); }
-                if (b.stars) { addStars(b.stars); r.push(['assets/ui/icon_star.png', `×${b.stars}`]); }
+                if (b.zaps) { addZaps(b.zaps); r.push(['assets/ui/icon_bolt.webp', `×${b.zaps}`]); }
+                if (b.stars) { addStars(b.stars); r.push(['assets/ui/icon_star.webp', `×${b.stars}`]); }
                 if (b.theme) r.push(['theme', 'Copper colours']);
             }
             for (const sk of opened) r.push([MODES[sk.id].sprites[11], `New gems: ${sk.name}!`]);
@@ -548,7 +548,7 @@ const Mine = (() => {
         const soon = document.createElement('div');
         soon.className = 'mine-soon';
         soon.style.top = (nodeY(STAGES.length) + 30) + 'px';
-        soon.innerHTML = '<img src="assets/mine/sign.png" alt=""><div class="soon-text"><b>Deeper soon</b><span>More of the mine opens in the next update</span></div>';
+        soon.innerHTML = '<img src="assets/mine/sign.webp" alt=""><div class="soon-text"><b>Deeper soon</b><span>More of the mine opens in the next update</span></div>';
         path.append(soon);
         lantern(path, '12%', nodeY(STAGES.length) + 10, 3);
         mapBuilt = true;
@@ -569,7 +569,7 @@ const Mine = (() => {
             b.classList.toggle('locked', !isOpen(n));
             const st = b.querySelector('.node-stars');
             st.innerHTML = '';
-            if (s > 0) for (let k = 0; k < 3; k++) st.append(img('assets/ui/icon_star.png', k < s ? 'on' : ''));
+            if (s > 0) for (let k = 0; k < 3; k++) st.append(img('assets/ui/icon_star.webp', k < s ? 'on' : ''));
         });
         $('map-stars').textContent = `${totalStars()}/${STAGES.length * 3}`;
         // the next gem set that opens with stars here: how many it needs, and its best gem
@@ -577,7 +577,7 @@ const Mine = (() => {
         const box = $('map-next');
         box.innerHTML = '';
         box.style.display = next ? '' : 'none';
-        if (next) box.append(img('assets/ui/icon_star.png'), `${totalStars()}/${next.mineStars} opens`, img(MODES[next.id].sprites[11], 'big'), next.name);
+        if (next) box.append(img('assets/ui/icon_star.webp'), `${totalStars()}/${next.mineStars} opens`, img(MODES[next.id].sprites[11], 'big'), next.name);
     }
     function mapToast(text) {
         const t = $('map-toast');
@@ -628,8 +628,8 @@ const Mine = (() => {
         if (st.boss && starsOf(n) === 0) {
             reward.style.display = 'flex';
             reward.append('First clear:');
-            if (st.boss.zaps) { const s = document.createElement('span'); s.append(img('assets/ui/icon_bolt.png'), `×${st.boss.zaps}`); reward.append(s); }
-            if (st.boss.stars) { const s = document.createElement('span'); s.append(img('assets/ui/icon_star.png'), `×${st.boss.stars}`); reward.append(s); }
+            if (st.boss.zaps) { const s = document.createElement('span'); s.append(img('assets/ui/icon_bolt.webp'), `×${st.boss.zaps}`); reward.append(s); }
+            if (st.boss.stars) { const s = document.createElement('span'); s.append(img('assets/ui/icon_star.webp'), `×${st.boss.stars}`); reward.append(s); }
             if (st.boss.theme) { const s = document.createElement('span'); const sw = document.createElement('i'); sw.className = 'swatch copper'; s.append(sw, 'Copper'); reward.append(s); }
         }
         // in the app, before a boss: an ad for a free Zap to start with

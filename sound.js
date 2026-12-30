@@ -36,13 +36,19 @@ const Sound = (() => {
     PRAISE_VOICES.forEach(n => SAMPLES.push([`praise_${n}`, `assets/voice/${n}.mp3`]));
     ['congratulations', 'new_highscore', 'game_over'].forEach(n => SAMPLES.push([`voice_${n}`, `assets/voice/${n}.mp3`]));
 
-    // Downloaded and decoded as soon as the page is here (off stage, so it needs no tap): the first sounds are ready.
+    // Downloaded and decoded (off stage, so it needs no tap) as soon as the first screen is there, or at the first tap
+    // if that comes first: so the first sounds are ready.
     const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const RATE = 44100, buffers = {};
-    const decoder = new Offline(1, 1, RATE);
-    const decoded = SAMPLES.map(([name, url]) => fetch(url).then(r => r.ok ? r.arrayBuffer() : null)
-        .then(data => data && new Promise(done => { const p = decoder.decodeAudioData(data, b => { buffers[name] = b; done(); }, done); if (p && p.catch) p.catch(done); }))
-        .catch(() => null));
+    let decoded = null;
+    function download() {
+        if (decoded) return decoded;
+        const decoder = new Offline(1, 1, RATE);
+        return decoded = SAMPLES.map(([name, url]) => fetch(url).then(r => r.ok ? r.arrayBuffer() : null)
+            .then(data => data && new Promise(done => { const p = decoder.decodeAudioData(data, b => { buffers[name] = b; done(); }, done); if (p && p.catch) p.catch(done); }))
+            .catch(() => null));
+    }
+    GAME.later(download);
 
     // ---------- THE MIX ----------
     // every sound -> sfxBus (the Sound switch) --+
@@ -258,7 +264,7 @@ const Sound = (() => {
         if (ac) hurry = true;
         if (opened || !prefs.sfx) return opened;
         return opened = (async () => {
-            await Promise.all(decoded.slice(0, FIRST));
+            await Promise.all(download().slice(0, FIRST));
             for (const job of plan()) { await moment(); await make(job); }
             for (const room in rooms) delete rooms[room];   // (their echoes are in the takes now)
         })();

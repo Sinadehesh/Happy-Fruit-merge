@@ -52,7 +52,7 @@ const only = process.argv[2];   // (part of the name of a page: only that one)
             return out;
         });
         ok('a new player knows the five kinds that are dropped, and nothing is new about them', s.start.join('|') === '4|4|4|0' && s.low.events === '' && s.low.waits === null, JSON.stringify([s.start, s.low]));
-        ok('Book.next(): the first one never made, with its name and picture', s.next.tier === 5 && s.next.name === 'Amethyst Geode' && s.next.img.endsWith('06_amethyst_geode.png') && s.next.found === 5 && s.next.of === 12, JSON.stringify(s.next));
+        ok('Book.next(): the first one never made, with its name and picture', s.next.tier === 5 && s.next.name === 'Amethyst Geode' && s.next.img.endsWith('06_amethyst_geode.webp') && s.next.found === 5 && s.next.of === 12, JSON.stringify(s.next));
         ok('a level made for the first time ever is kept at once, with its count, and gives its XP', s.six.found === 5 && s.six.stored === '5' && s.six.made.n.join() === '0,1,1,1,1,1,0,0,0,0,0,0' && s.six.events === '5' && s.six.xp >= 1500, JSON.stringify(s.six));
         ok('...and its NEW! comes a moment later, on the gem, for 1.2 s, while the game goes on', !s.six.saying && s.six.waits === 5 && s.came > 200 && s.came < 1500 && s.where.tier === 5 && s.where.dx < 20 && s.where.above && s.where.under && s.long < 1450 && s.drops, JSON.stringify([s.came, s.long, s.where]));
         ok('made again it is counted, and nothing more', s.again === '5||2', s.again);

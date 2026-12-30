@@ -63,7 +63,7 @@ async function finger(p, x) {
     for (const size of [null, SMALL]) parts.push(async () => {
         const name = size ? 'a new player on a small phone' : 'a new player';
         const p = await visit(browser, { size });
-        await wait(p, () => up('lesson') && up('tut-show'));   // (they fade in)
+        await wait(p, () => !document.getElementById('boot') && up('lesson') && up('tut-show'));   // (the loading screen goes, and they fade in)
         const s = await p.evaluate(() => ({ menu: up('menu'), words: text('lesson'), hand: up('tut-show'), logo: up('tut-logo'), step: Meta.tutorialStep, panels: document.querySelectorAll('.overlay.show').length, over: clash(), row: [currentTier, nextTier, ...dropRow] }));
         ok(`${name} is in the jar at once, with the first gem in hand and a hand that shows how`, !s.menu && !s.panels && s.words && s.hand && s.logo && s.step === 1 && !s.over.length, JSON.stringify({ ...s, took: p.took }));
         const fits = await p.evaluate(() => { const j = board.getBoundingClientRect(); return ['lesson', 'tut-logo', 'tut-hand'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.left >= j.left && r.right <= j.right && r.top >= j.top && r.bottom <= j.bottom; }) && (() => { const a = document.getElementById('lesson').getBoundingClientRect(), l = document.getElementById('tut-logo').getBoundingClientRect(), h = document.getElementById('tut-hand').getBoundingClientRect(); return a.bottom <= l.top + 1 && l.bottom <= h.top + 6; })(); });

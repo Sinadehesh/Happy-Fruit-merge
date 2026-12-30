@@ -1,8 +1,8 @@
 # Builds gems/index.html (the gem game, "Gem Jar") from index.html, so both games share one layout.
 # The gem page runs the same scripts and art from the folder above (<base href="../">), with its own
 # name, jewel colours, save slot and combo words. Run again after changing index.html:
-#   python3 tools/make_gems_page.py
-import re, pathlib
+#   python3 tools/make_gems_page.py          (check: changes nothing, says whether it has to be run)
+import re, pathlib, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 html = (root / 'index.html').read_text()
 
@@ -26,6 +26,36 @@ swap('</style>', '''    /* Gem Jar colours */
             --board-edge: #a184f2;
             --gear: #d4c6ff;
         }
+    </style>''')
+# The page that shows while the game loads: its name, and three gems that hop. It is in the page itself, so it is there
+# before any script. meta.js takes it away once the first screen is ready (not on the way from mode to mode: that is #veil).
+GEM = ('<svg viewBox="-3 -3 46 42"><path fill="{0}" stroke="#47190f" stroke-width="5" stroke-linejoin="round" d="M10 2h20l9 11-19 21L1 13z"/>'
+       '<path fill="{0}" d="M10 2h20l9 11-19 21L1 13z"/><path fill="#fff" opacity=".5" d="M10 2h10l-6 11H1z"/><path fill="#fff" opacity=".22" d="M20 2h10l9 11H26z"/>'
+       '<path fill="#2b0a3d" opacity=".2" d="M26 13h13L20 34z"/></svg>')
+swap('    <svg width="0" height="0" style="position: absolute;">', f"""    <div id="boot">
+        <img src="assets/fx/logo_gemjar.webp" alt="Gem Jar" fetchpriority="high">
+        <p>{GEM.format('#ff5f9e')}{GEM.format('#ffc93c')}{GEM.format('#3fcdf6')}</p>
+        <a href="javascript:location.reload()">Slow line. Tap to try again</a>
+    </div>
+    <script>if (document.documentElement.classList.contains('veiled')) document.getElementById('boot').remove();</script>
+    <svg width="0" height="0" style="position: absolute;">""")
+swap('    <link rel="preload" href="vendor/poppins-700.woff2"', '    <link rel="preload" href="assets/fx/logo_gemjar.webp" as="image" type="image/webp" fetchpriority="high">\n    <link rel="preload" href="vendor/poppins-700.woff2"')
+swap('</style>', '''
+        /* while the game loads (#boot, tools/make_gems_page.py; meta.js takes it away) */
+        #boot { position: fixed; inset: 0; z-index: 890; }   /* (it takes the taps: what is behind it is not to be seen yet) */
+        #boot.off { pointer-events: none; }
+        #boot::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #8159dd, #4b2f9c 58%, #38217f); transition: opacity 0.3s; }
+        #boot img { position: absolute; left: 50%; top: 40%; width: min(74%, 330px); margin-left: calc(max(-37%, -165px)); aspect-ratio: 659 / 175; transform: translateY(-50%); animation: boot-in 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); filter: drop-shadow(0 8px 13px rgba(0, 0, 0, 0.3)); }
+        #boot p { position: absolute; left: 0; right: 0; top: calc(40% + 78px); display: flex; justify-content: center; gap: 13px; margin: 0; transition: opacity 0.12s; }
+        #boot svg { width: 30px; animation: boot-hop 0.95s infinite; }
+        #boot svg:nth-child(2) { animation-delay: 0.13s; } #boot svg:nth-child(3) { animation-delay: 0.26s; }
+        #boot a { position: absolute; left: 0; right: 0; top: calc(40% + 140px); text-align: center; font: 600 15px Poppins, sans-serif; color: #e8dcff; opacity: 0; visibility: hidden; animation: boot-late 0.4s 15s forwards; }
+        #boot.off::before, #boot.off p, #boot.off a { opacity: 0; animation: none; }
+        #boot.off img { animation: none; }
+        @keyframes boot-in { from { opacity: 0; } }
+        @keyframes boot-hop { 0%, 60%, 100% { transform: none; } 6% { transform: scale(1.12, 0.84); } 28% { transform: translateY(-19px) scale(0.95, 1.06); } 50% { transform: scale(1.1, 0.88); } }
+        @keyframes boot-late { to { opacity: 1; visibility: visible; } }
+        @media (prefers-reduced-motion: reduce) { #boot img, #boot svg { animation: none; } }
     </style>''')
 # no item sets to switch between: only the Reverse size button stays
 html, n = re.subn(r'\s*<a class="pill mode-btn"[^\n]*</a>', '', html)
@@ -86,6 +116,11 @@ swap('    <script src="config.js"></script>', '''    <script>
         };
     </script>
     <script src="config.js"></script>''')
-(root / 'gems').mkdir(exist_ok=True)
-(root / 'gems' / 'index.html').write_text(html)
+page = root / 'gems' / 'index.html'
+if sys.argv[1:] == ['check']:
+    old = page.exists() and page.read_text() == html
+    print('gems/index.html is up to date' if old else 'gems/index.html is older than index.html: run tools/make_gems_page.py')
+    sys.exit(0 if old else 1)
+page.parent.mkdir(exist_ok=True)
+page.write_text(html)
 print('wrote gems/index.html')

@@ -141,7 +141,7 @@ const Hud = (() => {
     let goal = null, got = -1;
     function makeGoal() {
         if (!RUSH || !window.rushStars) return;
-        $('row-right').innerHTML = `<div id="rush-goal"><span>${'<img src="assets/ui/icon_star.png" alt="">'.repeat(3)}</span><b></b></div>`;
+        $('row-right').innerHTML = `<div id="rush-goal"><span>${'<img src="assets/ui/icon_star.webp" alt="">'.repeat(3)}</span><b></b></div>`;
         goal = $('rush-goal');
     }
     function stars(fresh) {

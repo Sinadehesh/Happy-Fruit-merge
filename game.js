@@ -32,46 +32,46 @@ const MODES = {
         background: '#e8f8f5',
         tiers: ELEVEN_TIERS,
         sprites: [
-            'assets/farm/01_seed.png', 'assets/farm/02_sprout.png', 'assets/farm/03_strawberry.png',
-            'assets/farm/04_tomato.png', 'assets/farm/05_corn.png', 'assets/farm/06_carrot.png',
-            'assets/farm/07_cabbage.png', 'assets/farm/08_pumpkin.png', 'assets/farm/09_watermelon.png',
-            'assets/farm/10_golden_apple.png', 'assets/farm/11_sunflower.png'
+            'assets/farm/01_seed.webp', 'assets/farm/02_sprout.webp', 'assets/farm/03_strawberry.webp',
+            'assets/farm/04_tomato.webp', 'assets/farm/05_corn.webp', 'assets/farm/06_carrot.webp',
+            'assets/farm/07_cabbage.webp', 'assets/farm/08_pumpkin.webp', 'assets/farm/09_watermelon.webp',
+            'assets/farm/10_golden_apple.webp', 'assets/farm/11_sunflower.webp'
         ]
     },
     'animal': {
         background: '#fdedec',
         tiers: ELEVEN_TIERS,
         sprites: [
-            'assets/barn/01_egg.png', 'assets/barn/02_chick.png', 'assets/barn/03_chicken.png',
-            'assets/barn/04_piglet.png', 'assets/barn/05_pig.png', 'assets/barn/06_calf.png',
-            'assets/barn/08_cow.png', 'assets/barn/09_horse.png', 'assets/barn/10_alpaca.png',
-            'assets/barn/11_bull.png', 'assets/barn/12_unicorn.png'
+            'assets/barn/01_egg.webp', 'assets/barn/02_chick.webp', 'assets/barn/03_chicken.webp',
+            'assets/barn/04_piglet.webp', 'assets/barn/05_pig.webp', 'assets/barn/06_calf.webp',
+            'assets/barn/08_cow.webp', 'assets/barn/09_horse.webp', 'assets/barn/10_alpaca.webp',
+            'assets/barn/11_bull.webp', 'assets/barn/12_unicorn.webp'
         ]
     },
     'cars': {
         background: '#eaf2f8',
         tiers: CAR_TIERS,
-        sprites: CAR_SPRITES.map(name => `assets/cars/${name}.png`)
+        sprites: CAR_SPRITES.map(name => `assets/cars/${name}.webp`)
     },
     'cars-flat': {
         background: '#eaf2f8',
         tiers: CAR_TIERS,
-        sprites: CAR_SPRITES.map(name => `assets/cars_flat/${name}.png`)
+        sprites: CAR_SPRITES.map(name => `assets/cars_flat/${name}.webp`)
     },
     'cars-candy': {
         background: '#fdf2f8',
         tiers: CAR_TIERS,
-        sprites: CAR_SPRITES.map(name => `assets/cars_candy/${name}.png`)
+        sprites: CAR_SPRITES.map(name => `assets/cars_candy/${name}.webp`)
     },
     'rocks': {
         background: '#f4ecf7',
         // rocks fill their whole picture, so they're drawn a bit smaller than the fruit for the same level
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: [
-            'assets/rocks/01_pebble.png', 'assets/rocks/02_sandstone.png', 'assets/rocks/03_coal.png',
-            'assets/rocks/04_malachite.png', 'assets/rocks/05_rose_quartz.png', 'assets/rocks/06_amethyst_geode.png',
-            'assets/rocks/07_turquoise.png', 'assets/rocks/08_gold_nugget.png', 'assets/rocks/09_ruby.png',
-            'assets/rocks/10_opal.png', 'assets/rocks/11_star_sapphire.png', 'assets/rocks/12_diamond.png'
+            'assets/rocks/01_pebble.webp', 'assets/rocks/02_sandstone.webp', 'assets/rocks/03_coal.webp',
+            'assets/rocks/04_malachite.webp', 'assets/rocks/05_rose_quartz.webp', 'assets/rocks/06_amethyst_geode.webp',
+            'assets/rocks/07_turquoise.webp', 'assets/rocks/08_gold_nugget.webp', 'assets/rocks/09_ruby.webp',
+            'assets/rocks/10_opal.webp', 'assets/rocks/11_star_sapphire.webp', 'assets/rocks/12_diamond.webp'
         ]
     },
     // Gem Jar's unlockable gem sets (GAME.skins): same sizes and levels as rocks, another look
@@ -79,66 +79,66 @@ const MODES = {
         background: '#f4ecf7',
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: [
-            'assets/crystal/01_frosted_quartz.png', 'assets/crystal/02_clear_quartz.png', 'assets/crystal/03_citrine.png',
-            'assets/crystal/04_fluorite.png', 'assets/crystal/05_celestite.png', 'assets/crystal/06_pink_spinel.png',
-            'assets/crystal/07_lapis_lazuli.png', 'assets/crystal/08_fire_agate.png', 'assets/crystal/09_bismuth.png',
-            'assets/crystal/10_watermelon_tourmaline.png', 'assets/crystal/11_ametrine.png', 'assets/crystal/12_crystal_heart.png'
+            'assets/crystal/01_frosted_quartz.webp', 'assets/crystal/02_clear_quartz.webp', 'assets/crystal/03_citrine.webp',
+            'assets/crystal/04_fluorite.webp', 'assets/crystal/05_celestite.webp', 'assets/crystal/06_pink_spinel.webp',
+            'assets/crystal/07_lapis_lazuli.webp', 'assets/crystal/08_fire_agate.webp', 'assets/crystal/09_bismuth.webp',
+            'assets/crystal/10_watermelon_tourmaline.webp', 'assets/crystal/11_ametrine.webp', 'assets/crystal/12_crystal_heart.webp'
         ]
     },
     'ocean': {
         background: '#f4ecf7',
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: ['01_sea_glass', '02_pearl', '03_red_coral', '04_abalone', '05_amber', '06_larimar', '07_jellyfish', '08_black_pearl',
-            '09_ammolite', '10_paraiba', '11_conch_pearl', '12_ocean_diamond'].map(n => `assets/ocean/${n}.png`)
+            '09_ammolite', '10_paraiba', '11_conch_pearl', '12_ocean_diamond'].map(n => `assets/ocean/${n}.webp`)
     },
     'royal': {
         background: '#f4ecf7',
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: ['01_jade', '02_carnelian', '03_citrine', '04_aquamarine', '05_amethyst_heart', '06_pink_sapphire', '07_emerald', '08_tanzanite',
-            '09_ruby', '10_black_opal', '11_star_sapphire', '12_royal_diamond'].map(n => `assets/royal/${n}.png`)
+            '09_ruby', '10_black_opal', '11_star_sapphire', '12_royal_diamond'].map(n => `assets/royal/${n}.webp`)
     },
     'cosmic': {
         background: '#f4ecf7',
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: ['01_space_pebble', '02_asteroid', '03_comet', '04_moon', '05_mars', '06_earth', '07_gas_giant', '08_saturn',
-            '09_sun', '10_black_hole', '11_galaxy', '12_universe_gem'].map(n => `assets/cosmic/${n}.png`)
+            '09_sun', '10_black_hole', '11_galaxy', '12_universe_gem'].map(n => `assets/cosmic/${n}.webp`)
     },
     'volcano': {
         background: '#f4ecf7',
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: ['01_pumice', '02_obsidian', '03_sulfur', '04_garnet', '05_blue_fire', '06_peridot', '07_fire_opal', '08_magma_glass',
-            '09_sunstone', '10_molten_gold', '11_phoenix_egg', '12_dragons_eye'].map(n => `assets/volcano/${n}.png`)
+            '09_sunstone', '10_molten_gold', '11_phoenix_egg', '12_dragons_eye'].map(n => `assets/volcano/${n}.webp`)
     },
     // Gem Jar's sets that open with stars in the Gem Mine (GAME.skins mineStars)
     'pixel': {
         background: '#f4ecf7',
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: ['01_pebble', '02_copper_coin', '03_slime', '04_potion', '05_heart', '06_gold_coin', '07_magic_orb', '08_emerald',
-            '09_ruby', '10_chest', '11_crown', '12_pixel_diamond'].map(n => `assets/pixel/${n}.png`)
+            '09_ruby', '10_chest', '11_crown', '12_pixel_diamond'].map(n => `assets/pixel/${n}.webp`)
     },
     'odd': {
         background: '#f4ecf7',
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: ['01_pillow', '02_cube', '03_pyramid', '04_cloud', '05_mushroom', '06_drop', '07_spiral_shell', '08_clover',
-            '09_spinning_top', '10_bell', '11_infinity', '12_crystal_planet'].map(n => `assets/odd/${n}.png`)
+            '09_spinning_top', '10_bell', '11_infinity', '12_crystal_planet'].map(n => `assets/odd/${n}.webp`)
     },
     'cyber': {
         background: '#f4ecf7',
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: ['01_circuit_stone', '02_chip', '03_power_cell', '04_gear', '05_led_dome', '06_data_crystal', '07_energy_orb', '08_holo_cube',
-            '09_robot_heart', '10_chrome_star', '11_processor', '12_quantum_diamond'].map(n => `assets/cyber/${n}.png`)
+            '09_robot_heart', '10_chrome_star', '11_processor', '12_quantum_diamond'].map(n => `assets/cyber/${n}.webp`)
     },
     'neon': {
         background: '#f4ecf7',
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: ['01_pebble', '02_heart', '03_triangle', '04_hexagon', '05_drop', '06_moon', '07_star', '08_rhombus',
-            '09_cloud', '10_cats_eye', '11_crown', '12_rainbow_diamond'].map(n => `assets/neon/${n}.png`)
+            '09_cloud', '10_cats_eye', '11_crown', '12_rainbow_diamond'].map(n => `assets/neon/${n}.webp`)
     },
     'pets': {
         background: '#f4ecf7',
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: ['01_bunny', '02_chick', '03_duckling', '04_piglet', '05_frog', '06_hamster', '07_fox', '08_kitten',
-            '09_whale', '10_lion_cub', '11_unicorn', '12_baby_dragon'].map(n => `assets/pets/${n}.png`)
+            '09_whale', '10_lion_cub', '11_unicorn', '12_baby_dragon'].map(n => `assets/pets/${n}.webp`)
     },
     // Gem Jar's set that opens with a level (GAME.skins level): real things in their true order of size, from a
     // quark to a one-celled animal (a quark, two quarks, a proton, a helium nucleus, an atom, water, sugar, DNA, a
@@ -147,7 +147,7 @@ const MODES = {
         background: '#f4ecf7',
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: ['01_quark', '02_pion', '03_proton', '04_helium_nucleus', '05_atom', '06_water', '07_glucose', '08_dna',
-            '09_virus', '10_bacterium', '11_living_cell', '12_amoeba'].map(n => `assets/atoms/${n}.png`),
+            '09_virus', '10_bacterium', '11_living_cell', '12_amoeba'].map(n => `assets/atoms/${n}.webp`),
         // what each level is called, and a true line about it (shown when it is made for the first time: THE SWIRL)
         names: ['Quark', 'Pion', 'Proton', 'Helium nucleus', 'Atom', 'Water', 'Glucose', 'DNA', 'Virus', 'Bacterium', 'Living cell', 'Amoeba'],
         facts: ['The smallest building block of matter.', 'A quark and an antiquark, bound together.', 'Three quarks. Every atom has protons.',
@@ -160,10 +160,10 @@ const MODES = {
         // like rocks, sweets fill most of their picture
         tiers: [20, 28, 37, 48, 60, 73, 87, 102, 118, 136, 156, 178],
         sprites: [
-            'assets/sweets/01_jelly_bean.png', 'assets/sweets/02_gummy_bear.png', 'assets/sweets/03_peppermint.png',
-            'assets/sweets/04_marshmallow.png', 'assets/sweets/05_macaron.png', 'assets/sweets/06_chocolate_truffle.png',
-            'assets/sweets/07_cupcake.png', 'assets/sweets/08_donut.png', 'assets/sweets/09_ice_cream.png',
-            'assets/sweets/10_caramel_pudding.png', 'assets/sweets/11_lollipop.png', 'assets/sweets/12_celebration_cake.png'
+            'assets/sweets/01_jelly_bean.webp', 'assets/sweets/02_gummy_bear.webp', 'assets/sweets/03_peppermint.webp',
+            'assets/sweets/04_marshmallow.webp', 'assets/sweets/05_macaron.webp', 'assets/sweets/06_chocolate_truffle.webp',
+            'assets/sweets/07_cupcake.webp', 'assets/sweets/08_donut.webp', 'assets/sweets/09_ice_cream.webp',
+            'assets/sweets/10_caramel_pudding.webp', 'assets/sweets/11_lollipop.webp', 'assets/sweets/12_celebration_cake.webp'
         ]
     }
 };
@@ -448,7 +448,7 @@ const TIERS = REVERSE ? reverseTiers(MODES[MODE].tiers.length)
     : SWIRL ? MODES[MODE].tiers.map((r, i) => SWIRL.sizes[i] || Math.round(r * 0.5)) : MODES[MODE].tiers;
 const SPRITE_SIZE = 256;   // px, every sprite is a 256x256 square
 const SPRITE_FIT = 1.08;   // draw slightly bigger than the collider so art touches neighbours
-SPRITES.forEach(src => { const img = new Image(); img.src = src; }); // preload
+SPRITES.forEach((src, t) => { const img = new Image(); img.fetchPriority = t < 5 ? 'high' : 'auto'; img.src = src; });   // preload: those that drop first
 
 function spriteScale(radius) {
     return (radius * 2 * SPRITE_FIT) / SPRITE_SIZE;
@@ -1443,7 +1443,7 @@ const runner = Runner.create();
 let clockOn = true, clockAt = null, owed = 0;   // owed: game time that has passed and is not stepped yet
 // Something is in front of the game: a panel or the home menu (the panel after a game is no cover: that game is over). The
 // game stands still behind it, whoever starts the clock: started there, it waits, and runs as soon as nothing is in front.
-const covered = () => !!document.querySelector('.overlay.show:not(#gameover)') || !!(window.Meta && Meta.menuOpen);
+const covered = () => !!document.querySelector('.overlay.show:not(#gameover):not(.out)') || !!(window.Meta && Meta.menuOpen);
 let clockWaits = false;
 Runner.run = () => { clockWaits = covered(); clockOn = !clockWaits; return runner; };
 Runner.stop = () => { clockOn = clockWaits = false; };
@@ -3357,8 +3357,8 @@ const Kept = (() => {
 })();
 const made = new Array(TIERS.length).fill(0);   // items made in today's daily game, per level
 let maxCombo = 0;
-// what a gem is called: the name its set gives it (MODES), or else the name of its picture (08_gold_nugget.png)
-const nameIn = (set, t) => (set.names && set.names[t]) || set.sprites[t].split('/').pop().replace(/^\d+_|\.png$/g, '').replace(/_/g, ' ')
+// what a gem is called: the name its set gives it (MODES), or else the name of its picture (08_gold_nugget.webp)
+const nameIn = (set, t) => (set.names && set.names[t]) || set.sprites[t].split('/').pop().replace(/^\d+_|\.\w+$/g, '').replace(/_/g, ' ')
     .replace(/\b\w/g, c => c.toUpperCase()).replace(/\b(Cat|Dragon)s (?=Eye)/, "$1's ").replace(/\bLed\b/, 'LED');
 const tierName = t => nameIn(KIND, t);
 const aOrAn = name => (/^[AEIOU]/.test(name) ? 'an ' : 'a ') + name;
@@ -3723,7 +3723,7 @@ function needChips(i, counting) {
     row.className = 'need' + (counting || SKINS[i].mineStars || SKINS[i].level ? '' : ' later');
     if (SKINS[i].mineStars) {
         const chip = document.createElement('span');
-        for (const src of ['assets/mine/icon_pickaxe.png', 'assets/ui/icon_star.png']) { const im = document.createElement('img'); im.src = src; im.alt = ''; chip.append(im); }
+        for (const src of ['assets/mine/icon_pickaxe.webp', 'assets/ui/icon_star.webp']) { const im = document.createElement('img'); im.src = src; im.alt = ''; chip.append(im); }
         chip.append(`${Math.min(Mine.totalStars(), SKINS[i].mineStars)}/${SKINS[i].mineStars}`);
         row.append(chip);
         return row;

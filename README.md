@@ -29,6 +29,12 @@ Styled after Block Blast: your best score with a crown at the top left, the big 
 ## Run locally
 Any static server works, e.g. `python3 -m http.server` and open http://localhost:8000.
 
+## The first seconds
+- **Pictures**: the games show `.webp` copies of the PNGs, 4 to 5 times smaller and the same to the eye (19.2 MB as PNG, 4.3 MB as WebP). The PNG is the original: after drawing or cutting one, run `python3 tools/make_webp.py` (`check` says which copies are old; `tools/build_gem_android.py` checks it too).
+- **Order**: the page, the scripts and the first gems come first. What can wait until the first screen is there (praise words, sounds, the pictures of closed panels: `loading="lazy"`) goes through `GAME.later` in `config.js`.
+- **From here only**: Matter.js and the Poppins font are in `vendor/` with their licenses, so nothing loads from another server.
+- **The loading screen** of Gem Jar (`#boot`, written into the page by `tools/make_gems_page.py`) shows the name and three gems that hop until the first screen is ready; then the name flies to its place in the menu or in the jar (`unboot` in `meta.js`). On a slow phone and a slow line (1.6 Mbit/s) a new player is in the jar after about 4 seconds; it was 18. `node tools/tests/start_test.js` checks all of this.
+
 ### Tests (`tools/tests/`)
 Headless-browser tests (Node with Playwright). They serve the copy of the game they are in by themselves; `BASE=<url>` tests one that is served somewhere else, such as the live one. `node tools/tests/run_all.js` runs all of them, a few at the same time (about 4 minutes):
 - `node tools/tests/smoke_test.js`: every gem set and every mode (Gem Rush, the Daily Challenge, Gem Mine stages), the menu, the Collection and the fruit game are opened and played by a simple bot: nothing may throw, no file may be missing, every item must stay a real place on the board, and a saved game must come back.

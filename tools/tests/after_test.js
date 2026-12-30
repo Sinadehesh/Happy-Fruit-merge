@@ -166,7 +166,7 @@ const took = p => p.evaluate(() => Math.round(when('panel') - when('gameOver')))
         await panel(p); await p.waitForTimeout(2300);
         ok('the level card waits for the panel, and for the end of the next game if that has begun', !early && !over && await card());
         await p.evaluate(() => { document.getElementById('levelup').classList.remove('show'); document.getElementById('btn-restart').click(); fill(); log.length = 0;
-            Missions.next = () => ({ text: 'Make 3 of them', icon: 'assets/ui/icon_star.png', have: 2, was: 1, need: 3, done: false }); score = startBest = 0; score = 9000; startBest = 5200; isNewBest = true; bestScore = 9000; gameOver('full'); });
+            Missions.next = () => ({ text: 'Make 3 of them', icon: 'assets/ui/icon_star.webp', have: 2, was: 1, need: 3, done: false }); score = startBest = 0; score = 9000; startBest = 5200; isNewBest = true; bestScore = 9000; gameOver('full'); });
         await panel(p);
         const from = await p.evaluate(() => Math.round(parseFloat(document.getElementById('go-next-fill').style.width)));
         await p.waitForTimeout(1100);

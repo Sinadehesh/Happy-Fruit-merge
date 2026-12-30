@@ -285,7 +285,7 @@ const Missions = window.Missions = (() => {
     const icon = m => m.k === 'make' ? (BLOCKS && blockUrl[m.t]) || SPRITES[m.t] : m.k === 'rainbow' ? RAINBOW.url : PICTURE[m.k];
     const face = m => m.k === 'combo' ? `<b${m.n > 9 ? ' class="long"' : ''}>×${m.n}</b>` : `<img src="${icon(m)}" alt="">`;
     const TICK = '<svg class="mi-tick" viewBox="0 0 32 32"><path d="M8 17l5.500 5.500L24.500 11" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const BOLT = '<img src="assets/ui/icon_bolt.png" alt="">', STAR = '<img src="assets/ui/icon_star.png" alt="">';
+    const BOLT = '<img src="assets/ui/icon_bolt.webp" alt="">', STAR = '<img src="assets/ui/icon_star.webp" alt="">';
     // the ring of a token, 0 to 1: how near it is right now
     function part(m) {
         const k = m.k;

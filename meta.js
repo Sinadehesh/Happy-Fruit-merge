@@ -21,8 +21,8 @@
     const fmt = n => Math.round(n).toLocaleString();
     const short = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(n);
     const inApp = !!window.AndroidApp;
-    const ICON = { zap: 'assets/ui/icon_bolt.png', star: 'assets/ui/icon_star.png', daily: 'assets/ui/icon_coin.png', quests: 'assets/ui/btn_check.png', gem: 'assets/ui/icon_gem.png', mine: 'assets/mine/icon_pickaxe.png',
-        wheel: 'assets/ui/icon_wheel.png', gift: 'assets/ui/icon_gift.png', undo: 'assets/ui/icon_undo.png' };
+    const ICON = { zap: 'assets/ui/icon_bolt.webp', star: 'assets/ui/icon_star.webp', daily: 'assets/ui/icon_coin.webp', quests: 'assets/ui/btn_check.webp', gem: 'assets/ui/icon_gem.webp', mine: 'assets/mine/icon_pickaxe.webp',
+        wheel: 'assets/ui/icon_wheel.webp', gift: 'assets/ui/icon_gift.webp', undo: 'assets/ui/icon_undo.webp' };
     const img = (src, cls) => { const i = document.createElement('img'); i.src = src; i.alt = ''; if (cls) i.className = cls; return i; };
     const watch = () => document.querySelector('#tile-rush .icon-watch').cloneNode(true);
     const flame = () => { const i = document.createElement('span'); i.className = 'icon-flame'; i.innerHTML = '<svg viewBox="16 8 32 42"><use href="#flame"/></svg>'; return i; };
@@ -647,6 +647,9 @@
             put(sky, tier, x / 100 * Math.min(W, 620) + Math.max(0, W - 620) / 2, y / 100 * H, size, `opacity:${a};--dur:${5 + i * 0.9}s;animation-delay:${-i * 1.3}s`));
     }
     const page = document.documentElement;
+    // the loading screen (#boot, gems/index.html) may still be in front of the menu: what is worth seeing waits until it has gone
+    const boot = $('boot'), afterBoot = [];
+    const whenSeen = fn => { if (boot && boot.isConnected) afterBoot.push(fn); else fn(); };
     let leaving = 0;
     function openMenu() {
         menuOpen = true;
@@ -661,7 +664,7 @@
         updateMenu();
         wrap();
         gemsOnMenu();
-        if (pending) setTimeout(() => { if (menuOpen) showLevelCard(); }, 400);
+        if (pending) whenSeen(() => setTimeout(() => { if (menuOpen) showLevelCard(); }, 400));
         openPresents(700);
     }
     function closeMenu() {
@@ -703,7 +706,7 @@
         for (const f of Object.keys(PLACE)) $(PLACE[f]).classList.toggle('wrapped', featureOpen(f) && !P.shown.includes(f));
         $('btn-go-home').classList.toggle('has-present', !!GAME.menu && presents().length > 0);   // (the end panel's button to the menu says that some wait there)
     };
-    const covered = () => !!document.querySelector('.overlay.show') || $('mine-map').style.display === 'flex';
+    const covered = () => !!document.querySelector('.overlay.show') || $('mine-map').style.display === 'flex' || !!boot && boot.isConnected;
     function unwrapOne(f) {
         const e = $(PLACE[f]);
         P.shown.push(f);
@@ -1019,6 +1022,22 @@
         maybeTutorial();
         if (tut && brandNew) logo.style.display = '';
     }
+
+    // The loading screen goes once the first screen and its gems are in, or 4 seconds after the game is ready, whatever
+    // still comes: its name flies to its place in the menu or in the jar
+    function unboot() {
+        if (!boot || boot.className) return;
+        const from = boot.querySelector('img'), to = menuOpen ? $('menu-logo') : logo.style.display !== 'none' ? logo : null;
+        boot.className = 'off';
+        const a = from.getBoundingClientRect(), b = to && to.getBoundingClientRect();
+        const move = from.animate && !calm() && b && b.width && a.width ? { transform: `translateY(-50%) translate(${b.x + b.width / 2 - a.x - a.width / 2}px, ${b.y + b.height / 2 - a.y - a.height / 2}px) scale(${b.width / a.width})` } : null;
+        const end = () => { if (move) to.style.visibility = ''; boot.remove(); afterBoot.splice(0).forEach(fn => fn()); };
+        setTimeout(end, 600);
+        if (move) { to.style.visibility = 'hidden'; from.animate([{ transform: 'translateY(-50%)' }, move], { duration: 380, easing: 'cubic-bezier(0.3, 0, 0.2, 1)', fill: 'forwards' }).onfinish = end; }
+        else { from.style.transition = 'opacity 0.25s'; from.style.opacity = 0; }
+    }
+    window.addEventListener('load', unboot);
+    window.addEventListener('DOMContentLoaded', () => setTimeout(unboot, 4000));
 
     // for tests, the console and the Gem Mine (mine.js)
     window.Meta = { P, xpFor, levelOf, addXP, openMenu, renderQuests, get quests() { ensureQuests(); return Q; }, rushStarsFor, THEMES, applyTheme,
