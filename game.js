@@ -1733,17 +1733,88 @@ function goOn() {
     dangerTimer = 0;
 }
 
-// What is still to come in the panel after a game (put off with overLater); closeOver calls all of it off, the finale too
+// --- THE PANEL AFTER A GAME ---
+// In this order: the best gem of this game, a warm word that is true, the score counting up, how it stands to the best
+// score, the one goal that is nearest to done (meta.js), and Play Again, which is there and works from the first moment.
+// All of it is in its place when the panel comes, so nothing moves under a finger; after that things only count and fill.
+const over = document.getElementById('gameover');
+const OVER_COUNT = { from: 140, ms: 700 };   // when the score counts up, after the panel has come
+const OVER_GUARD = 240;   // ms in which its buttons do nothing yet: the tap that skipped the finale is not one for them
+let overAt = 0;           // when the panel came (0: it is not there)
+let overWaits = [];       // what is to happen in it once it has come: [fn, ms after that]
 let overTimers = [];
-function overLater(fn, ms) { overTimers.push(setTimeout(fn, ms)); }
+let overTop = -1, overCombo = 0;   // the best gem this game has made, and its best combo
+onGame('merge', (tier, points, now) => { overTop = Math.max(overTop, tier); overCombo = Math.max(overCombo, now); });
+const overReady = () => overAt > 0 && performance.now() - overAt >= OVER_GUARD;
+// do `fn` that long after the panel has come (it may be asked for before it is there); a new game calls all of it off
+function overLater(fn, ms) { if (overAt) overTimers.push(setTimeout(fn, ms)); else overWaits.push([fn, ms]); }
 function closeOver() {
     ending = null;
     light(null);
     overLight.removeAttribute('style');
     board.classList.remove('over');
     overTimers.forEach(clearTimeout);
-    overTimers = [];
-    document.getElementById('gameover').classList.remove('show');
+    overTimers = []; overWaits = [];
+    overAt = 0;
+    over.classList.remove('show', 'gem', 'mine', 'record');
+    over.querySelectorAll('.go-confetti').forEach(c => c.remove());
+}
+// everything that is known when the game ends
+function fillOver(reason) {
+    const calm = !!(calmMotion && calmMotion.matches), $ = id => document.getElementById(id);
+    const top = SWIRL ? swirlTop : Math.max(overTop, ...Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.rainbow).map(b => b.tier));
+    const share = startBest > 0 ? score / startBest : 0;
+    // what went well, in one word or two: only what is true
+    $('go-cheer').textContent = isNewBest ? (startBest > 0 ? 'New best!' : 'Great start!') : share >= 0.92 ? 'So close!'
+        : overCombo >= 10 ? `${overCombo}x combo!` : top >= TIERS.length - 3 ? 'What a gem!' : ['Nice game', 'Good game', 'Well played'][gameNo % 3];
+    $('go-title').textContent = reason === 'time' ? "Time's up!" : FULL_TITLE;
+    over.classList.toggle('record', isNewBest && !MINE);
+    over.classList.toggle('mine', !!MINE);
+    over.classList.toggle('gem', !MINE && top >= 0);
+    $('go-gem').style.display = !MINE && top >= 0 ? '' : 'none';
+    if (top >= 0) {
+        $('go-gem').querySelector('img').src = SPRITES[top];
+        const name = tierName(top);
+        $('go-gem').querySelector('b').textContent = SWIRL ? '' : name.length > 14 ? name : `Best gem: ${name}`;   // (a long name fills the line alone; atoms say it below)
+    }
+    // the best score: beaten, near, or simply what it is
+    const near = !isNewBest && share >= 0.85, best = $('go-best');
+    best.classList.toggle('near', near);
+    best.classList.remove('lands');
+    $('go-best-val').textContent = near ? `${(startBest - score).toLocaleString()} from your best` : isNewBest && startBest > 0 ? `Before: ${startBest.toLocaleString()}` : bestScore.toLocaleString();
+    // the score counts up, then the best score answers
+    const el = $('go-score');
+    el.textContent = calm ? score.toLocaleString() : 0;
+    overLater(() => {
+        const no = gameNo, t0 = performance.now();
+        let tick = 0;
+        (function step() {
+            if (no !== gameNo || !overAt) return;
+            const t = performance.now(), k = calm || !score ? 1 : Math.min(1, (t - t0) / OVER_COUNT.ms);
+            el.textContent = Math.round(score * countShare(k)).toLocaleString();
+            if (k < 1) { if (t >= tick) { tick = t + 60; Sound.play('countUp', k); } requestAnimationFrame(step); return; }
+            if (MINE) return;
+            if (isNewBest || near) best.classList.add('lands');
+            if (isNewBest && startBest > 0) { Sound.play('newBest'); Haptics.play('maxMerge'); if (!calm) confetti(); }
+        })();
+    }, OVER_COUNT.from);
+}
+const countShare = k => 1 - Math.pow(1 - k, 3);                        // how much of the score stands there at `k` (0 to 1) of the time,
+const countTime = share => OVER_COUNT.from + OVER_COUNT.ms * (1 - Math.cbrt(1 - Math.min(1, share)));   // ...and when a part of it is reached (Gem Rush: a star)
+function confetti() {   // a handful of paper from the score, for a new best (the jar's own effects are behind the panel)
+    for (let i = 0; i < 22; i++) {
+        const c = document.createElement('i'), a = Math.random() * Math.PI * 2, r = 70 + Math.random() * 110;
+        c.className = 'go-confetti';
+        c.style.cssText = `--x:${(Math.cos(a) * r).toFixed(0)}px;--y:${(Math.sin(a) * r * 0.8 - 50).toFixed(0)}px;background:${['#ff5f8f', '#ffc83d', '#5ccf6b', '#4fb3ff', '#b57bff'][i % 5]};animation-delay:${(Math.random() * 0.12).toFixed(2)}s`;
+        over.querySelector('.panel').append(c);
+    }
+}
+function showOver(reason) {
+    overAt = performance.now();
+    over.classList.add('show');
+    overWaits.forEach(([fn, ms]) => overLater(fn, ms));
+    overWaits = [];
+    emitGame('panel', reason, score);
 }
 
 // The end of a game: the jar is full ('full'), in Gem Rush the clock ran out ('time', from meta.js), or in a
@@ -1756,27 +1827,20 @@ function gameOver(reason) {
     clearSave();   // the next visit starts a fresh game
     zapArmed = starArmed = false;
     lastDrop = null;
-    document.getElementById('go-title').textContent = reason === 'time' ? "Time's up!" : FULL_TITLE;
-    document.getElementById('go-score').textContent = score;
-    document.getElementById('go-best-val').textContent = bestScore;
-    document.getElementById('go-new').style.display = isNewBest ? 'block' : 'none';
+    fillOver(reason);
     // in the app: the player may watch an ad to keep going (clearing the top of the jar), MAX_REVIVES times a game
     const canRevive = reason === 'full' && revives < MAX_REVIVES && Ads.canRevive();
     document.getElementById('revive').style.display = canRevive ? 'block' : 'none';
     document.getElementById('revive-text').textContent = (revives === MAX_REVIVES - 1 ? 'Last chance: w' : 'W')
         + (SWIRL ? `atch a short ad to make room for ${SWIRL.free} more` : `atch a short ad to clear the ${FLOAT ? 'bottom' : 'top'} of the jar`);
     if (SWIRL) swirlSummary();
-    showNextSetProgress();
     if (reason === 'full' || reason === 'time') {
         Sound.play('gameOver');
         Haptics.play('gameOver');
     }
     if (MINE) Mine.end(reason);   // stars, goals and the stage's buttons (and its own sounds)
     emitGame('gameOver', reason, score);   // at once: the HUD hides, XP and quests are counted
-    finale(reason, () => {
-        document.getElementById('gameover').classList.add('show');
-        emitGame('panel', reason, score);   // the panel is there: what counts up or fills in it starts now
-    });
+    finale(reason, () => showOver(reason));
 }
 
 // --- INPUT ---
@@ -2485,7 +2549,7 @@ function swirlMade(tier) {
 // the game is over: what it came to, and what comes next (a line on the game over card)
 function swirlSummary() {
     let el = document.getElementById('go-atoms');
-    if (!el) { el = document.createElement('div'); el.id = 'go-atoms'; const after = document.getElementById('go-new'); after.parentNode.insertBefore(el, after.nextSibling); }
+    if (!el) { el = document.createElement('div'); el.id = 'go-atoms'; document.getElementById('go-best').after(el); }
     const made = swirlMerges > 0 ? swirlTop : -1, all = swirlFound >= TIERS.length - 1;   // (the biggest this game made; -1: it made nothing)
     // (what it says under the name: something new was found; or the best was matched, one merge short of something new; or how far the best is)
     const line = made < 0 ? 'Drop one onto its like: the two merge'
@@ -2896,7 +2960,7 @@ function newGame() {
     gameNo++;
     clearSave();
     closeOver();                                   // the finale and the panel of the game before
-    overJar = [];
+    overJar = []; overTop = -1; overCombo = 0;
     // the jar: only what is fixed to it stays, and nothing touches anything
     Composite.allBodies(engine.world).filter(b => b.tier !== undefined || b.bomb || b.cinder || b.crate).forEach(b => { b.gone = true; Composite.remove(engine.world, b); });
     Engine.clear(engine);
@@ -2979,6 +3043,7 @@ function playAgain() {
 }
 
 document.getElementById('btn-restart').addEventListener('click', () => {
+    if (!overReady()) return;
     if (MINE) { Mine.again(); return; }   // the next stage, or the same one again
     Ads.showInterstitial(playAgain);
 });
@@ -3647,18 +3712,6 @@ function renderSets() {
         }
         list.append(card);
     });
-}
-// on the game-over panel: how far the next set is
-function showNextSetProgress() {
-    const box = document.getElementById('go-unlock');
-    const next = nextSetIndex();
-    box.innerHTML = '';
-    box.style.display = next < 0 ? 'none' : 'block';
-    if (next < 0) return;
-    const name = document.createElement('div');
-    name.className = 'go-unlock-name';
-    name.textContent = SKINS[next].name;
-    box.append(name, needChips(next, true));
 }
 function initSkins() {
     if (SKINS.length < 2) return;

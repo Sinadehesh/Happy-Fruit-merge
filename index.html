@@ -929,6 +929,90 @@
         }
         #board.over #drop-guide, #board.over #drop-guide2, #board.over #aim-line, #board.over #aim-line2 { opacity: 0; }
         #over-light.show i { opacity: 1; transform: translate(-50%, -50%); transition: transform 0.26s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.12s; }
+        /* the panel after a game: everything is in its place when it comes, only what fills and counts moves after that */
+        #gameover.show { animation: over-in 0.2s ease-out both; }
+        #gameover.show > .panel { animation: over-panel 0.3s cubic-bezier(0.2, 1.25, 0.45, 1) both; }
+        @keyframes over-in { from { opacity: 0; } }
+        @keyframes over-panel { from { transform: translateY(70px) scale(0.94); } }
+        #gameover > .panel { padding: 22px 24px 20px; }
+        #gameover.gem { box-sizing: border-box; padding-top: 58px; }   /* (room for the gem over its top edge) */
+        #gameover.gem > .panel { padding-top: 72px; }
+        #go-gem { position: absolute; left: 50%; top: -58px; width: 124px; margin-left: -62px; }
+        #go-gem img { position: relative; display: block; width: 112px; height: 112px; margin: 0 auto; object-fit: contain; filter: drop-shadow(0 5px 5px rgba(40, 15, 0, 0.4)); }
+        #go-gem i {   /* rays of light behind it, turning slowly */
+            position: absolute; left: 50%; top: 56px; width: 236px; height: 236px; margin: -118px 0 0 -118px; border-radius: 50%; will-change: transform;
+            background: repeating-conic-gradient(rgba(255, 226, 120, 0.75) 0 9deg, rgba(255, 226, 120, 0) 14deg 25deg, rgba(255, 226, 120, 0.75) 30deg);
+            -webkit-mask: radial-gradient(closest-side, #000 30%, transparent 96%); mask: radial-gradient(closest-side, #000 30%, transparent 96%); animation: go-rays 16s linear infinite;
+        }
+        @keyframes go-rays { to { transform: rotate(360deg); } }
+        #go-gem b { position: relative; display: block; margin: 0 -50px; font-size: 13px; line-height: 16px; color: #9a5a1c; white-space: nowrap; }
+        #gameover.show #go-gem img { animation: go-gem-in 0.45s 0.12s cubic-bezier(0.3, 1.7, 0.5, 1) both; }
+        @keyframes go-gem-in { from { transform: scale(0.3); } }
+        #go-cheer { margin: 0; font-size: 27px; line-height: 1.15; }
+        #go-title { font-size: 13px; font-weight: 600; color: #a0714a; }
+        #gameover.mine #go-title { margin: 0 0 8px; font-size: 25px; font-weight: 800; color: inherit; }
+        #go-score { margin-top: 2px; font-size: 54px; line-height: 1.08; font-variant-numeric: tabular-nums; }
+        #go-best { height: 26px; font-size: 17px; }
+        #go-best svg { width: 27px; height: 21px; }
+        #go-best.near { color: #d6337a; }
+        #go-best.lands span, #go-best.lands svg { animation: go-pop 0.5s cubic-bezier(0.3, 1.9, 0.5, 1) both; }
+        @keyframes go-pop { from { transform: scale(0.5); } }
+        #gameover.record #go-cheer { color: #e0337c; }
+        #gameover.record #go-score { color: #d98a00; }
+        .go-confetti { position: absolute; left: 50%; top: 30%; width: 11px; height: 11px; border-radius: 3px; pointer-events: none; opacity: 0; animation: go-confetti 1.5s cubic-bezier(0.15, 0.7, 0.5, 1) forwards; }
+        @keyframes go-confetti { 0% { opacity: 1; transform: translate(-50%, -50%) scale(0.4); } 35% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(200deg); } 100% { opacity: 0; transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 260px)) rotate(620deg); } }
+        #go-next { display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 9px; padding: 7px 11px 8px 8px; box-sizing: border-box; border-radius: 14px; background: rgba(107, 61, 30, 0.1); text-align: left; }
+        #go-next-icon { position: relative; flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+        #go-next-icon img { width: 100%; height: 100%; object-fit: contain; }
+        #go-next-icon b { position: absolute; left: 0; right: 0; top: 13px; text-align: center; font-size: 12px; line-height: 16px; color: #6b3d1e; }
+        #go-next > div { flex: 1; min-width: 0; }
+        #go-next-text { display: block; margin-bottom: 4px; font-size: 14px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #go-next .xp-bar { display: block; height: 11px; }
+        #go-next-fill { transition: width 0.8s cubic-bezier(0.22, 0.9, 0.36, 1); }
+        #go-next-left { flex: none; max-width: 86px; font-size: 13px; font-weight: 800; line-height: 1.2; text-align: right; color: #8a5a35; }
+        #go-next.done { background: rgba(124, 194, 66, 0.28); cursor: pointer; }
+        #go-next.done #go-next-left { padding: 7px 13px; border-radius: 15px; background: #5fae2e; color: #fff; box-shadow: 0 3px 0 #3d7a18; }
+        #go-main { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
+        #btn-restart { width: min(214px, 64vw); font-size: 25px; animation: play-breathe 2.2s ease-in-out infinite; }
+        #btn-go-home {
+            flex: none; width: 52px; height: 52px; padding: 0; border-radius: 50%; border: 3px solid #5b2a10; cursor: pointer; color: #fff;
+            background: linear-gradient(#8ad6ff, #3f9fe0); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), 0 3px 0 rgba(60, 25, 5, 0.35); display: flex; align-items: center; justify-content: center;
+        }
+        #btn-go-home:active { transform: scale(0.94); }
+        #btn-go-home svg { width: 27px; height: 27px; }
+        #btn-go-home img { display: none; width: 31px; height: 31px; object-fit: contain; }
+        #gameover.mine #btn-go-home svg { display: none; }
+        #gameover.mine #btn-go-home img { display: block; }
+        #go-extras { display: flex; justify-content: center; align-items: center; gap: 8px; }
+        #go-extras #go-bonus { margin: 8px 0 0; padding: 2px 12px 2px 4px; font-size: 12px; animation: none; }
+        #go-extras #go-bonus img { width: 25px; height: 25px; }
+        #btn-go-boost { margin-top: 8px; padding: 6px 12px; border: none; border-radius: 16px; background: linear-gradient(#ffd45e, #f7a31c); color: #6b3d1e; font: 800 12px 'Poppins', sans-serif; box-shadow: 0 3px 0 #b86a0c; cursor: pointer; }
+        #revive .row, #more-time .row, #more-drops .row { margin-top: 9px; }
+        #revive-text { margin-top: 2px; }
+        #gameover #go-atoms { margin: 2px 0 0; text-align: center; }
+        #gameover #go-atoms img { display: none; }
+        #gameover #go-atoms span { display: block; font-size: 14px; }
+        #gameover #go-atoms i { display: block; }
+        #quests { z-index: 205; }   /* (a finished quest is collected from the panel too) */
+        @media (max-height: 620px) {
+            #gameover > .panel { padding: 16px 22px 14px; }
+            #gameover.gem { padding-top: 44px; }
+            #gameover.gem > .panel { padding-top: 58px; }
+            #go-gem { top: -44px; width: 100px; margin-left: -50px; }
+            #go-gem img { width: 88px; height: 88px; }
+            #go-gem i { top: 44px; width: 180px; height: 180px; margin: -90px 0 0 -90px; }
+            #go-cheer { font-size: 23px; }
+            #go-score { font-size: 44px; }
+            #go-next { margin-top: 6px; padding-top: 5px; padding-bottom: 6px; }
+            #go-main { margin-top: 8px; }
+            #btn-restart { width: min(196px, 58vw); font-size: 23px; }
+            #go-extras #go-bonus, #btn-go-boost { margin-top: 6px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #gameover.show > .panel, #gameover.show #go-gem img, #go-gem i, #btn-restart, #go-best.lands span, #go-best.lands svg { animation: none; }
+            #over-light.show i { transition: opacity 0.12s; }
+            #go-next-fill { transition: none; }
+        }
         /* from one mode to another (game.js goTo): the page goes and comes behind its own colours, with no white in between */
         html { background: var(--bg-bottom); }
         #veil { position: fixed; inset: 0; z-index: 900; pointer-events: none; opacity: 0; background: linear-gradient(var(--bg-top), var(--bg-bottom)); transition: opacity 0.12s ease-out; }
@@ -1203,27 +1287,19 @@
         <div class="panel">
             <!-- Gem Mine (mine.js): STAGE CLEAR! or OUT OF DROPS -->
             <img id="go-word" alt="" style="display: none">
-            <h2 id="go-title">The box is full!</h2>
-            <div id="go-score-label">Score</div>
+            <!-- the best gem of this game, over the top edge like a trophy (game.js THE PANEL) -->
+            <div id="go-gem" style="display: none"><i></i><img alt=""><b></b></div>
+            <h2 id="go-cheer">Nice game</h2>
+            <div id="go-title">The box is full!</div>
             <div id="go-score">0</div>
             <div id="go-best"><svg><use href="#crown"/></svg><span id="go-best-val">0</span></div>
-            <div id="go-new">New best score!</div>
             <!-- Gem Rush (meta.js): stars for the score; Gem Mine (mine.js): stars for the drops left -->
             <div id="go-stars" style="display: none"><img src="assets/ui/icon_star.png" alt=""><img src="assets/ui/icon_star.png" alt=""><img src="assets/ui/icon_star.png" alt=""></div>
             <!-- Gem Mine: how close the goals were, and the rewards of a first clear -->
             <div id="go-goal" style="display: none"></div>
             <div id="go-reward" style="display: none"></div>
-            <!-- levels (meta.js): XP from this game, how far the next level is, the best gem made -->
-            <div id="go-xp" style="display: none">
-                <div class="go-xp-row">
-                    <span class="lvl-star"><img src="assets/ui/icon_star.png" alt=""><b id="go-level">1</b></span>
-                    <span class="xp-bar"><i id="go-xp-fill"></i></span>
-                    <b id="go-xp-gain">+0</b>
-                </div>
-                <div id="go-xp-hint"></div>
-            </div>
-            <!-- gem sets (game.js): the next set's name and the gems still to make -->
-            <div id="go-unlock" style="display: none"></div>
+            <!-- the one goal that is nearest to done (meta.js): its bar goes from where it was to where it is now -->
+            <div id="go-next" style="display: none"><span id="go-next-icon"></span><div><b id="go-next-text"></b><span class="xp-bar"><i id="go-next-fill"></i></span></div><span id="go-next-left"></span></div>
             <!-- Gem Rush in the app (meta.js): an ad for 15 more seconds, once a run -->
             <div id="more-time" style="display: none"><div class="row"><button class="pill yellow" id="btn-more-time">▶ +15 seconds</button></div></div>
             <!-- Gem Mine in the app (mine.js): an ad for 5 more drops, once a try -->
@@ -1233,14 +1309,17 @@
                 <div class="row"><button class="pill yellow" id="btn-revive">▶ Keep Going</button></div>
                 <div id="revive-text">Watch a short ad to clear the top of the jar</div>
             </div>
-            <!-- Android app only (meta.js): an ad for double XP for 10 minutes, when no other ad is offered here -->
-            <div id="go-boost" style="display: none">
-                <div class="row"><button class="pill yellow" id="btn-go-boost">▶ 2× XP</button></div>
-                <div class="go-note">Watch a short ad: double XP for 10 minutes</div>
+            <!-- what it is all about: there from the first moment, and nothing moves it -->
+            <div id="go-main">
+                <button id="btn-go-home" aria-label="Home" style="display: none"><svg viewBox="0 0 24 24"><path d="M12 3.2 2.6 11.4c-.5.5-.2 1.3.5 1.3h2.2v6.9c0 .6.5 1.1 1.1 1.1h3.4v-5.4h4.4v5.4h3.4c.6 0 1.1-.5 1.1-1.1v-6.9h2.2c.7 0 1-.8.5-1.3z" fill="currentColor"/></svg><img src="assets/mine/icon_pickaxe.png" alt=""></button>
+                <button class="pill green" id="btn-restart">Play Again</button>
             </div>
-            <!-- bonus.js: the Daily Gift or a free spin of the Lucky Wheel is waiting -->
-            <button id="go-bonus" style="display: none"></button>
-            <div class="row"><button class="pill" id="btn-go-home" style="display: none">Home</button><button class="pill green" id="btn-restart">Play Again</button></div>
+            <div id="go-extras">
+                <!-- Android app only (meta.js): an ad for double XP for 10 minutes, when no other ad is offered here -->
+                <div id="go-boost" style="display: none"><button id="btn-go-boost">▶ 2× XP for 10 min</button></div>
+                <!-- bonus.js: the Daily Gift or a free spin of the Lucky Wheel is waiting -->
+                <button id="go-bonus" style="display: none"></button>
+            </div>
         </div>
     </div>
 

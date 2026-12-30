@@ -198,38 +198,58 @@
         Haptics.play('maxMerge');
     }
 
-    // ---------- this game: XP gained, best gem, the game-over panel ----------
-    let gameStartXP = P.xp, gameStartLevel = P.level, bestTier = -1;
-    function gameOverXP() {
-        const n = P.level, lo = xpFor(n), hi = xpFor(n + 1);
-        const from = gameStartLevel < n ? 0 : Math.max(0, (gameStartXP - lo) / (hi - lo) * 100);
-        const to = n >= MAX_LEVEL ? 100 : Math.min(100, (P.xp - lo) / (hi - lo) * 100);
-        $('go-xp').style.display = '';
-        $('go-level').textContent = n;
-        $('go-xp-gain').textContent = `+${fmt(P.xp - gameStartXP)} XP`;
-        const fill = $('go-xp-fill');
-        fill.style.transition = 'none';
-        fill.style.width = from + '%';
-        void fill.offsetWidth;
-        fill.style.transition = 'width 1.3s cubic-bezier(0.22, 1, 0.36, 1)';
-        fill.style.width = to + '%';
-        for (let k = 0; k < 8; k++) setTimeout(() => Sound.play('fill', k), 120 + k * 140);   // soft rising chimes as it fills
-        fill.parentNode.classList.toggle('near', to >= 80 && n < MAX_LEVEL);
-        const hint = $('go-xp-hint');
-        hint.innerHTML = '';
-        if (bestTier >= 0) { hint.append('Best gem '); const g = img(SPRITES[bestTier]); g.style.cssText = 'width:24px;height:24px;vertical-align:middle;margin:0 6px 0 2px'; hint.append(g); }
-        if (n >= MAX_LEVEL) hint.append('Max level!');
-        else {
-            const b = document.createElement('b');
-            b.textContent = `${fmt(hi - P.xp)} XP`;
-            hint.append(b, ` to Level ${n + 1}${(hi - P.xp) / (hi - lo) < 0.25 ? '. Almost there!' : ''}`);
+    // ---------- after a game: the one goal that is nearest to done ----------
+    // Everything the player is on the way to, and how far: { id, icon, text, have, need, once: it has to be done in one game, claim: it is done and
+    // its reward waits }. How far each one was when the game began is kept (goalsBefore), so that the bar can go from there to where it is now.
+    let goalsBefore = {};
+    const count = n => n < 100000 ? fmt(n) : n < 1e6 ? short(n) : (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+    function goals() {
+        const list = [], n = P.level;
+        if (n < MAX_LEVEL) list.push({ id: `level${n + 1}`, icon: () => { const b = document.createElement('b'); b.textContent = n + 1; return [img(ICON.star), b]; }, text: `Level ${n + 1}`, have: P.xp - xpFor(n), need: xpFor(n + 1) - xpFor(n) });
+        const next = nextSetIndex(), needs = next < 0 ? [] : needsFor(next);
+        if (needs.length) list.push({ id: `set${next}`, icon: () => [img(MODES[SKINS[next].id].sprites[11])], text: `New gems: ${SKINS[next].name}`,
+            have: needs.reduce((s, [t, k]) => s + Math.min(k, UNLOCK.made[t] | 0), 0), need: needs.reduce((s, [, k]) => s + k, 0) });
+        if (featureOpen('quests')) {
+            ensureQuests();
+            Q.list.forEach(s => { if (!s.claimed) list.push({ id: `quest${Q.period}${s.d}${s.q.k}`, icon: () => [questText(s.q)[0]], text: questText(s.q)[1], have: s.have, need: s.q.n, once: ['score1', 'combo', 'rush'].includes(s.q.k), claim: questDone(s) }); });
         }
+        if (RUSH) { const i = rushStarsFor(score); if (i < RUSH_STARS.length) list.push({ id: `star${i}`, icon: () => [img(ICON.star)], text: `Star ${i + 1}: ${fmt(RUSH_STARS[i])}`, have: score, need: RUSH_STARS[i], once: true, first: true }); }
+        if (DAILY && !doneToday()) { const [have, need] = goalProgress(GOAL); list.push({ id: 'daily', icon: () => [img(ICON.daily)], text: goalText(GOAL), have, need, once: true, first: true }); }
+        return list.filter(g => g.need > 0);
+    }
+    const keepGoals = () => { goalsBefore = Object.fromEntries(goals().map(g => [g.id, g.have])); };
+    // The goal to show: a mission first (missions.js), then a quest whose reward waits, then what belongs to this mode, then the one that another
+    // game like this would bring furthest
+    function nearestGoal() {
+        const mission = typeof Missions !== 'undefined' && Missions.next ? Missions.next() : null;
+        if (mission && !mission.done) return { id: `mission ${mission.text}`, icon: () => [typeof mission.icon === 'string' ? img(mission.icon) : mission.icon].filter(Boolean), text: mission.text, have: mission.have, need: mission.need };
+        const all = goals(), far = g => { const to = g.have / g.need; return g.once ? to : to + Math.max(0, to - (goalsBefore[g.id] || 0) / g.need); };
+        return all.find(g => g.claim) || all.find(g => g.first) || all.sort((a, b) => far(b) - far(a))[0] || null;
+    }
+    function fillGoal(still) {   // still: only what it is now, without the bar moving
+        const g = nearestGoal(), box = $('go-next'), fill = $('go-next-fill');
+        box.style.display = g ? '' : 'none';
+        if (!g) return;
+        const part = have => Math.max(0, Math.min(100, have / g.need * 100)), from = Math.min(g.have, goalsBefore[g.id] || 0), left = g.need - g.have;
+        $('go-next-icon').replaceChildren(...g.icon());
+        $('go-next-text').textContent = g.text;
+        $('go-next-left').textContent = g.claim ? 'Claim' : g.need >= 1000 ? `${count(left)} to go` : `${fmt(g.have)}/${fmt(g.need)}`;
+        box.classList.toggle('done', !!g.claim);
+        fill.parentNode.classList.toggle('near', part(g.have) >= 80);
+        fill.style.transition = 'none';
+        fill.style.width = part(still ? g.have : from) + '%';
+        void fill.offsetWidth;
+        fill.style.transition = '';
+        if (still) return;
+        overLater(() => { fill.style.width = part(g.have) + '%'; }, 860);
+        const steps = Math.min(8, Math.ceil((part(g.have) - part(from)) / 6));   // soft rising chimes as it fills, as many as it moves
+        for (let k = 0; k < steps; k++) overLater(() => Sound.play('fill', k), 880 + k * 90);
     }
 
     // a new game in the same page (game.js newGame): what is counted for one game starts again
     onGame('restart', () => {
-        gameStartXP = P.xp; gameStartLevel = P.level; bestTier = -1;
-        ['go-xp', 'go-stars', 'go-boost', 'go-bonus', 'more-time', 'btn-go-home'].forEach(id => { $(id).style.display = 'none'; });
+        keepGoals();
+        ['go-next', 'go-stars', 'go-boost', 'go-bonus', 'more-time', 'btn-go-home'].forEach(id => { $(id).style.display = 'none'; });
         if (RUSH) rushAgain();
         if (tut) { endTutorial(true); const no = gameNo; setTimeout(() => { if (no === gameNo) maybeTutorial(); }, 300); }   // (it was in the middle of it: from the start)
     });
@@ -404,7 +424,7 @@
         box.style.display = 'flex';
         [...box.children].forEach((st, i) => {
             st.classList.remove('on');
-            if (i < stars) setTimeout(() => { st.classList.add('on'); Sound.play('star', i); Haptics.play('merge', 4 + i, 0); }, 350 + i * 380);
+            if (i < stars) overLater(() => { st.classList.add('on'); Sound.play('star', i); Haptics.play('merge', 4 + i, 0); }, countTime(RUSH_STARS[i] / sc));   // (as the score counts past it)
         });
         // rewards for the stars reached that weren't paid yet (an extended run can reach more)
         for (let i = rushPaid; i < stars; i++) {
@@ -438,7 +458,7 @@
             rushLeft = 15000;
             lastTick = 0;
             goOn();   // (game.js: the jar as it was when the time was up)
-            ['go-stars', 'go-xp', 'more-time', 'revive', 'go-unlock', 'go-boost', 'go-bonus'].forEach(id => { $(id).style.display = 'none'; });
+            ['go-stars', 'go-next', 'more-time', 'revive', 'go-boost', 'go-bonus'].forEach(id => { $(id).style.display = 'none'; });
             rushUI();
         });
     }
@@ -540,7 +560,7 @@
         $('tile-mine').onclick = () => { Sound.unlock(); Sound.play('tap'); if (lockedTap('mine')) return; Mine.openMap(); };
         $('tile-quests').onclick = () => { Sound.play('tap'); if (lockedTap('quests')) return; renderQuests(); $('quests').classList.add('show'); };
         $('tile-gems').onclick = () => { Sound.play('tap'); openCollection(true); };
-        $('btn-close-quests').onclick = () => { $('quests').classList.remove('show'); updateMenu(); if (!menuOpen) Runner.run(runner, engine); };
+        $('btn-close-quests').onclick = () => { $('quests').classList.remove('show'); updateMenu(); if (overReady()) fillGoal(true); if (!menuOpen) Runner.run(runner, engine); };
         // the settings panel opened from the menu: keep the game paused behind the menu when it closes
         $('btn-close-settings').addEventListener('click', () => { if (menuOpen) Runner.stop(runner); });
         $('menu-boost').onclick = () => { if (!boostOn()) { Sound.play('tap'); offerBoost(); } };
@@ -660,7 +680,6 @@
 
     // ---------- listening to the game ----------
     onGame('merge', (tier, points, comboNow, seeded) => {
-        bestTier = Math.max(bestTier, tier);
         addXP(points);
         questUpdate((q, s) => {
             if (q.k === 'make' && q.t === tier) { if (!seeded) s.have++; }   // (not gems made from ones a stage gave)
@@ -675,15 +694,15 @@
     onGame('gameOver', (reason, sc) => {
         questUpdate((q, s) => { if (q.k === 'games') s.have++; });
         if (RUSH) rushEnd(reason, sc);
-        gameOverXP();
+        fillGoal();
         // 2x XP for the next games: offered here only when no other ad is (Keep Going, more time, more drops)
         const otherOffer = ['revive', 'more-time', 'more-drops'].some(id => $(id).style.display !== 'none');
         $('go-boost').style.display = canBoost() && !otherOffer ? '' : 'none';
         if (window.Bonus) Bonus.onGameOver();
         $('btn-go-home').style.display = '';
-        setTimeout(() => { if ($('gameover').classList.contains('show')) showLevelCard(); }, 1500);
+        overLater(() => { if (!document.querySelector('#quests.show, #gift.show, #wheel.show')) showLevelCard(); }, 1900);   // (when the bar has filled; if the next game has begun by then it waits for its end)
     });
-    onGame('revive', () => { ['go-xp', 'go-stars', 'go-boost', 'go-bonus'].forEach(id => { $(id).style.display = 'none'; }); });
+    onGame('revive', () => { ['go-next', 'go-stars', 'go-boost', 'go-bonus'].forEach(id => { $(id).style.display = 'none'; }); });
     onGame('daily', streak => {
         addXP(10000);
         if (streak >= 7 && P.bestStreak < 7) setTimeout(() => showToast('Frost colours opened!'), 2600);
@@ -701,7 +720,7 @@
     setInterval(boostUI, 1000);
     boostUI();
     // home after a game: the menu comes up in the same page, with a new game waiting behind it
-    $('btn-go-home').onclick = () => Ads.showInterstitial(() => {
+    $('btn-go-home').onclick = () => overReady() && Ads.showInterstitial(() => {
         if (DAILY || RUSH) { goHome(); return; }   // (from another mode, which is a page of its own)
         newGame();
         if (GAME.menu) openMenu();
@@ -713,6 +732,7 @@
     }
     // the Collection from the settings also shows the jar colours
     $('btn-gems').addEventListener('click', () => { renderThemes(); P.seen = openedCount(); saveProfile(); });
+    $('go-next').onclick = () => { if (overReady() && $('go-next').classList.contains('done')) { Sound.play('tap'); renderQuests(); $('quests').classList.add('show'); } };
     initTutorial();
     if (RUSH) initRush();
     else if (!DAILY && !MINE) {
@@ -726,6 +746,7 @@
         sessionStorage.setItem(SESSION, '1');
         sessionStorage.removeItem(MENU_NEXT);
     } catch (e) {}
+    keepGoals();
     if (showMenu) openMenu();
     else if (!DAILY && !RUSH && !MINE) setTimeout(maybeTutorial, 300);
 

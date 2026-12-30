@@ -341,7 +341,7 @@ const Mine = (() => {
         winIn = -1;
         const win = reason === 'win';
         lastWin = win;
-        ['go-score-label', 'go-score', 'go-best', 'go-new'].forEach(id => { $(id).style.display = 'none'; });
+        ['go-cheer', 'go-score', 'go-best'].forEach(id => { $(id).style.display = 'none'; });
         const word = $('go-word');
         word.style.display = win || reason === 'drops' ? '' : 'none';
         word.src = win ? 'assets/fx/word_stageclear.png' : 'assets/fx/word_outofdrops.png';
@@ -364,7 +364,7 @@ const Mine = (() => {
             const allOpen = (() => { try { return !!UNLOCK.all; } catch (e) { return false; } })();   // (the unlock link)
             const opened = allOpen ? [] : (GAME.skins || []).filter(sk => sk.mineStars && totalBefore < sk.mineStars && totalStars() >= sk.mineStars && MODES[sk.id]);
             [...box.children].forEach((st, i) => {
-                if (i < got) setTimeout(() => { st.classList.add('on'); Sound.play('star', i); Haptics.play('merge', 4 + i, 0); }, 450 + i * 380);
+                if (i < got) overLater(() => { st.classList.add('on'); Sound.play('star', i); Haptics.play('merge', 4 + i, 0); }, 260 + i * 300);
             });
             const newStars = Math.max(0, got - before);
             const r = [];
@@ -376,7 +376,7 @@ const Mine = (() => {
                 if (b.theme) r.push(['theme', 'Copper colours']);
             }
             for (const sk of opened) r.push([MODES[sk.id].sprites[11], `New gems: ${sk.name}!`]);
-            if (opened.length) setTimeout(() => Sound.play('maxMerge', () => Haptics.play('maxMerge')), 1700);
+            if (opened.length) overLater(() => Sound.play('maxMerge', () => Haptics.play('maxMerge')), 1300);
             if (r.length) {
                 reward.style.display = 'flex';
                 for (const [src, text] of r) {
@@ -387,7 +387,6 @@ const Mine = (() => {
                     reward.append(s);
                 }
             }
-            $('go-unlock').style.display = 'none';
             Sound.play('stageClear');
             Haptics.play('maxMerge');
         } else if (reason === 'drops') {
@@ -396,7 +395,7 @@ const Mine = (() => {
         }
         $('more-drops').style.display = reason === 'drops' && !extraUsed && Ads.rewardedReady() ? '' : 'none';
         $('btn-restart').textContent = win ? (N < STAGES.length ? 'Next ▶' : 'Play again') : 'Retry';
-        $('btn-go-home').textContent = 'Map';
+        $('btn-go-home').setAttribute('aria-label', 'Map');   // (its picture is the pickaxe here)
     }
 
     // after the panel: the next stage, or the same one again (the full-screen ad between, from stage 4 on)
@@ -470,12 +469,12 @@ const Mine = (() => {
             ended = false;
             idle = 0;
             goOn();   // (game.js: the panel goes, the jar is as it was)
-            ['go-stars', 'go-xp', 'more-drops', 'revive', 'go-unlock', 'go-goal', 'go-reward', 'go-boost', 'go-bonus'].forEach(id => { $(id).style.display = 'none'; });
+            ['go-stars', 'go-next', 'more-drops', 'revive', 'go-goal', 'go-reward', 'go-boost', 'go-bonus'].forEach(id => { $(id).style.display = 'none'; });
             $('gameover').classList.remove('show');
             dropsUI();
             showTip('+5 drops. You can do it!', 1800);
         });
-        $('btn-go-home').onclick = () => Ads.showInterstitial(toMap);
+        $('btn-go-home').onclick = () => overReady() && Ads.showInterstitial(toMap);
     }
     function goalLine() {
         return stage.goals.map(g => g.k === 'crates' ? `Break ${g.n} crates` : g.k === 'score' ? `Score ${g.n.toLocaleString()}` : `Make ${g.n} of the gem shown`).join(' and ') + '!';
