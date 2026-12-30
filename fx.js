@@ -445,6 +445,8 @@ const FX = (() => {
         resize();
         window.addEventListener('resize', resize);
         requestAnimationFrame(loop);
+        // a new game in the same page (game.js newGame): nothing of the one before is left in the air
+        onGame('restart', () => { effects = []; if (shake) { shake = null; boardEl.style.transform = ''; } if (sea) sea.ripples = []; trailsBy.clear(); trailTick = seatsWas = seatFlash = 0; });
     }
 
     function resize() {

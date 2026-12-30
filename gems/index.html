@@ -920,6 +920,23 @@
         /* ----- end MISSIONS ----- */
 
         /* ===== AFTER A GAME: the finale, the panel, starting again (game.js, meta.js) ===== */
+        /* the end of a game (game.js THE FINALE): all goes dim but the gem that filled the jar, and a ring closes in on it */
+        #over-light {
+            position: absolute; inset: 0; z-index: 11; pointer-events: none; opacity: 0; transition: opacity 0.16s ease-out;
+            background: radial-gradient(circle at var(--x, 50%) var(--y, 20%), transparent var(--r, 40px), rgba(8, 5, 26, 0.66) calc(var(--r, 40px) + 9px));
+        }
+        #over-light.show { opacity: 1; }
+        #over-light i {
+            position: absolute; left: var(--x, 50%); top: var(--y, 20%); width: calc(var(--r, 40px) * 2); height: calc(var(--r, 40px) * 2); box-sizing: border-box; border-radius: 50%;
+            border: 4px solid #ffe07a; box-shadow: 0 0 0 2px rgba(120, 60, 0, 0.5), 0 0 16px 3px rgba(255, 205, 90, 0.75); opacity: 0; transform: translate(-50%, -50%) scale(2.6);
+        }
+        #board.over #drop-guide, #board.over #drop-guide2, #board.over #aim-line, #board.over #aim-line2 { opacity: 0; }
+        #over-light.show i { opacity: 1; transform: translate(-50%, -50%); transition: transform 0.26s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.12s; }
+        /* from one mode to another (game.js goTo): the page goes and comes behind its own colours, with no white in between */
+        html { background: var(--bg-bottom); }
+        #veil { position: fixed; inset: 0; z-index: 900; pointer-events: none; opacity: 0; background: linear-gradient(var(--bg-top), var(--bg-bottom)); transition: opacity 0.12s ease-out; }
+        :root.veiled #veil { opacity: 1; animation: unveil 0.2s 4s forwards; }   /* (it goes by itself if the script that takes it off never comes) */
+        @keyframes unveil { to { opacity: 0; } }
         /* ----- end AFTER A GAME: the finale, the panel, starting again (game.js, meta.js) ----- */
 
         /* ===== GEM BOOK: the ladder, discoveries (book.js) ===== */
@@ -941,6 +958,18 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
 </head>
 <body>
+    <!-- The page was left a moment ago for another of its modes (game.js goTo): it comes up behind the same colours -->
+    <div id="veil"></div>
+    <script>
+        try {
+            for (const k of Object.keys(sessionStorage)) if (k.endsWith('.veil')) {
+                const theme = sessionStorage.getItem(k), page = document.documentElement;
+                sessionStorage.removeItem(k);
+                if (theme && theme !== 'default') page.dataset.theme = theme;
+                page.classList.add('veiled');
+            }
+        } catch (e) {}
+    </script>
     <svg width="0" height="0" style="position: absolute;">
         <defs>
             <symbol id="crown" viewBox="0 0 40 32">
@@ -996,6 +1025,8 @@
             <div id="aim-line"></div>
             <div id="drop-guide"></div>
             <div class="danger-line"></div>
+            <!-- the light on the gem that filled the jar (game.js THE FINALE) -->
+            <div id="over-light"><i></i></div>
         </div>
 
         <div class="tray">

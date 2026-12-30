@@ -522,7 +522,7 @@ const BEST_KEY = RUSH ? `${GAME.id}.best.rush` : DAILY ? `${GAME.id}.best.daily`
 let score = 0;
 let bestScore = 0;
 try { bestScore = parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) {}
-const startBest = bestScore;   // best before this game; the shown best counts up with the score once beaten
+let startBest = bestScore;     // best before this game; the shown best counts up with the score once beaten
 let isNewBest = false;
 let shownScore = 0;            // the big score counts up to `score` (Block Blast style)
 
@@ -1600,6 +1600,135 @@ Events.on(engine, 'beforeUpdate', () => {
 // the Gem Mine counts physics steps: a stage ends a moment after its goal is met, or once the last drop has settled
 Events.on(engine, 'afterUpdate', () => { if (MINE) Mine.tick(); });
 
+// --- THE FINALE ---
+// Between the end of a game and its panel. The jar is full: slow motion and a light on the gem that did it, so that the
+// player sees why it is over. Then the gems go off one after another, from the smallest to the greatest, faster and
+// faster, the greatest last and with a kick, and as it goes the panel comes. It gives no points, so scores stay
+// comparable. A tap goes straight to the panel. For a player who asked their phone for less motion the gems just fade.
+// The gems are kept as they lay: Keep Going, or more time, puts them back (goOn).
+const FINALE = {   // ms: the light on the gem (or the word), the small gems, a breath before the greatest
+    full: { look: 420, pops: 540, breath: 140 },
+    time: { look: 420, pops: 400, breath: 110 },   // Gem Rush: TIME'S UP!
+    win: { look: 180, pops: 420, breath: 110 },    // a Gem Mine stage: its goal is met
+    drops: { look: 420 }                           // ...or its drops are used up: the gems stay where they are
+};
+const FINALE_AFTER = 90;    // ...and the burst of the greatest is seen before the panel slides over it
+const FINALE_GRACE = 350;   // a tap this soon after the end was still meant for the game
+const FINALE_BURSTS = 16;   // so many gems go with a full burst (the greatest ones): a cheap phone has enough to do
+const FINALE_CALM = { look: 260, fade: 260 };
+let ending = null;    // the finale that is running: { skip() }
+let overJar = [];     // everything loose in the jar as it lay when the game ended: [{ b, x, y, angle, w, h }] (w, h: the size of its picture)
+const overLight = document.getElementById('over-light');
+
+function finale(reason, then) {
+    const plan = FINALE[reason] || FINALE.full, calm = !!(calmMotion && calmMotion.matches);
+    overJar = Composite.allBodies(engine.world).filter(b => !b.isStatic).map(b => ({ b, x: b.position.x, y: b.position.y, angle: b.angle,
+        w: b.render.sprite ? b.render.sprite.xScale : 1, h: b.render.sprite ? b.render.sprite.yScale : 1 }));
+    // small before great, and among alike from left to right
+    const line = plan.pops ? overJar.filter(g => g.b.tier !== undefined && !g.b.isMerging).sort((p, q) => p.b.tier - q.b.tier || p.x - q.x) : [];
+    const n = line.length, pops = Math.min(plan.pops, 130 * (n - 1)), last = plan.look + (n > 1 ? pops + plan.breath : 0);
+    line.forEach((g, i) => { g.at = i === n - 1 ? last : plan.look + pops * (1 - Math.pow(1 - i / (n - 1), 2.4)); });
+    const why = reason === 'full' ? whyFull() : null, t0 = performance.now(), me = { skip: null };
+    let next = 0;
+    ending = me;
+    board.classList.add('over');   // (the gem in hand goes: it will not be dropped any more)
+    if (why) { light(why, true); if (!calm) slowMo(0.25, plan.look); }
+    if (reason === 'time') FX.banner('word_timesup');
+
+    const done = () => { ending = null; light(null); then(); };
+    // gem i of the line goes: out of the jar, with its burst (of a very full jar the smallest ones just go)
+    const pop = i => {
+        const { b } = line[i], great = i === n - 1, r = TIERS[b.tier];
+        Composite.remove(engine.world, b);
+        if (great) { FX.merge(b.position.x, b.position.y, r * 1.2, 1); FX.punch(1); } else if (n - i <= FINALE_BURSTS || i % 3 === 0) FX.merge(b.position.x, b.position.y, r, 0);
+    };
+    const popUpTo = to => {
+        if (next >= to) return;
+        while (next < to) pop(next++);
+        Sound.play('finale', to - 1, n);
+        Haptics.play('finale', to - 1, n);
+    };
+    me.skip = () => { if (performance.now() - t0 < FINALE_GRACE) return; if (!calm) popUpTo(n); done(); };
+    (function step() {
+        if (ending !== me) return;                  // (a new game has begun, or this one goes on)
+        if (!isGameOver) { ending = null; light(null); board.classList.remove('over'); return; }
+        const t = performance.now() - t0;
+        if (calm) {
+            const k = n ? Math.max(0, Math.min(1, (t - FINALE_CALM.look) / FINALE_CALM.fade)) : 0;
+            line.forEach(g => { g.b.render.opacity = 1 - k; });
+            if (t >= FINALE_CALM.look + (n ? FINALE_CALM.fade : 0)) { line.forEach(g => Composite.remove(engine.world, g.b)); done(); return; }
+        } else {
+            if (why && t < plan.look) light(why); else light(null);   // (it follows the gem: in a round jar it goes on circling)
+            let to = next;
+            while (to < n && t >= line[to].at) to++;
+            popUpTo(to);
+            // the ones that go next swell up first, the greatest most of all
+            for (let i = next; i < n; i++) {
+                const g = line[i], great = i === n - 1, before = great ? plan.breath + 40 : 90, k = 1 - (g.at - t) / before;
+                if (k <= 0) { if (!great) { i = Math.max(i, n - 2); } continue; }
+                const s = 1 + (great ? 0.3 : 0.18) * k * k;
+                g.b.render.sprite.xScale = g.w * s; g.b.render.sprite.yScale = g.h * s;
+            }
+            if (t >= last + (n ? FINALE_AFTER : 0)) { done(); return; }
+        }
+        requestAnimationFrame(step);
+    })();
+}
+// The gem that filled the jar: of those that lie wholly above the line the one that is furthest out (floating: below it);
+// a round jar has no line, there it is the one that came last
+function whyFull() {
+    const all = Composite.allBodies(engine.world).filter(b => (b.tier !== undefined || b.crate || b.cinder) && !b.isDropping && !b.isMerging);
+    if (SWIRL) return all.sort((p, q) => q.id - p.id)[0];
+    return all.sort((p, q) => FLOAT ? q.bounds.min.y - p.bounds.min.y : p.bounds.max.y - q.bounds.max.y)[0];
+}
+// the light on a gem (fresh: it comes now, with a ring that closes in on it); null: out
+function light(b, fresh) {
+    if (!b) { if (overLight.classList.contains('show')) overLight.classList.remove('show'); return; }
+    if (fresh) light.scale = board.clientWidth / GAME_WIDTH;
+    const k = light.scale, st = overLight.style;
+    st.setProperty('--x', `${(b.position.x * k).toFixed(1)}px`);
+    st.setProperty('--y', `${(b.position.y * k).toFixed(1)}px`);
+    if (!fresh) return;
+    st.setProperty('--r', `${(Math.max(b.bounds.max.x - b.bounds.min.x, b.bounds.max.y - b.bounds.min.y) / 2 * k + 7).toFixed(1)}px`);
+    void overLight.offsetWidth;   // (the ring starts from outside each time)
+    overLight.classList.add('show');
+}
+document.addEventListener('pointerdown', () => { if (ending) ending.skip(); }, { capture: true });
+
+// It goes on after all (Keep Going, more time, more drops): everything is back as it lay when the game ended
+function goOn() {
+    closeOver();
+    const inJar = new Set(Composite.allBodies(engine.world)), gone = overJar.some(g => !inJar.has(g.b));   // (none: the panel came without a finale, nothing has moved)
+    for (const { b, x, y, angle, w, h } of overJar) {
+        if (gone) {
+            if (!inJar.has(b)) Composite.add(engine.world, b);
+            Body.setPosition(b, { x, y });
+            Body.setAngle(b, angle);
+            Body.setVelocity(b, { x: 0, y: 0 });
+            Body.setAngularVelocity(b, 0);
+        }
+        if (b.render.sprite) { b.render.sprite.xScale = w; b.render.sprite.yScale = h; }
+        b.render.opacity = 1;
+    }
+    overJar = [];
+    if (SWIRL) swirlPutBack = true;
+    isGameOver = false;
+    dangerTimer = 0;
+}
+
+// What is still to come in the panel after a game (put off with overLater); closeOver calls all of it off, the finale too
+let overTimers = [];
+function overLater(fn, ms) { overTimers.push(setTimeout(fn, ms)); }
+function closeOver() {
+    ending = null;
+    light(null);
+    overLight.removeAttribute('style');
+    board.classList.remove('over');
+    overTimers.forEach(clearTimeout);
+    overTimers = [];
+    document.getElementById('gameover').classList.remove('show');
+}
+
 // The end of a game: the jar is full ('full'), in Gem Rush the clock ran out ('time', from meta.js), or in a
 // Gem Mine stage the goal was met ('win') or the drops ran out ('drops', from mine.js)
 const FULL_TITLE = document.getElementById('go-title').textContent;
@@ -1614,7 +1743,6 @@ function gameOver(reason) {
     document.getElementById('go-score').textContent = score;
     document.getElementById('go-best-val').textContent = bestScore;
     document.getElementById('go-new').style.display = isNewBest ? 'block' : 'none';
-    document.getElementById('gameover').classList.add('show');
     // in the app: the player may watch an ad to keep going (clearing the top of the jar), MAX_REVIVES times a game
     const canRevive = reason === 'full' && revives < MAX_REVIVES && Ads.canRevive();
     document.getElementById('revive').style.display = canRevive ? 'block' : 'none';
@@ -1627,7 +1755,11 @@ function gameOver(reason) {
         Haptics.play('gameOver');
     }
     if (MINE) Mine.end(reason);   // stars, goals and the stage's buttons (and its own sounds)
-    emitGame('gameOver', reason, score);
+    emitGame('gameOver', reason, score);   // at once: the HUD hides, XP and quests are counted
+    finale(reason, () => {
+        document.getElementById('gameover').classList.add('show');
+        emitGame('panel', reason, score);   // the panel is there: what counts up or fills in it starts now
+    });
 }
 
 // --- INPUT ---
@@ -2727,10 +2859,121 @@ if (BLOCKS) SPRITES.forEach((src, tier) => {
 
 // --- RESTART & ADS ---
 
+// A new game starts in the same page: nothing goes blank, the sound stays unlocked and the music plays on. newGame
+// puts back everything that belongs to one game to how it is when the page has just loaded: the jar, the score, the
+// gem in hand, and all that the gem sets keep count of. What belongs to the player stays (best scores, boosters, what
+// was found, settings). Every other part puts back its own when it hears 'restart'. tools/tests/restart_test.js
+// compares the two ways to start a game in every set, variable by variable: one that is forgotten here makes it fail.
+let gameNo = 0;                            // which game of this page it is: what an earlier one put off (a spoken line, a timer) can tell that it comes too late
+const FIRST_ID = Matter.Common._nextId;    // the number the first gem of a game gets (THE SWIRL: where a wild item strays follows its number)
+// the floor as it was made (the lava moves it up and down, and it comes back off by a hair: enough for a pile to fall another way)
+const FLOOR = { x: ground.position.x, y: ground.position.y, corners: ground.vertices.map(v => ({ x: v.x, y: v.y })) };
+function floorAsNew() {
+    ground.vertices.forEach((v, i) => Object.assign(v, FLOOR.corners[i]));
+    Matter.Bounds.update(ground.bounds, ground.vertices);
+    for (const at of [ground.position, ground.positionPrev]) { at.x = FLOOR.x; at.y = FLOOR.y; }
+    Body.setVelocity(ground, { x: 0, y: 0 });
+    delete ground.touched; delete leftWall.touched; delete rightWall.touched;   // (COME HERE)
+}
+function newGame() {
+    gameNo++;
+    clearSave();
+    closeOver();                                   // the finale and the panel of the game before
+    overJar = [];
+    // the jar: only what is fixed to it stays, and nothing touches anything
+    Composite.allBodies(engine.world).filter(b => b.tier !== undefined || b.bomb || b.cinder || b.crate).forEach(b => { b.gone = true; Composite.remove(engine.world, b); });
+    Engine.clear(engine);
+    Composite.setModified(engine.world, true, false, false);
+    engine.timing.timestamp = 0;
+    if (!MINE) Matter.Common._nextId = FIRST_ID;   // (a stage puts its own things in the jar first: mine.js)
+    floorAsNew();
+    board.querySelectorAll('.pop').forEach(p => p.remove());
+    toastEl.classList.remove('show');
+    toastEl.textContent = '';
+    // the clock and the countdown
+    clockAt = null; owed = 0; slowFactor = 1; slowLeft = 0;
+    dangerTimer = 0;
+    isGameOver = false;
+    // the score and the combo
+    score = shownScore = 0;
+    startBest = bestScore;
+    isNewBest = false;
+    combo = dropsWithoutMerge = 0;
+    clearTimeout(tickScore.unbump);
+    tickScore.crowned = false;
+    scoreEl.classList.remove('bump');
+    scoreEl.textContent = score;
+    bestEl.textContent = bestScore;
+    document.getElementById('best-box').classList.remove('new-best');
+    // the hand
+    if (holding !== null) { try { playArea.releasePointerCapture(holding); } catch (e) {} holding = null; }
+    setHeld(false);
+    dropX = GAME_WIDTH / 2;
+    setHinted = false;
+    // what the sets keep count of: the pets, the lava, the bomb, the glitches, the wires, the beat, the pull, the swirl
+    heldSteps = callStep = hopAt = 0; call = null;
+    lavaAsk = lavaDrops = lavaY = 0; eruptIn = -1; lavaWant = HEAT ? HEAT.base : 0; melting.length = 0;
+    lavaUI(false);
+    heat = bomb = 0;
+    heatUI();
+    glitches.length = 0; glitchStep = 0;
+    sparks.length = 0; wireStep = 0;
+    setTune(true);
+    pullLinks = [];
+    swirlMerges = swirlTop = swirlNews = 0;
+    swirlStep = figureSince = 0; figure = figureWas = -1; swirlMix = 1;
+    swirlSeen = ''; swirlOrder = []; swirlRings = []; swirlLoose = 1; swirlStray = 0; swirlSqueeze = 1;
+    swirlCount = 0; swirlWas = -1; swirlDirect = swirlPutBack = false; swirlNote = '';
+    if (SWIRL) {
+        swirlHud.shown = ''; swirlHud.clockWas = 0;
+        swirlHud.clock.classList.remove('show'); swirlHud.card.classList.remove('show');
+        swirlHud.clock.textContent = swirlHud.card.innerHTML = '';
+        board.classList.remove('full');
+        swirlShow();
+    }
+    // the gems to come, drawn in the same order as when the page loads (the Daily Challenge, a stage: the same ones again)
+    if (DAILY) dropRandom.setState(DAY_SEED); else if (MINE) dropRandom.setState(Mine.seed);
+    currentTier = randomDropTier();
+    nextTier = randomDropTier();
+    afterTier = MINE ? randomDropTier() : 0;
+    currentMate = TWINS ? mateFor(currentTier) : 0;
+    nextMate = TWINS ? mateFor(nextTier) : 0;
+    // what is saved with the game, the day's goal, the boosters that were armed
+    saving = !RUSH && !MINE;
+    revives = 0;
+    made.fill(0); maxCombo = 0;
+    if (DAILY) updateGoal();
+    lastDrop = null;
+    zapArmed = starArmed = false;
+    zapUI(); starUI(); undoUI();
+    emitGame('restart');
+    updateUI();
+    Runner.run(runner, engine);
+}
+// ...and the player asks for one: a little dust where the gems were, and a sound
+function playAgain() {
+    // a new day: the page loads again, so that the day's challenge, its goal and its gems are today's
+    if (localDate(0) !== TODAY) { clearSave(); goTo(location.href); return; }
+    const old = Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.isMerging).sort((a, b) => b.tier - a.tier).slice(0, 14)
+        .map(b => [b.position.x, b.position.y, TIERS[b.tier]]);
+    newGame();
+    old.forEach(([x, y, r]) => FX.merge(x, y, r * 0.7, 0));
+    Sound.play('start');
+}
+
 document.getElementById('btn-restart').addEventListener('click', () => {
     if (MINE) { Mine.again(); return; }   // the next stage, or the same one again
-    Ads.showInterstitial(() => { clearSave(); location.reload(); });
+    Ads.showInterstitial(playAgain);
 });
+
+// To another mode, set or stage, which is a page of its own: it goes and comes behind the page's own colours, so there
+// is no white in between (index.html: #veil; the script at the top of the page puts it up again as the next one loads)
+function goTo(url) {
+    let theme = '';
+    try { theme = document.documentElement.dataset.theme || 'default'; sessionStorage.setItem(`${GAME.id}.veil`, theme); } catch (e) {}
+    document.documentElement.classList.add('veiled');
+    setTimeout(() => { if (url === location.href) location.reload(); else location.href = url; }, 130);
+}
 
 // Keep going (Android app): the player chose to watch a rewarded ad, so the top of the jar is cleared
 // with a burst and the same game goes on, score and all. Twice a game at most (MAX_REVIVES).
@@ -2739,6 +2982,7 @@ document.getElementById('btn-revive').addEventListener('click', () => {
 });
 
 function revive() {
+    goOn();
     revives++;
     lastDrop = null;   // (nothing to undo: the drop that filled the jar is gone)
     const clearAbove = DANGER_Y + 130;   // everything reaching into the top part of the jar (floating: the bottom part)
@@ -2755,10 +2999,7 @@ function revive() {
     });
     if (LAVA) { lavaDrops = 0; eruptIn = -1; lavaUI(false); }   // (THE VOLCANO: the lava goes down, the same stone is asked again)
     if (SWIRL) swirlWas = -1;   // (THE SWIRL: no sound for the seats that are free again)
-    isGameOver = false;
-    dangerTimer = 0;
     saving = !RUSH && !MINE;
-    document.getElementById('gameover').classList.remove('show');
     Sound.play('praise', 2);
     Haptics.play('praise', 2);
     saveGame();
@@ -2904,7 +3145,7 @@ const settings = document.getElementById('settings');
 document.getElementById('btn-settings').addEventListener('click', () => { settings.classList.add('show'); Runner.stop(runner); });
 document.getElementById('btn-close-settings').addEventListener('click', () => { settings.classList.remove('show'); Runner.run(runner, engine); });
 settings.addEventListener('click', (e) => { if (e.target === settings) document.getElementById('btn-close-settings').click(); });
-document.getElementById('btn-new-game').addEventListener('click', () => { clearSave(); location.reload(); });
+document.getElementById('btn-new-game').addEventListener('click', () => { settings.classList.remove('show'); playAgain(); });
 // Sound / music switches (green = on, grey = off)
 function audioButtons() {
     const p = Sound.prefs();
@@ -3383,7 +3624,7 @@ function renderSets() {
             use.addEventListener('click', () => {
                 try { localStorage.setItem(`${GAME.id}.skin`, sk.id); } catch (e) {}
                 saveGame();
-                location.reload();
+                goTo(location.href);
             });
             card.append(use);
         }
@@ -3415,7 +3656,7 @@ function initSkins() {
 }
 
 // back to the main game (meta.js replaces this with the home menu)
-function goHome() { location.href = location.pathname; }
+function goHome() { goTo(location.pathname); }
 
 // short message over the board
 const toastEl = document.getElementById('toast');
@@ -3445,3 +3686,4 @@ initSkins();
 window.addEventListener('resize', updateUI);
 updateUI();
 tickScore();
+window.addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => document.documentElement.classList.remove('veiled')));   // (RESTART: goTo)

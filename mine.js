@@ -140,6 +140,7 @@ const Mine = (() => {
     let extraUsed = false, broken = 0, ended = false, winIn = -1, idle = 0;
     let made = [];               // gems made this try, per level
     let crateList = [];
+    let firstId = 0;             // the number the stage's first crate or gem gets: the same at every try (game.js newGame)
 
     const have = g => g.k === 'crates' ? broken : g.k === 'make' ? (made[g.t] | 0) : g.k === 'score' ? score : 0;
     const goalsMet = () => stage.goals.every(g => have(g) >= g.n);
@@ -235,6 +236,7 @@ const Mine = (() => {
             ...(jar.beams || []).map(([x1, y1, x2, y2]) => beamBody([x1, fy(y1), x2, fy(y2)])),
             ...(jar.pegs || []).map(([x, y]) => pegBody([x, fy(y)]))
         ]);
+        firstId = Matter.Common._nextId;
         placeLayout();
         [ART.crate, ART.strong, ART.cracked].forEach(src => { const im = new Image(); im.src = src; });
     }
@@ -399,12 +401,13 @@ const Mine = (() => {
 
     // after the panel: the next stage, or the same one again (the full-screen ad between, from stage 4 on)
     function again() {
-        const go = () => { location.href = `${location.pathname}?mine=${lastWin && N < STAGES.length ? N + 1 : N}`; };
+        // (the next stage is a page of its own; another try of this one starts in the same page: game.js RESTART)
+        const go = () => { if (lastWin && N < STAGES.length) goTo(`${location.pathname}?mine=${N + 1}`); else playAgain(); };
         if (N <= 3) go(); else Ads.showInterstitial(go);
     }
     function toMap() {
         try { sessionStorage.setItem(MENU_NEXT, '1'); sessionStorage.setItem(MAP_NEXT, '1'); } catch (e) {}
-        location.href = location.pathname;
+        goTo(location.pathname);
     }
 
     // ---------- the stage's top bar: goals, drops left, the stars still possible ----------
@@ -443,7 +446,20 @@ const Mine = (() => {
         exit.onclick = () => toMap();
         progressUI();
         dropsUI();
-        setTimeout(() => showTip(turnWords(stage.tip) || goalLine()), 500);
+        const tip = () => showTip(turnWords(stage.tip) || goalLine());
+        setTimeout(tip, 500);
+        // another try of the stage (game.js newGame has emptied the jar): its crates and gems, and nothing done yet
+        onGame('restart', () => {
+            dropsLeft = stage.drops;
+            extraUsed = false; broken = 0; ended = false; winIn = -1; idle = 0; made = [];
+            lastWin = false;
+            Matter.Common._nextId = firstId;
+            placeLayout();
+            progressUI();
+            dropsUI();
+            const no = gameNo;
+            setTimeout(() => { if (no === gameNo) tip(); }, 500);
+        });
         onGame('drop', () => { if ($('tut-bubble').style.display === 'block' && dropsLeft < stage.drops - 1) $('tut-bubble').style.display = 'none'; });
         // Keep Going (the jar was full, the player watched an ad): the same try goes on
         onGame('revive', () => { ended = false; idle = 0; winIn = -1; checkGoals(); });
@@ -453,8 +469,7 @@ const Mine = (() => {
             dropsLeft += 5;
             ended = false;
             idle = 0;
-            isGameOver = false;
-            dangerTimer = 0;
+            goOn();   // (game.js: the panel goes, the jar is as it was)
             ['go-stars', 'go-xp', 'more-drops', 'revive', 'go-unlock', 'go-goal', 'go-reward', 'go-boost', 'go-bonus'].forEach(id => { $(id).style.display = 'none'; });
             $('gameover').classList.remove('show');
             dropsUI();
@@ -629,7 +644,7 @@ const Mine = (() => {
     function play(n) {
         try { sessionStorage.setItem(`${GAME.id}.session`, '1'); } catch (e) {}
         if (typeof saveGame === 'function') saveGame();
-        location.href = `${location.pathname}?mine=${n}`;
+        goTo(`${location.pathname}?mine=${n}`);
     }
     function initMapUI() {
         $('map-close').onclick = () => { Sound.play('tap'); closeMap(); };
@@ -648,15 +663,8 @@ const Mine = (() => {
     // tests and the stage calibration (tools/calibrate_mine.js): the same stage again, in place, without a reload
     function restart(opts = {}) {
         if (!stage) return;
-        Matter.Composite.allBodies(engine.world).filter(b => b.tier !== undefined || b.crate).forEach(b => Matter.Composite.remove(engine.world, b));
-        isGameOver = false; dangerTimer = 0; score = 0; combo = 0; dropsWithoutMerge = 0; revives = 0;
-        $('gameover').classList.remove('show');
-        dropRandom.setState(seedOf(N));
-        currentTier = randomDropTier(); nextTier = randomDropTier(); afterTier = randomDropTier();
-        dropsLeft = opts.drops || stage.drops;
-        extraUsed = false; broken = 0; ended = false; winIn = -1; idle = 0; made = [];
-        placeLayout();
-        progressUI(); dropsUI(); updateUI();
+        newGame();
+        if (opts.drops) { dropsLeft = opts.drops; dropsUI(); }
     }
 
     document.addEventListener('DOMContentLoaded', () => {
