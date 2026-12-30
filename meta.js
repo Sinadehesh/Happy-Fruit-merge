@@ -409,7 +409,7 @@
         $('rush-timer').classList.toggle('urgent', rushStarted && sec <= 10);
     }
     function rushTick() {
-        const now = performance.now(), dt = now - last;
+        const now = performance.now(), dt = Math.min(250, now - last);   // (the page stood still, behind a phone call or another app: that time is not the player's)
         last = now;
         if (!rushStarted || isGameOver || menuOpen || document.hidden || Ads.isShowing() || document.querySelector('.overlay.show')) return;
         rushLeft -= dt;
