@@ -484,6 +484,7 @@ add('heart', 0.7, false, () => { const low = drive(1.8); [[0, 88, 0.95], [0.18, 
         { title: 'Monkeys Spinning Monkeys', file: 'monkeys_spinning_monkeys', bpm: 72, first: 0.052, tune: 0, each: 2,
             keys: [[0, 0], [33, 1], [34, 2], [35, 3], [37, 4], [38, 5], [39, 6], [51, 7]], chords: 'C8 F2 C2 D2 G2 C8 F2 C2 D2 G2 C Db D Eb2 E F Gb12 G8 C2 G2 A2 D2 G9' }
     ];
+    if (prefs.music >= SONGS.length || !Number.isInteger(prefs.music)) prefs.music = 0;   // (a song that is not there, from a broken save)
     const LETTERS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
     const chordOf = name => { const r = LETTERS[name[0]] + (name[1] === 'b' ? 11 : 0); return [r % 12, (r + (/m/.test(name) ? 3 : 4)) % 12, (r + 7) % 12]; };
     // a song's chords written out, one for every step: [root, third, fifth]

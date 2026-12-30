@@ -175,9 +175,9 @@ const MODE = GAME.mode || (MODES[params.get('mode')] ? params.get('mode') : 'fru
 // opens by making the gems GAME.unlocks asks for (counted from the moment the set before it opened), in order.
 // The chosen set is remembered.
 const UNLOCK_KEY = `${GAME.id}.unlock`;
-const UNLOCK = (() => { try { return JSON.parse(localStorage.getItem(UNLOCK_KEY)) || {}; } catch (e) { return {}; } })();
+const UNLOCK = (() => { try { const v = JSON.parse(localStorage.getItem(UNLOCK_KEY)); return v && typeof v === 'object' ? { ...v } : {}; } catch (e) { return {}; } })();
 UNLOCK.opened = UNLOCK.opened | 0;                                 // how many sets after the first are open
-UNLOCK.made = Array.isArray(UNLOCK.made) ? UNLOCK.made : [];      // gems made toward the next one, per level
+UNLOCK.made = Array.isArray(UNLOCK.made) ? UNLOCK.made.map(n => n | 0) : [];      // gems made toward the next one, per level
 // The unlock link, to try every set without playing for it: ?unlock=all opens all the gem sets in this browser
 // (UNLOCK.all), ?unlock=off closes them again; the sets earned by playing stay open and their progress is kept.
 // (The app has no address bar, so it works on the web only.)
@@ -1436,8 +1436,12 @@ const SPEED = GAME.speed || 1.3;        // game time for each ms of real time
 const MAX_STEPS = 5;                    // most steps in one frame: a slow phone slows the game down, it doesn't choke
 const runner = Runner.create();
 let clockOn = true, clockAt = null, owed = 0;   // owed: game time that has passed and is not stepped yet
-Runner.run = () => { clockOn = true; return runner; };
-Runner.stop = () => { clockOn = false; };
+// Something is in front of the game: a panel or the home menu (the panel after a game is no cover: that game is over). The
+// game stands still behind it, whoever starts the clock: started there, it waits, and runs as soon as nothing is in front.
+const covered = () => !!document.querySelector('.overlay.show:not(#gameover)') || !!(window.Meta && Meta.menuOpen);
+let clockWaits = false;
+Runner.run = () => { clockWaits = covered(); clockOn = !clockWaits; return runner; };
+Runner.stop = () => { clockOn = clockWaits = false; };
 // Slow motion for a moment (a great merge, the last gem over the line): the game runs `factor` times as fast for `ms`
 // of real time. Only how fast it plays changes, never what happens. Not in Gem Rush, whose clock is real time, nor in a
 // set that keeps the beat of the music, nor for a player who asked their phone for less motion.
@@ -1486,6 +1490,7 @@ function drawFrame(between, dt = 1 / 60) {
     const dt = clockAt === null ? 0 : now - clockAt;
     clockAt = now;
     Sharp.watch(dt);
+    if (clockWaits && !covered()) Runner.run(runner, engine);
     let slow = 1;
     if (clockOn) {
         if (slowLeft > 0) { slow = slowFactor + (1 - slowFactor) * Math.max(0, 1 - slowLeft / 150); slowLeft -= dt; }   // (back to full speed over the last 150 ms)
@@ -1915,6 +1920,7 @@ playArea.addEventListener('pointerup', (e) => {
     holding = null;
     setHeld(false);
     if (isGameOver || Ads.isShowing()) return;
+    if (covered()) { bombToHand(); return; }   // (another finger has opened a panel: the gem stays in the hand)
     dropX = clampX(pointerToGameX(e), currentTier);
     dropFruit();
 });
@@ -2923,6 +2929,18 @@ function syncSprite(body) {
     body.render.sprite.yScale = scale;
 }
 
+// A gem that was still growing when the jar was noted (for Undo, or the saved game) goes on from the size it had: at its
+// full size at once it would stand in the wall and in its neighbours, and throw the pile about
+function growFrom(body, r) {
+    if (!(r > 0 && r < body.targetRadius)) return;
+    const k = r / body.currentRadius;
+    Body.scale(body, k, k);
+    if (BLOCKS) Body.setInertia(body, Infinity);
+    body.currentRadius = r;
+    body.isGrowing = true;
+    syncSprite(body);
+}
+
 // --- BLOCKS --- (a set with blocks in GAME.skins, the Pixel Treasure)
 // Like an old video game: every gem sits in a square block. A block falls straight down, never turns and never
 // rolls, and blocks stack. A block stays where it lands as long as its middle has something under it, or it
@@ -3148,8 +3166,11 @@ function saveGame() {
     const kind = b => b.rainbow ? -1 : b.tier;   // (a Rainbow gem that has met no gem yet: -1)
     const items = jar.map(b => HEAT ? [kind(b), +b.position.x.toFixed(1), +b.position.y.toFixed(1), +b.angle.toFixed(3), +(b.heat || 0).toFixed(2)]   // (THE HEAT: and how hot it is)
         : [kind(b), +b.position.x.toFixed(1), +b.position.y.toFixed(1), +b.angle.toFixed(3)]);
-    const data = { v: 1, score, current: currentTier, next: nextTier, combo, dropsWithoutMerge, revived: revives, items, float: FLOAT };
+    const data = { v: 1, score, current: currentTier, next: nextTier, combo, dropsWithoutMerge, revived: revives, items, float: FLOAT,
+        best: [BEST_KEY, startBest] };                                  // (what there was to beat when it began, and in which set)
     if (DAILY) Object.assign(data, { date: TODAY, rng: dropRandom.getState(), made, maxCombo });
+    const small = jar.map((b, k) => [k, +b.currentRadius.toFixed(1)]).filter(([k]) => jar[k].isGrowing);
+    if (small.length) data.small = small;                               // (gems that have only just been made: how big they are so far)
     if (fever > 0) data.fever = fever;                                  // (the steps left of it)
     if (feverFrom > 0) data.feverFrom = feverFrom;                      // (and where its gauge began)
     if (rainbow.now || rainbow.next) data.rainbow = [+rainbow.now, +rainbow.next];
@@ -3179,18 +3200,24 @@ function loadGame() {
     const turn = !!data.float !== FLOAT;
     if (HEAT && data.lavaHigh > 0) { lavaWant = lavaY = Math.min(GAME_HEIGHT - DANGER_Y, +data.lavaHigh); lavaFloor(); }   // (the lava where it stood, before the pile is put on it)
     const back = [];   // (the items again, each at its place in the saved list)
-    data.items.forEach(([tier, x, y, angle, hot], k) => {
-        const joins = tier === -1 && !!RAINBOW;
-        if (!okTier(tier) && !joins) return;
+    data.items.forEach((it, k) => {
+        if (!Array.isArray(it)) return;
+        const [tier, x, y, angle, hot] = it, joins = tier === -1 && !!RAINBOW;
+        if (!okTier(tier) && !joins || ![x, y, angle || 0].every(Number.isFinite)) return;   // (one that cannot be right is left out)
         const at = turn ? GAME_HEIGHT - y : y, body = back[k] = joins ? spawnRainbow(x, at) : spawnItem(x, at, tier, false);
         if (!BLOCKS) Body.setAngle(body, (turn ? -1 : 1) * (angle || 0));
         body.isDropping = false;   // it was already in the pile
         body.old = true;           // (WIRES: so it sends no spark)
         if (HEAT && hot > 0) body.heat = Math.min(0.99, +hot);
     });
+    if (Array.isArray(data.small)) data.small.forEach(it => { if (Array.isArray(it) && back[it[0]]) growFrom(back[it[0]], it[1]); });
     score = shownScore = Math.max(0, data.score | 0);
     scoreEl.textContent = score;
     isNewBest = score > 0 && score >= bestScore;
+    if (Array.isArray(data.best) && data.best[0] === BEST_KEY && data.best[1] >= 0) {   // (a best score that this game has beaten already is not beaten once more)
+        startBest = Math.min(bestScore, data.best[1] | 0);
+        tickScore.crowned = score > startBest;
+    }
     if (okTier(data.current)) currentTier = data.current;
     if (okTier(data.next)) nextTier = data.next;
     if (RAINBOW && Array.isArray(data.rainbow)) {
@@ -3199,7 +3226,11 @@ function loadGame() {
         if (rainbow.next) nextTier = RAINBOW.size;
     }
     feverFrom = Math.max(0, data.feverFrom | 0);
-    if (FEVER && data.fever > 0) window.addEventListener('load', () => setFever(data.fever));   // (once everything that shows it is there)
+    if (FEVER && data.fever > 0) {   // (it runs from the first moment: pictures and songs may take long to come, and it would be lost to anybody who left before that)
+        fever = Math.min(FEVER.steps, data.fever | 0);
+        feverLook();
+        window.addEventListener('load', () => { if (fever > 0) emitGame('fever', true); });   // (once everything that shows it is there)
+    }
     if (BEAT) setTune(!data.sour);
     if (LAVA && Array.isArray(data.lava)) {   // (the lava stands where it stood, with the pile on it)
         lavaAsk = Math.max(0, data.lava[0] | 0); lavaDrops = Math.max(0, data.lava[1] | 0);
@@ -3208,10 +3239,10 @@ function loadGame() {
         lavaUI(false);
     }
     if ((LAVA || CLASH && CLASH.cinder) && Array.isArray(data.cinders)) {
-        for (const [x, y, r, angle] of data.cinders) if ([x, y, r].every(Number.isFinite) && r > 4 && r < 200) makeCinder(x, turn ? GAME_HEIGHT - y : y, r, angle || 0);
+        for (const c of data.cinders) if (Array.isArray(c) && [c[0], c[1], c[2], c[3] || 0].every(Number.isFinite) && c[2] > 4 && c[2] < 200) makeCinder(c[0], turn ? GAME_HEIGHT - c[1] : c[1], c[2], c[3] || 0);
     }
     if (SWIRL) {   // (a game saved before the swirl kept count: it has long been through its first patterns)
-        const top = Math.max(0, ...data.items.map(it => it[0] | 0).filter(okTier));
+        const top = Math.max(0, ...back.filter(b => b && !b.rainbow).map(b => b.tier));
         if (Array.isArray(data.swirl)) { swirlMerges = Math.max(0, data.swirl[0] | 0); swirlTop = Math.max(top, Math.min(TIERS.length - 1, data.swirl[1] | 0)); swirlNews = Math.max(0, data.swirl[2] | 0); dangerTimer = Math.max(0, Math.min(SWIRL.grace, data.swirl[3] | 0)); }
         else if (data.items.length) { swirlMerges = SWIRL.chaos + 2; swirlTop = Math.max(top, SWIRL.twos - 1); }
         if (!Array.isArray(data.orbits)) swirlTrim();   // (a game saved before the jar had seats)
@@ -3232,9 +3263,21 @@ function loadGame() {
     }
 }
 
-setInterval(saveGame, 1000);
+setInterval(() => { if (!document.hidden) saveGame(); }, 1000);   // (out of sight nothing happens in the jar, and another tab may have the game by now)
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
 window.addEventListener('pagehide', saveGame);
+
+// The game can be open in two tabs, and Back can bring up a page as it was when it was left. What such a page knows is
+// old. Without this it wrote its old score, level and boosters over everything that had been played since. So a page that
+// was out of sight while another one saved something saves nothing any more, and begins anew when it is seen again.
+let outdated = false;
+function asleep() {
+    outdated = true;
+    try { Storage.prototype.setItem = () => {}; } catch (e) {}   // (nor does any other part of it)
+}
+window.addEventListener('storage', e => { if (document.hidden && (e.key === null || e.key.startsWith(`${GAME.id}.`))) asleep(); });
+document.addEventListener('visibilitychange', () => { if (outdated && !document.hidden) location.reload(); });
+window.addEventListener('pageshow', e => { if (e.persisted) { asleep(); location.reload(); } });
 
 // Physics is paused while an ad is on screen
 // (and stays paused after it while a panel or the home menu is still covering the game)
@@ -3267,7 +3310,7 @@ sizeBtn.href = location.pathname + (GAME.mode ? (REVERSE ? '' : '?size=reverse')
 
 // Settings panel (gear)
 const settings = document.getElementById('settings');
-document.getElementById('btn-settings').addEventListener('click', () => { settings.classList.add('show'); Runner.stop(runner); });
+document.getElementById('btn-settings').addEventListener('click', () => { if (ending) return; settings.classList.add('show'); Runner.stop(runner); });   // (not in the finale: the panel after the game would come over it)
 document.getElementById('btn-close-settings').addEventListener('click', () => { settings.classList.remove('show'); Runner.run(runner, engine); });
 settings.addEventListener('click', (e) => { if (e.target === settings) document.getElementById('btn-close-settings').click(); });
 document.getElementById('btn-new-game').addEventListener('click', () => { settings.classList.remove('show'); playAgain(); });
@@ -3318,6 +3361,16 @@ if (PULL) FX.threads(() => {
 // (3 on every 7th day in a row) and keeps the streak going. Its game and best score are kept apart
 // from the main game, and it can be replayed as often as you like.
 const DAILY_KEY = `${GAME.id}.daily`;
+// What is done once a day (this, and the Daily Gift and the Lucky Wheel, bonus.js) is read back each time it matters. Where the
+// browser takes nothing (its storage is full, or switched off) it is remembered here for as long as the page is open: without
+// that it was never done, and its reward came again and again.
+const Kept = (() => {
+    const here = {};
+    return {
+        read(key) { if (key in here) return here[key]; try { const v = JSON.parse(localStorage.getItem(key)); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } },
+        write(key, value) { delete here[key]; try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { here[key] = value; } }
+    };
+})();
 const made = new Array(TIERS.length).fill(0);   // items made in today's daily game, per level
 let maxCombo = 0;
 const tierName = t => SPRITES[t].split('/').pop().replace(/^\d+_|\.png$/g, '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -3345,9 +3398,7 @@ function goalProgress(g) {   // [have, need]
     if (g.kind === 'score') return [score, g.target];
     return [maxCombo, g.target];
 }
-function dailyState() {
-    try { return JSON.parse(localStorage.getItem(DAILY_KEY)) || {}; } catch (e) { return {}; }
-}
+const dailyState = () => Kept.read(DAILY_KEY) || {};
 const doneToday = () => dailyState().lastDone === TODAY;
 
 function dailyOnMerge(tier) {
@@ -3367,7 +3418,7 @@ function dailyCheck() {
     st.streak = st.lastDone === YESTERDAY ? (st.streak || 0) + 1 : 1;
     st.lastDone = TODAY;
     st.total = (st.total || 0) + 1;
-    try { localStorage.setItem(DAILY_KEY, JSON.stringify(st)); } catch (e) {}
+    Kept.write(DAILY_KEY, st);
     const reward = st.streak % 7 === 0 ? 3 : 1;
     addZaps(reward);
     updateGoal();
@@ -3424,6 +3475,7 @@ function zapUI() {
     document.getElementById('zap-count').textContent = zaps > 0 ? zaps : (Ads.rewardedReady() ? 'AD' : '0');
 }
 function setZapArmed(on) {
+    if (on && !pickable(ZAPS_MORE).length) { showToast('Drop a gem first'); return; }
     zapArmed = on;
     if (on && starArmed) setStarArmed(false);
     zapUI();
@@ -3439,12 +3491,15 @@ zapBtn.addEventListener('click', () => {
     else showToast(GAME.daily ? 'Finish the Daily Challenge for more Zaps' : 'No Zaps left');
 });
 
-// the gem under the finger (or the nearest one within a finger's width) for a booster;
-// withCrates: a Gem Mine crate can be picked too
+// what a booster can pick (withCrates: a Gem Mine crate and a cinder too). With nothing there it is not armed: every tap
+// would ask for a gem that is not in the jar, and none could be dropped.
+const pickable = withCrates => Composite.allBodies(engine.world).filter(b => (b.tier !== undefined || (withCrates && (b.crate || b.cinder))) && !b.isMerging);
+const ZAPS_MORE = !!MINE || !!CLASH || !!LAVA;
+// the gem under the finger (or the nearest one within a finger's width) for a booster
 function gemAt(e, withCrates) {
     const rect = board.getBoundingClientRect();
     const p = { x: (e.clientX - rect.left) * (GAME_WIDTH / rect.width), y: (e.clientY - rect.top) * (GAME_HEIGHT / rect.height) };
-    const items = Composite.allBodies(engine.world).filter(b => (b.tier !== undefined || (withCrates && (b.crate || b.cinder))) && !b.isMerging);
+    const items = pickable(withCrates);
     let target = Matter.Query.point(items, p)[0];
     if (!target) {
         let nearest = 24;
@@ -3458,7 +3513,8 @@ function gemAt(e, withCrates) {
 
 // a tap on the board while the Zap is armed (in the Gem Mine, a crate can be zapped: it breaks)
 function zapAt(e) {
-    const target = gemAt(e, !!MINE || !!CLASH || !!LAVA);
+    const target = gemAt(e, ZAPS_MORE);
+    if (!target && !pickable(ZAPS_MORE).length) { setZapArmed(false); showToast('Drop a gem first'); return; }
     if (!target) { showToast(MINE ? 'Tap a gem or a crate to zap it' : CLASH || LAVA ? 'Tap a gem or a cinder to zap it' : 'Tap a gem to zap it'); return; }
     if (target.crate) {
         FX.zap(target.position.x, target.position.y, 30);
@@ -3505,6 +3561,7 @@ function starUI() {
     document.getElementById('star-count').textContent = stars > 0 ? stars : (Ads.rewardedReady() ? 'AD' : '0');
 }
 function setStarArmed(on) {
+    if (on && !pickable().length) { showToast('Drop a gem first'); return; }
     starArmed = on;
     if (on && zapArmed) setZapArmed(false);
     starUI();
@@ -3523,6 +3580,7 @@ starBtn.addEventListener('click', () => {
 
 function starAt(e) {
     const target = gemAt(e);
+    if (!target && !pickable().length) { setStarArmed(false); showToast('Drop a gem first'); return; }
     if (!target) { showToast('Tap a gem to make it better'); return; }
     if (target.rainbow) { showToast('Put a gem on it: it joins any'); return; }
     if (target.tier >= TIERS.length - 1) { showToast('That one is already the best'); return; }
@@ -3575,7 +3633,7 @@ function snapshot() {
     return {
         items: jar.map(b => ({
             tier: b.tier, rainbow: !!b.rainbow, x: b.position.x, y: b.position.y, angle: b.angle,
-            vx: b.velocity.x, vy: b.velocity.y, spin: b.angularVelocity, dropping: !!b.isDropping, heat: b.heat || 0 })),
+            vx: b.velocity.x, vy: b.velocity.y, spin: b.angularVelocity, dropping: !!b.isDropping, size: b.isGrowing ? b.currentRadius : 0, heat: b.heat || 0 })),
         score, bestScore, isNewBest, combo, dropsWithoutMerge, current: currentTier, next: nextTier, mate: currentMate, nextMate, heat, bomb,
         fever, feverFrom, rainbow: { ...rainbow },
         swirl: [swirlMerges, swirlTop], orbits: SWIRL ? swirlKeep(jar) : null, timer: dangerTimer, tune: inTune, lava: [lavaAsk, lavaDrops, lavaY, eruptIn], lavaHigh: [lavaWant, lavaY],
@@ -3595,6 +3653,7 @@ function undoLastDrop() {
         if (!BLOCKS) { Body.setAngle(body, it.angle); Body.setAngularVelocity(body, it.spin); }
         Body.setVelocity(body, { x: it.vx, y: it.vy });
         body.isDropping = it.dropping;
+        growFrom(body, it.size);
         body.old = !it.dropping;   // (WIRES: a gem put back in the pile sends no spark)
         if (it.heat) body.heat = it.heat;
         return body;
@@ -3792,7 +3851,7 @@ if (UNLOCK_LINK && SKINS.length > 1) window.addEventListener('load', () => setTi
 }, 300));
 
 bestEl.textContent = bestScore;
-loadGame();
+try { loadGame(); } catch (e) { console.warn('The saved game could not be read', e); newGame(); }   // (whatever is wrong with it: the game starts)
 initDaily();
 initZap();
 initSkins();

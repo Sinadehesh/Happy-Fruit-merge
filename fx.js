@@ -4,18 +4,18 @@
 // for the visit: it never goes back up, so the picture never flickers between two of them.
 const Sharp = (() => {
     const KEY = `${GAME.id}.sharp`, told = [];
-    let most = 2, sum = 0, n = 0, late = 0, before = 0;   // before: how long a frame took on average when it last went down
+    let most = 2, sum = 0, all = 0, n = 0, late = 0, before = 0;   // before: how long a frame took on average when it last went down
     try { const v = +sessionStorage.getItem(KEY); if (v === 1.5 || v === 1) most = v; } catch (e) {}
     const ratio = () => Math.max(1, Math.min(most, window.devicePixelRatio || 1));
     function watch(ms) {   // every frame, with the time since the one before
         if (!(ms > 0) || ms > 400 || ratio() <= 1) return;   // (back from another app)
-        sum += Math.min(ms, 100);
-        if (++n < 80) return;
-        const mean = sum / n;
-        sum = n = 0;
+        sum += Math.min(ms, 100); all += ms;   // (a single hitch, while something loads, does not count for much)
+        if (++n < 80 && (all < 2500 || n < 10)) return;   // (or two and a half seconds: the slowest phones are not to wait the longest)
+        const mean = sum / n, took = all / n;
+        sum = all = n = 0;
         late = mean > 22 ? late + 1 : 0;   // (under about 45 frames a second, twice in a row)
-        if (late < 2 || (before && mean > before * 0.92)) return;   // (the last step down made no difference: it is not the picture that is slow)
-        late = 0; before = mean;
+        if (late < 2 || (before && took > before * 0.92)) return;   // (the last step down made no difference: it is not the picture that is slow)
+        late = 0; before = took;
         most = ratio() > 1.5 ? 1.5 : 1;
         try { sessionStorage.setItem(KEY, most); } catch (e) {}
         told.forEach(fn => fn());
@@ -1341,9 +1341,11 @@ const FX = (() => {
         // a new game in the same page (game.js newGame): nothing of the one before is left in the air
         onGame('restart', () => { effects = []; if (shake) { shake = null; boardEl.style.transform = ''; } if (sea) sea.ripples = []; trailsBy.clear(); trailTick = seatsWas = seatFlash = 0; });
     }
-    let placedAt = 0;
+    let placedAt = 0, placeLater = false;
     function place() {
-        if (!boardEl || shake || !boardEl.clientWidth) return;   // (not while it shakes, nor when it is not on the page)
+        if (!boardEl || !boardEl.clientWidth) return;   // (not when it is not on the page)
+        placeLater = !!shake;                           // (nor while it shakes: when that is over. The phone may have been turned just then)
+        if (shake) return;
         placedAt = performance.now();
         const b = boardEl.getBoundingClientRect(), s = scoreEl && scoreEl.offsetWidth ? scoreEl.getBoundingClientRect() : null, dpr = Sharp.ratio();
         const x0 = b.left + boardEl.clientLeft, y0 = b.top + boardEl.clientTop, one = boardEl.clientWidth / W;   // (one: css px for each px of the game)
@@ -1359,6 +1361,7 @@ const FX = (() => {
     function clear() {
         effects = []; bits.length = 0; flights.length = 0; owed = 0; papers.length = 0; shake = null; pace = 1;
         if (boardEl) boardEl.style.transform = '';
+        if (placeLater) place();
     }
 
     // draw an image centred at (x, y) with its larger side `size` px
@@ -1597,7 +1600,7 @@ const FX = (() => {
     function shakeStep(dt) {
         if (!shake) return;
         shake.t += dt;
-        if (shake.t >= shake.dur) { shake = null; boardEl.style.transform = ''; return; }
+        if (shake.t >= shake.dur) { shake = null; boardEl.style.transform = ''; if (placeLater) place(); return; }
         const fade = 1 - shake.t / shake.dur, a = shake.amp * fade * fade, th = shake.thump * Math.exp(-shake.t * 16);
         boardEl.style.transform = `translate3d(${(Math.sin(shake.t * 63) * a * 0.35).toFixed(2)}px, ${(Math.sin(shake.t * 89) * a * 0.8 + th * 5 * down).toFixed(2)}px, 0) scale(${(1 + th * 0.012).toFixed(4)})`;
     }

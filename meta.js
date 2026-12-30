@@ -29,8 +29,8 @@
 
     // ---------- profile ----------
     const PROFILE_KEY = `${GAME.id}.profile`;
-    const P = Object.assign({ xp: 0, level: 1, tutorial: false, quests: 0, rushStars: 0, bestStreak: 0, theme: 'default', seen: -1, boostUntil: 0 },
-        (() => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || {}; } catch (e) { return {}; } })());
+    const BLANK = { xp: 0, level: 1, tutorial: false, quests: 0, rushStars: 0, bestStreak: 0, theme: 'default', seen: -1, boostUntil: 0 };
+    const P = Object.assign({}, BLANK, (() => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || {}; } catch (e) { return {}; } })());
     const saveProfile = () => { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(P)); } catch (e) {} };
 
     // ---------- 200 levels ----------
@@ -40,6 +40,11 @@
     const MAX_LEVEL = 200;
     const xpFor = n => n <= 1 ? 0 : Math.round(250000 * Math.pow((n - 1) / 9, 1.84) / 100) * 100;
     const levelOf = xp => { let n = 1; while (n < MAX_LEVEL && xpFor(n + 1) <= xp) n++; return n; };
+    // a saved value that cannot be right starts anew, and the others stay (the XP from the level, which still says how far it was)
+    const noXP = typeof P.xp !== 'number';
+    for (const k in BLANK) if (typeof P[k] !== typeof BLANK[k]) P[k] = BLANK[k];
+    P.level = Math.max(1, Math.min(MAX_LEVEL, P.level | 0));
+    if (noXP) P.xp = xpFor(P.level);
     const TITLES = [[1, 'Pebble Picker'], [10, 'Rock Hound'], [20, 'Stone Polisher'], [30, 'Crystal Seeker'], [40, 'Gem Hunter'],
         [50, 'Jewel Crafter'], [60, 'Treasure Finder'], [70, 'Geode Cracker'], [80, 'Opal Charmer'], [90, 'Ruby Royal'],
         [100, 'Sapphire Sage'], [110, 'Emerald Expert'], [120, 'Topaz Titan'], [130, 'Amethyst Ace'], [140, 'Prism Master'],
@@ -271,6 +276,7 @@
     };
     const QUEST_REWARD = { easy: { xp: 3000, zaps: 1, stars: 0 }, medium: { xp: 8000, zaps: 2, stars: 0 }, hard: { xp: 20000, zaps: 2, stars: 1 } };
     let Q = (() => { try { return JSON.parse(localStorage.getItem(QUEST_KEY)); } catch (e) { return null; } })();
+    if (Q && !(Array.isArray(Q.list) && Q.list.every(s => s && QUEST_REWARD[s.d] && s.q && s.q.n > 0 && Number.isFinite(s.have)))) Q = null;   // (broken: new ones)
     const saveQuests = () => { try { localStorage.setItem(QUEST_KEY, JSON.stringify(Q)); } catch (e) {} };
     const poolFor = d => QUEST_POOL[d].filter(q => (q.k !== 'rush' || featureOpen('rush')) && (q.k !== 'make' || q.t < TIERS.length - 1));
     function newQuests(period) {
@@ -409,7 +415,7 @@
         $('rush-timer').classList.toggle('urgent', rushStarted && sec <= 10);
     }
     function rushTick() {
-        const now = performance.now(), dt = now - last;
+        const now = performance.now(), dt = Math.min(250, now - last);   // (the page stood still, behind a phone call or another app: that time is not the player's)
         last = now;
         if (!rushStarted || isGameOver || menuOpen || document.hidden || Ads.isShowing() || document.querySelector('.overlay.show')) return;
         rushLeft -= dt;
@@ -474,7 +480,17 @@
         t.classList.toggle('has-news', !locked && !!news);
         t.querySelector('small').textContent = locked ? `Level ${FEATURES[feature]}` : sub;
     }
+    // The app stays open for days. On another day than the one the page began on it begins anew behind the menu: the Daily
+    // Challenge said "Done today" all day long, and a streak was lost by believing it.
+    function newDay() {
+        if (!menuOpen || localDate(0) === TODAY || document.hidden || document.querySelector('.overlay.show')) return;
+        saveGame();
+        try { sessionStorage.setItem(MENU_NEXT, '1'); } catch (e) {}
+        goTo(location.href);
+    }
+    document.addEventListener('visibilitychange', () => { if (menuOpen && !document.hidden) updateMenu(); });
     function updateMenu() {
+        newDay();
         const n = P.level, lo = xpFor(n), hi = xpFor(n + 1);
         $('menu-level').textContent = n;
         $('menu-rank-name').textContent = titleFor(n);
@@ -536,7 +552,7 @@
     function closeMenu() {
         menuOpen = false;
         $('menu').style.display = 'none';
-        if (!document.querySelector('.overlay.show')) Runner.run(runner, engine);
+        Runner.run(runner, engine);
     }
     function lockedTap(feature) {
         if (!feature || featureOpen(feature)) return false;
@@ -658,6 +674,7 @@
                 // the next gem is the same kind, so it can merge with the one on the board
                 setTimeout(() => {
                     if (tut !== 3) return;
+                    rainbow.now = false;   // (nor a Rainbow gem, which joins any)
                     currentTier = tier;
                     updateUI();
                     tutShow('Two of the same gem merge into a better one. Drop it on its twin!', sameGemSpot());
@@ -688,7 +705,7 @@
             else if (q.k === 'combo') s.have = Math.max(s.have, comboNow);
         });
     });
-    onGame('fever', on => { if (on) questUpdate((q, s) => { if (q.k === 'fever') s.have++; }); });
+    onGame('fever', on => { if (on && fever === FEVER.steps) questUpdate((q, s) => { if (q.k === 'fever') s.have++; }); });   // (not one that comes back with the saved game or a drop taken back: only a new one is whole)
     onGame('rainbow', what => { if (what === 'merge') questUpdate((q, s) => { if (q.k === 'rainbow') s.have++; }); });
     onGame('discover', tier => addXP(250 * (tier + 1)));   // (game.js THE SWIRL: a level made for the first time ever)
     onGame('gameOver', (reason, sc) => {
@@ -737,7 +754,7 @@
     if (RUSH) initRush();
     else if (!DAILY && !MINE) {
         $('lvl-chip').style.display = '';
-        $('lvl-chip').onclick = () => { Sound.play('tap'); goHome(); };
+        $('lvl-chip').onclick = () => { if (ending) return; Sound.play('tap'); goHome(); };   // (not in the finale: the panel after the game would come over the menu)
         updateChip();
     }
     let showMenu = false;

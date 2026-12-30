@@ -13,8 +13,7 @@
     const $ = id => document.getElementById(id);
     const inApp = !!window.AndroidApp;
     const { ICON, featureOpen } = Meta;
-    const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
-    const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} };
+    const { read, write } = Kept;   // (game.js)
     const img = src => { const i = document.createElement('img'); i.src = src; i.alt = ''; return i; };
     const short = n => n >= 1000 ? (n / 1000) + 'k' : String(n);
     const untilTomorrow = () => { const d = new Date(); d.setHours(24, 0, 0, 0); return d - Date.now(); };
@@ -233,16 +232,16 @@
         $('gift').classList.add('show');
     }
     // on the home menu: today's gift opens by itself, once a day (after the level-up card, if there is one)
-    let popTimer = 0;
+    let popTimer = 0, shown = null;
     function onMenuOpen() {
         clearTimeout(popTimer);
-        let shown = null;
-        try { shown = sessionStorage.getItem(GIFT_SHOWN); } catch (e) {}
+        try { shown = sessionStorage.getItem(GIFT_SHOWN) || shown; } catch (e) {}
         const today = localDate(0);
         if (shown === today) return;
         const attempt = left => {
             if (!Meta.menuOpen || !featureOpen('gift') || giftToday().claimed) return;
             if (document.querySelector('.overlay.show')) { if (left > 0) popTimer = setTimeout(() => attempt(left - 1), 600); return; }
+            shown = today;
             try { sessionStorage.setItem(GIFT_SHOWN, today); } catch (e) {}
             openGift();
         };
