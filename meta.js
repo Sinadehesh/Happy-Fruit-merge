@@ -342,6 +342,7 @@
         loudUntil = 0;
         ['go-next', 'go-stars', 'go-boost', 'go-bonus', 'more-time', 'btn-go-home'].forEach(id => { $(id).style.display = 'none'; });
         if (RUSH) rushAgain();
+        if (menuOpen) updateMenu();   // (begun in the settings over the menu: there is no game to go on with any more)
         if (tut) { endTutorial(true); const no = gameNo; setTimeout(() => { if (no === gameNo) maybeTutorial(); }, 300); }   // (it was in the middle of it: from the start)
     });
 
