@@ -78,6 +78,8 @@ const Haptics = (() => {
         // the end of a game: the gems go off one after another, light ticks that grow, and a thump for the greatest
         finale(i, n) { if (i >= n - 1) buzz([34, 40, 90], 4); else buzz(8 + 12 * i / n, 2); },
         newBest() { buzz([25, 50, 25, 50, 80], 3); },
+        mission() { buzz([16, 40, 30], 2); },              // one of the three missions is done
+        missionSet() { buzz([24, 45, 24, 45, 24, 45, 90], 3); },   // all three
         gameOver() { buzz([120, 80, 250], 5); },
         tap() { buzz(8, 1); },
         // Gem Mine: a crate cracking (one knock) or breaking (a crunchy triple)
