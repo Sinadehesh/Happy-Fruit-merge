@@ -61,18 +61,19 @@ async function finger(p, x) {
         ok(`${name}: the words, the name and the hand fit into the jar, one under the other`, fits);
 
         // the first two drops with a finger, as fast as they come: nothing has to be waited for
-        const t0 = Date.now(), all = new Set(), look = async () => { (await p.evaluate(() => clash())).forEach(o => all.add(o)); };
+        const from = await p.evaluate(() => engine.timing.timestamp), all = new Set(), look = async () => { (await p.evaluate(() => clash())).forEach(o => all.add(o)); };
         await finger(p, 150);
         await p.waitForTimeout(260);
         const gone = await p.evaluate(() => !up('tut-show') && !up('tut-logo') && !up('lesson'));
-        const ring = await wait(p, () => document.getElementById('tut-ring').classList.contains('on') && up('lesson'));
-        await p.waitForTimeout(250);   // (it has come to rest)
-        const at = await p.evaluate(() => { const g = gems()[0], r = document.getElementById('tut-ring'), j = board.getBoundingClientRect(); const b = r.getBoundingClientRect(); return { words: text('lesson'), off: Math.hypot((b.left - j.left - board.clientLeft) / board.clientWidth * 450 - g.position.x, (b.top - j.top - board.clientTop) / board.clientHeight * GAME_HEIGHT - g.position.y), x: g.position.x }; });
+        const at = () => p.evaluate(() => { const g = gems()[0], j = board.getBoundingClientRect(), b = document.getElementById('tut-ring').getBoundingClientRect(); return { on: document.getElementById('tut-ring').classList.contains('on'), words: text('lesson'), x: g.position.x, y: g.position.y, rx: (b.left - j.left - board.clientLeft) / board.clientWidth * 450, ry: (b.top - j.top - board.clientTop) / board.clientHeight * GAME_HEIGHT }; });
+        const right = s => s.on && /alike/.test(s.words) && Math.hypot(s.rx - s.x, s.ry - s.y) < 6;
+        let s2 = await at();
+        for (let i = 0; i < 30 && !right(s2); i++) { await p.waitForTimeout(100); s2 = await at(); }
         await look();
-        ok(`${name}: the hand goes at the first touch; then the ring is on the gem that is like the one in hand`, gone && ring && /alike/.test(at.words) && at.off < 6, JSON.stringify(at));
-        await finger(p, at.x);
-        const merged = await wait(p, () => gems().some(g => g.tier === 1), 4000);
-        ok(`${name}: the first merge within a few seconds`, merged && Date.now() - t0 < 6000, `${((Date.now() - t0) / 1000).toFixed(1)} s after the first touch`);
+        ok(`${name}: the hand goes at the first touch; then the ring is on the gem that is like the one in hand`, gone && right(s2), JSON.stringify(s2));
+        await finger(p, s2.x);
+        const merged = await wait(p, () => gems().some(g => g.tier === 1), 8000), ms = await p.evaluate(() => engine.timing.timestamp) - from;
+        ok(`${name}: the first merge within a few seconds`, merged && ms < 6000, `${(ms / 1000).toFixed(1)} s of the game's time after the first touch`);
 
         // the rest of the lesson (time runs quicker now): each gem on its like, or where there is room
         const r = await p.evaluate(async () => {
@@ -186,7 +187,47 @@ async function finger(p, x) {
         await p.context().close();
     });
 
-    await Promise.all(parts.map(f => f()));
+    // ---- the level-up card: after a game or on the menu, never over the big words of a game; a tap anywhere, at any time, goes on
+    for (const size of [null, SMALL]) parts.push(async () => {
+        const name = size ? 'the level card on a small phone' : 'the level card';
+        const p = await visit(browser, { size, storage: { profile: { tutorial: true, level: 9, xp: 206000, seen: 99 }, best: '18470' } });
+        const card = () => p.evaluate(() => { const c = document.getElementById('levelup'), b = c.querySelector('.lu-card').getBoundingClientRect(); return { on: c.classList.contains('show') && !c.classList.contains('out'), fits: !b.height || (b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth), says: document.getElementById('lu-level').getAttribute('aria-label'), title: text('lu-rank'), got: [...document.querySelectorAll('#lu-rewards > span:not(.lucky)')].map(s => s.textContent).join(), ad: up('lu-double') }; });
+        await p.evaluate(() => { document.getElementById('menu-play').click(); score = 5000; window.zapsWere = zaps; Meta.addXP(Meta.xpFor(12) - Meta.P.xp + 10); window.zapsAre = zaps; gameOver('full'); });
+        await wait(p, () => document.getElementById('levelup').classList.contains('show'), 9000);
+        await p.waitForTimeout(1500);
+        const a = await card();
+        ok(`${name}: the number, the new title and what it brought, all on the page; no ad on the web`, a.on && a.fits && a.says === 'Level 12' && a.title === 'New title: Rock Hound' && a.got === '×5,×1,Sunset colours' && !a.ad, JSON.stringify(a));
+        await p.touchscreen.tap(30, 30);
+        const gone = await wait(p, () => !document.getElementById('levelup').classList.contains('show'), 600), flew = await p.evaluate(() => document.querySelectorAll('.flies').length);
+        await p.waitForTimeout(800);
+        const left = await p.evaluate(() => ({ flies: document.querySelectorAll('.flies').length, zaps: zaps === zapsAre && zapsAre >= zapsWere + 5, panel: up('btn-restart') }));
+        ok(`${name}: one tap anywhere and it is gone; the rewards fly to their places and are there once`, gone && flew === 3 + (await p.evaluate(() => document.querySelectorAll('#lu-rewards .lucky').length)) && !left.flies && left.zaps && left.panel, JSON.stringify([flew, left]));
+        // a hasty player: a tap before anything has dropped in
+        await p.evaluate(() => { newGame(); Meta.addXP(Meta.xpFor(13) - Meta.P.xp + 10); Meta.openMenu(); });
+        await wait(p, () => document.getElementById('levelup').classList.contains('show'), 2000);
+        await p.waitForTimeout(340);
+        await p.touchscreen.tap(200, 300);
+        ok(`${name}: on the menu too, and at once if the player likes`, await wait(p, () => !document.getElementById('levelup').classList.contains('show') && Meta.menuOpen, 500) && !(await card()).on && !p.errs.length, p.errs.join('|'));
+        await p.context().close();
+    });
+    parts.push(async () => {
+        const p = await visit(browser, { storage: { profile: { tutorial: true, level: 3, xp: 14000, seen: 99 } } });
+        const r = await p.evaluate(async () => {
+            const words = [], was = FX.banner, sleep = ms => new Promise(r => setTimeout(r, ms));
+            FX.banner = (w, ...a) => { words.push(w); return was(w, ...a); };
+            document.getElementById('menu-play').click();
+            emitGame('fever', true);
+            Meta.addXP(Meta.xpFor(5) - Meta.P.xp + 10);
+            await sleep(900);
+            const early = words.length, level = Meta.P.level;
+            for (let i = 0; i < 40 && !words.length; i++) await sleep(200);
+            return { early, level, words, says: document.getElementById('toast').textContent, card: document.getElementById('levelup').classList.contains('show') };
+        });
+        ok('a level in the middle of a game: counted at once, its words wait for Fever\'s; two levels are one message, and no card', !r.early && r.level === 5 && r.words.join() === 'word_levelup' && /^Level 5! \+\d Zaps$/.test(r.says) && !r.card, JSON.stringify(r));
+        await p.context().close();
+    });
+
+    await Promise.all([1, 2, 3, 4].map(async () => { while (parts.length) await parts.shift()(); }));   // (four pages at a time)
     await browser.close();
     process.exit(ok.done() ? 1 : 0);
 })();

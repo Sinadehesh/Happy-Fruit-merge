@@ -130,7 +130,7 @@
             const lucky = Math.random() < 0.25 ? 1 : 0;   // a lucky bonus Zap, now and then
             addZaps(r.zaps + lucky);
             if (r.stars) addStars(r.stars);
-            pending = pending || { zaps: 0, stars: 0, opens: [], lucky: 0 };
+            pending = pending || { from: P.level - 1, zaps: 0, stars: 0, opens: [], lucky: 0 };
             pending.to = P.level;
             pending.zaps += r.zaps;
             pending.stars += r.stars;
@@ -182,40 +182,105 @@
         $('lvl-chip').querySelector('.xp-bar').classList.toggle('near', pct >= 80 && n < MAX_LEVEL);
     }
 
-    // the level-up card: shown after a game or on the menu, once for all the levels gained since the last one
+    // ---------- the level-up card ----------
+    // After a game or on the menu, once for all the levels gained since the last one: the star with the old number bursts into the
+    // new one, what the levels brought drops in one by one, and a tap anywhere sends it to its places and goes on. (It has all been
+    // given when the level came: a quick tap loses nothing.) The timing is in the CSS; here are its sounds and the flights.
+    const BURST = 480;
+    const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let cardTimers = [];
+    function paintRays() {      // the light behind the star, painted once
+        const c = $('lu-rays'), g = c.getContext('2d'), r = c.width / 2, light = g.createRadialGradient(r, r, r * 0.15, r, r, r);
+        if (c.dataset.painted) return;
+        c.dataset.painted = 1;
+        light.addColorStop(0, 'rgba(255, 224, 130, 0.7)');
+        light.addColorStop(1, 'rgba(255, 190, 90, 0)');
+        g.fillStyle = light;
+        for (let i = 0; i < 14; i++) { const a = i / 7 * Math.PI; g.beginPath(); g.moveTo(r, r); g.arc(r, r, r, a, a + (i % 2 ? 0.16 : 0.27)); g.fill(); }
+    }
+    // a picture flies from its place on the page to another, in a bow, and what it reaches gives a little hop
+    function flyTo(pic, to, wait) {
+        const a = pic.getBoundingClientRect(), b = to.getBoundingClientRect(), s = a.width;
+        if (!s || !b.width || calm() || !pic.animate) return;
+        const e = pic.cloneNode(true), at = (x, y, k) => `translate(${x - s / 2}px, ${y - s / 2}px) scale(${k})`;
+        const x = a.left + s / 2, y = a.top + a.height / 2, x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
+        e.classList.add('flies');
+        e.style.width = e.style.height = s + 'px';
+        document.body.append(e);
+        e.animate([{ transform: at(x, y, 1) }, { transform: at((x + x2) / 2 + (x2 < x ? 36 : -36), (y + y2) / 2, 1.15), offset: 0.45 }, { transform: at(x2, y2, 0.5) }], { duration: 430, delay: wait, easing: 'ease-in', fill: 'both' })
+            .onfinish = () => { e.remove(); to.animate([{ scale: 1 }, { scale: 1.2, offset: 0.4 }, { scale: 1 }], { duration: 210 }); };
+    }
     function showLevelCard(then) {
         if (!pending) { if (then) then(); return; }
-        const p = pending;
+        const p = pending, card = $('levelup'), num = $('lu-level'), list = $('lu-rewards'), shownAt = performance.now(), chips = [];
         pending = null;
-        $('lu-level').textContent = p.to;
-        $('lu-rank').textContent = p.title ? `New title: ${p.title}` : titleFor(p.to);
-        const list = $('lu-rewards');
-        list.innerHTML = '';
-        const chip = (icon, text) => { const s = document.createElement('span'); s.append(icon, text); list.append(s); };
-        chip(img(ICON.zap), `×${p.zaps}`);
-        if (p.stars) chip(img(ICON.star), `×${p.stars}`);
-        for (const o of p.opens) {
-            if (o.theme) { const sw = document.createElement('i'); sw.className = 'swatch'; sw.style.background = `linear-gradient(${o.theme.c[0]}, ${o.theme.c[1]})`; chip(sw, `${o.theme.name} colours`); }
-            else if (o.set) chip(img(MODES[o.set.id].sprites[11]), `New gems: ${o.set.name}`);
-            else chip(o.feature === 'rush' ? watch() : img(ICON[o.feature] || ICON.star), FEATURE_NAME[o.feature]);
+        paintRays();
+        const steps = Array.from({ length: p.to - p.from + 1 }, (_, i) => p.from + i), column = document.createElement('span');
+        for (const n of steps.length > 5 ? [p.from, ...steps.slice(-3)] : steps) { const b = document.createElement('b'); b.textContent = n; column.append(b); }
+        column.style.setProperty('--to', `${(1 - column.children.length) * 64}px`);
+        num.replaceChildren(column);
+        num.setAttribute('aria-label', `Level ${p.to}`);
+        num.classList.toggle('long', p.to > 99);
+        $('lu-star').querySelectorAll('i').forEach(i => i.remove());
+        for (let k = 0; k < 14; k++) {
+            const i = document.createElement('i'), a = (k + Math.random() * 0.7) / 14 * Math.PI * 2, r = 120 + Math.random() * 70;
+            i.style.cssText = `--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;--k:${(0.7 + Math.random() * 0.8).toFixed(2)}`;
+            $('lu-star').append(i);
         }
-        $('lu-lucky').textContent = p.lucky ? `Lucky bonus! +${p.lucky} Zap${p.lucky > 1 ? 's' : ''}` : '';
+        $('lu-rank').textContent = p.title ? `New title: ${p.title}` : titleFor(p.to);
+        $('lu-rank').classList.toggle('new', !!p.title);
+        // what it brought, and where each thing goes: the boosters beside the jar (on the menu: to Play), what opened to its place on
+        // the menu (after a game: to Home). What the menu has not shown yet is a present still, here too.
+        list.innerHTML = '';
+        const booster = id => menuOpen ? $('menu-play') : $(id), onMenu = id => menuOpen ? $(id) : $('btn-go-home');
+        const chip = (icon, text, to, cls = '') => {
+            const s = document.createElement('span');
+            s.className = cls;
+            s.style.setProperty('--i', chips.length);
+            s.append(icon, text);
+            list.append(s);
+            chips.push({ s, icon, to: [].concat(to) });
+            return s;
+        };
+        const zaps = chip(img(ICON.zap), `×${p.zaps}`, booster('btn-zap'));
+        if (p.lucky) chip(img(ICON.zap), `+${p.lucky} lucky`, booster('btn-zap'), 'lucky');
+        const stars = p.stars && chip(img(ICON.star), `×${p.stars}`, booster('btn-star'));
+        const wrapped = p.opens.filter(o => o.feature && !byTheJar(o.feature) && !P.shown.includes(o.feature)).map(o => o.feature);
+        if (wrapped.length) chip(img(ICON.gift), `×${wrapped.length}`, menuOpen ? wrapped.map(f => $(PLACE[f])) : onMenu());
+        for (const o of p.opens) {
+            if (o.theme) chip(swatch(o.theme), `${o.theme.name} colours`, onMenu('tile-gems'), 'name');
+            else if (o.set) chip(img(MODES[o.set.id].sprites[11]), `New gems: ${o.set.name}`, onMenu('tile-gems'), 'name');
+            else if (!wrapped.includes(o.feature)) chip(featureIcon(o.feature), FEATURE_NAME[o.feature].replace(' booster', ''), byTheJar(o.feature) ? booster(PLACE[o.feature]) : onMenu(PLACE[o.feature]), 'name');
+        }
         const dbl = $('lu-double');
         dbl.style.display = inApp && Ads.rewardedReady() ? '' : 'none';
         dbl.disabled = false;
         dbl.textContent = '▶ Double';
         dbl.onclick = () => Ads.showRewarded(watched => {
-            if (!watched) return;
+            if (!watched || dbl.disabled) return;
             addZaps(p.zaps);
-            if (p.stars) addStars(p.stars);
+            zaps.lastChild.textContent = `×${p.zaps * 2}`;
+            if (p.stars) { addStars(p.stars); stars.lastChild.textContent = `×${p.stars * 2}`; }
             Sound.play('claim');
             dbl.disabled = true;
             dbl.textContent = 'Doubled!';
         });
-        $('lu-collect').onclick = () => { $('levelup').classList.remove('show'); Sound.play('claim'); if (then) then(); };
-        $('levelup').classList.add('show');
-        Sound.play('levelUp');
-        Haptics.play('maxMerge');
+        card.onclick = e => {   // a tap anywhere (but not one that was meant for what was there before the card)
+            if (e.target === dbl || performance.now() - shownAt < 300 || card.classList.contains('out')) return;
+            cardTimers.forEach(clearTimeout);
+            let n = 0;
+            for (const c of chips) for (const to of c.to) if (to) flyTo(c.icon, to, n++ * 45);
+            Sound.play('claim');
+            Haptics.play('tap');
+            card.classList.add('out');
+            cardTimers = [setTimeout(() => card.classList.remove('show', 'out'), 200)];
+            if (menuOpen) { updateMenu(); wrap(); openPresents(900); }
+            if (then) then();
+        };
+        cardTimers.forEach(clearTimeout);
+        card.classList.remove('out');
+        card.classList.add('show');
+        cardTimers = [setTimeout(() => { Sound.play('levelUp'); Haptics.play('maxMerge'); }, BURST - 30), ...chips.map((c, i) => setTimeout(() => Sound.play('fill', i), 860 + i * 110))];
     }
 
     // ---------- after a game: the one goal that is nearest to done ----------
@@ -618,13 +683,17 @@
     const byTheJar = f => PLACE[f].startsWith('btn');
     const presents = jar => Object.keys(FEATURES).filter(f => featureOpen(f) && byTheJar(f) === !!jar && !P.shown.includes(f)).sort((x, y) => FEATURES[x] - FEATURES[y]);
     let presenting = 0;
-    const wrap = () => { for (const f of Object.keys(PLACE)) $(PLACE[f]).classList.toggle('wrapped', featureOpen(f) && !P.shown.includes(f)); };
+    const wrap = () => {
+        for (const f of Object.keys(PLACE)) $(PLACE[f]).classList.toggle('wrapped', featureOpen(f) && !P.shown.includes(f));
+        $('btn-go-home').classList.toggle('has-present', !!GAME.menu && presents().length > 0);   // (the end panel's button to the menu says that some wait there)
+    };
     const covered = () => !!document.querySelector('.overlay.show') || $('mine-map').style.display === 'flex';
     function unwrapOne(f) {
         const e = $(PLACE[f]);
         P.shown.push(f);
         saveProfile();
-        e.classList.remove('wrapped', 'unwrapped');
+        wrap();
+        e.classList.remove('unwrapped');
         void e.offsetWidth;
         e.classList.add('unwrapped');
         setTimeout(() => e.classList.remove('unwrapped'), 700);
@@ -867,7 +936,6 @@
         $('go-boost').style.display = canBoost() && !otherOffer ? '' : 'none';
         if (window.Bonus) Bonus.onGameOver();
         $('btn-go-home').style.display = '';
-        $('btn-go-home').classList.toggle('has-present', !!GAME.menu && presents().length > 0);
         overLater(() => { if (!document.querySelector('#quests.show, #gift.show, #wheel.show')) showLevelCard(); }, 1900);   // (when the bar has filled; if the next game has begun by then it waits for its end)
     });
     onGame('revive', () => { ['go-next', 'go-stars', 'go-boost', 'go-bonus'].forEach(id => { $(id).style.display = 'none'; }); });

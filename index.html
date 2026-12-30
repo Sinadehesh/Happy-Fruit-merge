@@ -410,8 +410,6 @@
         .lvl-star b { position: relative; top: 2px; font-size: 12px; font-weight: 800; color: #7a3a00; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5); }
         .lvl-star.big { width: 55px; height: 55px; }
         .lvl-star.big b { font-size: 17px; }
-        .lvl-star.huge { width: 89px; height: 89px; margin: 4px auto 2px; display: flex; }
-        .lvl-star.huge b { font-size: 26px; }
         #lvl-chip { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 6px; border: none; border-radius: 19px; background: rgba(255, 255, 255, 0.15); cursor: pointer; }
         #lvl-chip .xp-bar { width: 89px; }
         #lvl-chip.bump .lvl-star { animation: crown-bounce 0.6s ease; }
@@ -456,14 +454,6 @@
         .quest-foot .pill + .pill { margin-left: 4px; }
 
         /* level up: above the game-over panel it follows */
-        #levelup { z-index: 220; }
-        #lu-word { width: 100%; margin-top: -8px; animation: logo-bob 2.4s ease-in-out infinite; }
-        #lu-rank { font-size: 16px; font-weight: 800; color: #d6337a; min-height: 20px; }
-        #lu-rewards { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin: 10px 0 4px; font-weight: 800; font-size: 16px; }
-        #lu-rewards span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-        #lu-rewards img { width: 30px; height: 30px; object-fit: contain; }
-        #lu-rewards .swatch { width: 26px; height: 26px; border-radius: 8px; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.2); }
-        #lu-lucky { min-height: 18px; font-size: 13px; font-weight: 800; color: #4e9a1e; }
 
         /* jar colours in the Collection */
         #collection .scroll { max-height: 66vh; overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
@@ -1168,6 +1158,51 @@
         @keyframes from-above { from { transform: translateY(-34px); } }
         @keyframes from-below { from { transform: translateY(46px); } }
         @keyframes grow-in { from { transform: scale(0.8); } }
+        /* The level-up card: no panel, only light on the game that has gone dark. The star comes with the old number, shakes, and at 0.48 s
+           (--burst) it bursts into the new one; then what the level brought drops in. A tap at any time sends it all to its places. */
+        #levelup { --burst: 0.48s; z-index: 220; overflow: hidden; padding: 0; align-items: center; background: radial-gradient(circle at 50% 42%, rgba(70, 36, 126, 0.95), rgba(10, 8, 34, 0.96) 80%); cursor: pointer; }
+        #levelup.show { animation: menu-in 0.16s ease-out; }
+        #levelup.out { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+        .lu-card { position: relative; display: flex; flex-direction: column; align-items: center; width: min(94vw, 430px); color: #fff; text-align: center; }
+        #lu-word { width: min(82%, 330px); animation: lu-word 0.36s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
+        @keyframes lu-word { from { transform: translateY(-40px) scale(0.5); opacity: 0; } }
+        #lu-star { position: relative; display: flex; align-items: center; justify-content: center; width: 168px; height: 160px; margin: 12px 0 6px; animation: lu-star 0.24s cubic-bezier(0.2, 1.5, 0.4, 1) backwards, lu-shake 0.2s 0.26s linear, lu-burst 0.42s var(--burst) cubic-bezier(0.2, 1.3, 0.4, 1); }
+        #lu-star > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+        @keyframes lu-star { from { transform: scale(0.3); opacity: 0; } }
+        @keyframes lu-shake { 0%, 100% { transform: none; } 20%, 60% { transform: rotate(-7deg) scale(0.95); } 40%, 80% { transform: rotate(7deg) scale(0.92); } }
+        @keyframes lu-burst { 0% { transform: scale(0.88); } 28% { transform: scale(1.3); } }
+        #lu-star::after { content: ''; position: absolute; left: 50%; top: 50%; width: 190px; height: 190px; margin: -95px 0 0 -95px; z-index: -1; background: url('assets/fx/ring.png') center/contain no-repeat; pointer-events: none; opacity: 0; animation: lu-ring 0.55s var(--burst) ease-out; }
+        @keyframes lu-ring { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.9); opacity: 0; } }
+        #lu-star i { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; background: center/contain no-repeat url('assets/fx/star.png'); pointer-events: none; opacity: 0; animation: lu-piece 0.8s var(--burst) cubic-bezier(0.15, 0.7, 0.5, 1); }
+        #lu-star i:nth-of-type(odd) { background-image: url('assets/fx/sparkle.png'); }
+        @keyframes lu-piece { from { transform: scale(0.4); opacity: 1; } 60% { opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(160deg) scale(var(--k)); opacity: 0; } }
+        #lu-rays { position: absolute; left: 50%; top: 50%; width: 600px; height: 600px; margin: -300px 0 0 -300px; pointer-events: none; animation: lu-light 0.5s var(--burst) ease-out backwards, lu-turn 30s linear infinite; }
+        @keyframes lu-light { from { opacity: 0; } }
+        @keyframes lu-turn { to { transform: rotate(360deg); } }
+        /* the number: the old one above the new one in a window as high as one of them */
+        #lu-level { position: relative; top: 5px; height: 64px; overflow: hidden; font-size: 54px; line-height: 64px; font-weight: 800; color: #7a3a00; text-shadow: 0 2px 0 rgba(255, 255, 255, 0.5); }
+        #lu-level span { display: block; animation: lu-roll 0.42s var(--burst) cubic-bezier(0.25, 1.25, 0.4, 1) backwards; transform: translateY(var(--to)); }
+        #lu-level.long { font-size: 42px; }
+        #lu-level span b { display: block; height: 64px; }
+        @keyframes lu-roll { from { transform: none; } }
+        #lu-rank { min-height: 24px; font-size: 19px; line-height: 24px; font-weight: 800; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+        #lu-rank.new { color: var(--gold); font-size: 22px; animation: lu-star 0.4s 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
+        #lu-rewards { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin: 14px 0 2px; }
+        #lu-rewards > span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; box-sizing: border-box; min-width: 82px; max-width: 122px; height: 88px; padding: 4px 9px 3px; border-radius: 22px; background: rgba(255, 255, 255, 0.15); box-shadow: inset 0 0 0 2px rgba(255, 214, 107, 0.55); font-weight: 800; font-size: 17px; line-height: 1.05; animation: lu-drop 0.34s calc(0.7s + var(--i) * 0.11s) cubic-bezier(0.25, 1.4, 0.5, 1) backwards; }
+        #lu-rewards > span.name { font-size: 13px; }
+        #lu-rewards > span.lucky { background: rgba(120, 220, 90, 0.28); box-shadow: inset 0 0 0 2px rgba(170, 255, 130, 0.75); font-size: 14px; }
+        @keyframes lu-drop { from { transform: translateY(-70px) scale(0.7); opacity: 0; } }
+        #lu-rewards img, #lu-rewards .icon-watch { width: 46px; height: 46px; object-fit: contain; }
+        #lu-rewards .swatch { width: 38px; height: 38px; border-radius: 12px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4); }
+        .lu-card .row { display: flex; gap: 12px; margin-top: 18px; animation: lu-star 0.3s 0.62s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+        .flies { position: fixed; left: 0; top: 0; z-index: 230; margin: 0; object-fit: contain; pointer-events: none; }
+        .flies.swatch { border-radius: 12px; }
+        @media (max-height: 640px) {
+            #lu-word { width: min(68%, 270px); }
+            #lu-star { width: 134px; height: 128px; margin: 4px 0; } #lu-level { font-size: 44px; } #lu-level.long { font-size: 35px; }
+            #lu-rewards { margin-top: 8px; gap: 7px; } #lu-rewards > span { height: 78px; } #lu-rewards img, #lu-rewards .icon-watch { width: 40px; height: 40px; }
+            .lu-card .row { margin-top: 12px; }
+        }
         /* a present: what a level has opened is wrapped until it is shown, in the place where it stays */
         .wrapped > * { visibility: hidden; }
         .menu-tile.wrapped, .menu-side.wrapped, .booster.wrapped { visibility: visible; }
@@ -1194,6 +1229,7 @@
         @media (prefers-reduced-motion: reduce) {
             #menu *, #menu.in, #tut-hand, #tut-ghost, #tut-ring::before, #tut-ring i, .unwrapped > *, .wrapped::after { animation: none !important; }
             #tut-ghost { opacity: 0; }
+            #levelup *, #lu-star::after { animation: none !important; }
         }
         /* ----- end MENU AND FIRST MINUTES (meta.js) ----- */
     </style>
@@ -1382,14 +1418,13 @@
         </div>
     </div>
 
-    <!-- Level up (meta.js): the new level, its title and rewards -->
+    <!-- Level up (meta.js): the star with the old number bursts into the new one, what it brings drops in, and a tap anywhere goes on -->
     <div id="levelup" class="overlay">
-        <div class="panel">
+        <div class="lu-card">
             <img id="lu-word" src="assets/fx/word_levelup.png" alt="Level up!">
-            <span class="lvl-star huge"><img src="assets/ui/icon_star.png" alt=""><b id="lu-level">2</b></span>
+            <div id="lu-star"><canvas id="lu-rays" width="480" height="480"></canvas><img src="assets/ui/icon_star.png" alt=""><b id="lu-level"></b></div>
             <div id="lu-rank"></div>
             <div id="lu-rewards"></div>
-            <div id="lu-lucky"></div>
             <div class="row"><button class="pill yellow" id="lu-double" style="display: none">▶ Double</button><button class="pill green" id="lu-collect">Collect</button></div>
         </div>
     </div>
