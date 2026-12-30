@@ -187,8 +187,9 @@ const Worlds = (() => {
             const { jar, floor } = view, mid = jar.x + jar.w / 2, soft = [[0, 1], [0.2, 0.96], [0.4, 0.8], [0.6, 0.5], [0.8, 0.18], [1, 0]];
             const part = (y, rx, ry, a) => { g.save(); g.translate(mid, y); g.scale(rx, ry); g.fillStyle = p.rad(0, 0, 1, ...soft.map(([k, v]) => [k, rgba(colour, a * v)])); g.fillRect(-1, -1, 2, 2); g.restore(); };
             const band = (y0, y1, a) => { g.fillStyle = p.lin(0, y0, 0, y1, ...soft.map(([k, v]) => [k, rgba(colour, a * v)])); g.fillRect(0, Math.min(y0, y1), w, Math.abs(y1 - y0)); };
-            if (view.wide) { part(jar.y * 0.42, jar.w * 1.05, jar.y * 1.25, top); part(h, jar.w * 1.15, (h - floor) * 1.35, bottom); return; }
-            band(0, jar.y + jar.h * 0.3, top); band(h, Math.min(floor - 6, h - 70), bottom);
+            if (view.wide) { part(jar.y * 0.2, jar.w * 1.4, jar.y * 1.5, top); part(h, jar.w * 1.3, Math.max((h - floor) * 1.35, (h - view.words) * 1.7), bottom); return; }
+            // (the shade at the bottom is there from a little above the words in the tray, wherever that is; it comes up behind the jar if need be)
+            band(0, jar.y + jar.h * 0.3, top); const y = Math.min(view.words - 12, h - 40); band(y, y - Math.max(64, (y - floor) * 1.1), bottom); g.fillStyle = rgba(colour, bottom); g.fillRect(0, y, w, h - y);
         };
         return p;
     }
@@ -333,7 +334,7 @@ const Worlds = (() => {
             for (let i = 0; i < 40 && tips.length < 14; i++) { const x = rnd(0.02, 0.98) * w, y = rnd(0.03, 0.93) * h; if (x > jar.x - 6 && x < jar.x + jar.w + 6 && y > jar.y && y < F) { if (tips.filter(q => q[2]).length < 4) tips.push([x, y, 1]); } else tips.push([x, y, 0]); }
             // mist lies over the ice
             p.soft(10, q => { for (let i = 0; i < 9; i++) q.light(rnd(0, 1) * w, F + rnd(-26, 20), rnd(0.2, 0.4) * w + 40, '#e4fbff', 0.32, 'source-over', 0.16); });
-            p.calm('#05183a', 0.6, 0.56);
+            p.calm('#05183a', 0.72, 0.56);
         },
         glow(p) {
             const { w, h } = p, mid = w / 2, heart = [mid + w * 0.03, h * 0.36];
@@ -404,7 +405,7 @@ const Worlds = (() => {
                 const wd = p.wide ? jar.x : w, px = side ? w - x * wd : x * wd, py = p.wide ? F + y : F + (h - F) * y, [c1, c2] = hues[(hue + side) % 3];
                 this.coral(p, px, py, s, p.lin(0, py - s, 0, py + 4, [0, c1], [1, c2]), side ? (kind + 1) % 3 : kind);
             });
-            p.calm('#032443', 0.42, 0.5);
+            p.calm('#02223f', 0.72, 0.62);
         },
         glow(p) {
             const { w, h } = p;
@@ -553,7 +554,7 @@ const Worlds = (() => {
             p.cloud(6, (x, y) => { if (y < F) return [0, 0, 0, 0]; const d = (y - F) / (h - F), k = clamp((n(x / 130 + 40, y / 34 + 3) - 0.46) * 4); return [150, 190, 255, k * 0.36 * (1 - d * 0.7)]; });
             for (let i = 0; i < 70; i++) { const a = rnd(-0.6, 0.6), d = rnd(0.03, 0.4), x = cx + Math.sin(a) * R * (1 - d), y = cy - Math.cos(a) * R * (1 - d); g.fillStyle = `rgba(255, 214, 140, ${rnd(0.2, 0.75)})`; g.fillRect(x, y, 1.4, 1.1); }
             g.restore();
-            p.calm('#06041a', 0.42, 0.5);
+            p.calm('#06041a', 0.42, 0.64);
         },
         glow(p) {
             const { w, h } = p, big = Math.max(w, h);
@@ -651,7 +652,7 @@ const Worlds = (() => {
             const sky = ['#120e36', '#1d1650', '#2e1e6c', '#482a86', '#6e3796', '#a0479a', '#d6618c', '#f98a78', '#ffb873', '#ffe09a'].map(rgb), bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], im = g.createImageData(W, H);
             for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) { const k = Math.round(clamp(Math.pow(clamp(y / hor), 1.15) * 9 + (bayer[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 0.95, 0, 9)), c = sky[k]; im.data[i] = c[0]; im.data[i + 1] = c[1]; im.data[i + 2] = c[2]; im.data[i + 3] = 255; }
             g.putImageData(im, 0, 0);
-            for (let i = 0; i < W * 0.42; i++) put(rnd(0, W), rnd(0, hor * 0.5), 1, 1, p.pick(['#ffffff', '#b9a6ff', '#8f7be0']));
+            for (let i = 0; i < W * 0.42; i++) { const x = rnd(0, W), y = rnd(0, hor * 0.5); put(x, y, 1, 1, y < p.jar.y / 5 ? '#6a5ab8' : p.pick(['#ffffff', '#b9a6ff', '#8f7be0'])); }
             // the sun, with stripes cut out of it as it goes down
             const sx = Math.round(W * 0.55), sy = Math.round(hor * 0.68), r = Math.round(15 * big);
             for (let y = -r; y <= r; y++) { const k = (y + r) / (2 * r), half = Math.floor(Math.sqrt(r * r - y * y + r * 0.6)); if (k > 0.52 && (y + r) % Math.round(4 * big) < Math.round(1.4 * big * k)) continue; put(sx - half, sy + y, half * 2 + 1, 1, k < 0.3 ? '#fff6c2' : k < 0.55 ? '#ffe28c' : k < 0.78 ? '#ffc06a' : '#ff9a62'); }
@@ -667,20 +668,21 @@ const Worlds = (() => {
             put(0, F - 1, W, H, '#241a44');
             for (let y = F + 3, row = 0; y < H; y += 5, row++) for (let x = (row & 1 ? -5 : 0) - 1; x < W; x += 10) {
                 const k = clamp((y - F) / (H - F)), tone = rnd(-0.12, 0.12); put(x, y, 9, 4, mix('#5a3f86', '#1b1236', k * 1.1 + tone)); put(x, y, 9, 1, mix('#7a59aa', '#2a1d4c', k * 1.1 + tone)); put(x + 1, y + 3, 8, 1, mix('#452f6c', '#140c2a', k * 1.1 + tone));
-                if (p.R() < 0.09) { const c = p.pick(['#5ff0e0', '#ff7ac0', '#ffd45c']); put(x + 3, y + 1, 2, 2, mix(c, '#241a44', 0.25 + k * 0.45)); put(x + 3, y + 1, 1, 1, '#ffffff'); }
+                if (p.R() < 0.09 && (p.wide ? Math.abs(x - W / 2) > p.jar.w / 10 : y > (p.words + 40) / 5 || y < (p.words - 16) / 5)) { const c = p.pick(['#5ff0e0', '#ff7ac0', '#ffd45c']); put(x + 3, y + 1, 2, 2, mix(c, '#241a44', 0.25 + k * 0.45)); put(x + 3, y + 1, 1, 1, '#ffffff'); }
             }
             put(0, F - 1, W, 2, '#6fe06a'); put(0, F + 1, W, 2, '#3fae5c'); for (let x = 0; x < W; x += 2) { const t = Math.floor(rnd(0, 3)); put(x, F + 3, 1 + (x % 3 ? 1 : 0), t, '#2f8a56'); if (p.R() < 0.3) put(x, F - 2 - (p.R() < 0.4 ? 1 : 0), 1, 2, '#8df07c'); }
+            g.setTransform(W / p.w, 0, 0, H / p.h, 0, 0); p.calm('#120a2c', 0.3, 0.5); g.setTransform(1, 0, 0, 1, 0, 0);
             const shroom = ['..rrrr..', '.rrwrrr.', 'rwrrrrwr', 'rrrrwrrr', '..cccc..', '..ckck..', '..cccc..'], bush = ['...gg...gg..', '.ggllgggllg.', 'gllggglggggg', 'gggggggggggg'], c = { r: '#ff5d73', w: '#fff3e0', c: '#ffdcb0', k: '#4a2a3a', g: '#2f9a58', l: '#63cf6c' };
             this.sprite(put, p.wide ? W * 0.27 : 0, F - 8, shroom, c); this.sprite(put, p.wide ? W * 0.72 : W - 9, F - 5, bush, c); if (p.wide) { this.sprite(put, W * 0.06, F - 5, bush, c); this.sprite(put, W * 0.9, F - 8, shroom, c); }
         },
         glow(p) {
             p.light(p.w * 0.55, p.floor * 0.62, p.h * 0.34, '#ffb27a', 0.6, 'lighter'); p.light(p.w / 2, p.floor, Math.max(p.w * 0.7, 260), '#8effa0', 0.35, 'lighter', 0.22);
-            const [W, , F, put] = this.cells(p, p.g); for (let i = 0; i < 9; i++) put(p.rnd(0, W), F + p.rnd(8, 34), 2, 2, p.pick(['#5ff0e0', '#ff7ac0', '#ffd45c']));
+            
         },
         life(p) {
             const W = Math.round(p.w / 5), F = Math.round(p.floor / 5), clouds = [], stars = [], flies = [], birds = [{ x: 0.2, y: 0.24, v: 5 }, { x: 0.7, y: 0.3, v: 4 }];
             for (let i = 0; i < 4; i++) clouds.push({ x: p.R() * W, y: p.rnd(0.05, 0.42) * F, v: p.rnd(0.8, 2.2), w: Math.round(p.rnd(14, 26)) });
-            for (let i = 0; i < 12; i++) stars.push({ x: p.R() * W, y: p.R() * F * 0.45, a: p.R() * TAU, v: p.rnd(0.6, 1.8) });
+            for (let i = 0; i < 12; i++) stars.push({ x: p.R() * W, y: p.wide ? p.R() * F * 0.45 : p.rnd(p.jar.y / 5, F * 0.55), a: p.R() * TAU, v: p.rnd(0.6, 1.8) });
             for (let i = 0; i < 12; i++) flies.push({ x: p.R() * W, k: p.R(), v: p.rnd(0.06, 0.16), a: p.R() * TAU });
             return (g, t, dt, e) => {
                 g.save(); const [, , , put] = this.cells(p, g);
@@ -733,7 +735,7 @@ const Worlds = (() => {
             });
             // on the stage: cut flowers and leaves in the corners
             for (const side of [0, 1]) { const X = x => side ? w - x : x, s = p.wide ? 2 : 1; for (const [x, y, r, turn, kind, c] of [[10, 0.97, 30, 0.5, 'drop', '#2f8f94'], [40, 1.0, 24, 0.9, 'drop', '#5cb8a6'], [18, 0.93, 13, 0.2, 'flower', side ? '#ffc14f' : '#ff8f8a'], [48, 0.975, 10, 0.6, 'flower', side ? '#ff8f8a' : '#ffc14f']]) piece(kind, X(x * s), h * y, r * s, side ? -turn : turn, c); }
-            p.calm('#3c0f36', 0.5, 0.42);
+            p.calm('#370c32', 0.62, 0.46);
         },
         glow(p) {
             const { w, h } = p; p.soft(8, q => { q.light(w * 0.58, h * 0.33, h * 0.42, '#ffe2a0', 0.75, 'lighter'); q.light(w / 2, p.floor, Math.max(w * 0.6, 260), '#ffb08a', 0.4, 'lighter', 0.3); });
@@ -945,7 +947,7 @@ const Worlds = (() => {
             for (const side of [0, 1]) for (let i = 0; i < (p.wide ? 11 : 6); i++) { const x = rnd(0, p.wide ? w * 0.2 : 54), y = p.wide ? rnd(F + 26, h + 6) : F + (h - F) * rnd(0.86, 1.02); this.flower(g, side ? w - x : x, y, p.wide ? rnd(7, 11) : rnd(5, 8), hues[(i + side) % 4], rnd(-0.4, 0.4)); }
             // leaves of a near tree hang into the top corners
             for (const side of [0, 1]) for (let i = 0; i < 54; i++) { const a = p.R() * 1.5, d = Math.pow(p.R(), 0.7) * (p.wide ? 210 : 104), x = Math.cos(a) * d * 1.15, y = Math.sin(a) * d * 0.72, s = rnd(9, 17) * (p.wide ? 1.4 : 1); g.save(); g.translate(side ? w - x : x, y); g.rotate(rnd(0, 6)); g.fillStyle = mix('#12382c', '#2f6e42', p.R() * clamp(d / 120)); g.beginPath(); g.ellipse(0, 0, s, s * 0.46, 0, 0, TAU); g.fill(); g.restore(); }
-            p.calm('#0c2a20', 0.46, 0.5);
+            p.calm('#0a261e', 0.6, 0.58);
         },
         glow(p) {
             const { w, h } = p, H0 = this.home(p); p.soft(8, q => { q.light(w * 0.68, p.floor - h * 0.2, h * 0.42, '#ffe9a4', 0.6, 'lighter'); q.light(w / 2, p.floor + 8, Math.max(w * 0.6, 260), '#e8ff9a', 0.4, 'lighter', 0.24); });
@@ -1075,7 +1077,8 @@ const Worlds = (() => {
         const jar = { x: r.left + edge, y: r.top + edge, w: r.width - 2 * edge, h: r.height - 2 * edge };
         const u = jar.w / GAME_WIDTH, side = Math.max(4, Math.min(16, jar.x - 3, (w - jar.x - jar.w) - 3)) - edge;
         const wall = Math.min(11, side), foot = FLOAT || h < 640 ? 9 : 13;   // how thick the glass is, at the sides and at its bottom
-        return { w, h, jar, u, wall: wall + edge, foot: foot + edge, floor: Math.min(h - 40, jar.y + jar.h + (FLOAT ? 8 : foot + edge)), wide: w > 620,
+        const label = document.querySelector('.tray-label'), words = label ? label.getBoundingClientRect() : { height: 0 };
+        return { w, h, jar, u, words: words.height ? words.top : jar.y + jar.h + 40, wall: wall + edge, foot: foot + edge, floor: Math.min(h - 40, jar.y + jar.h + (FLOAT ? 8 : foot + edge)), wide: w > 620,
             bowl: SWIRL ? { x: jar.x + SWIRL.x * u, y: jar.y + SWIRL.y * u, r: SWIRL.ring * u } : null };
     }
     const size = (c, w, h, k) => { c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d'); g.setTransform(c.width / w, 0, 0, c.height / h, 0, 0); return g; };
@@ -1098,7 +1101,8 @@ const Worlds = (() => {
             p.wash(q, 'color', 0.62); p.wash(q, 'soft-light', 0.45);
         }
         const lit = size(glow, w, h, scene.coarse || Math.min(1, k));
-        scene.glow(brush(lit, view, dice(seed + 1)));
+        const shining = brush(lit, view, dice(seed + 1)); scene.glow(shining);
+        lit.globalCompositeOperation = 'destination-out'; shining.calm('#000000', 0.78, 0.72); lit.globalCompositeOperation = 'source-over';   // (they keep off the words)
         if (tint) { lit.globalCompositeOperation = 'source-atop'; lit.globalAlpha = 0.45; lit.fillStyle = tint.edge; lit.fillRect(0, 0, w, h); }
         size(life, w, h, scene.coarse || Math.min(1.5, window.devicePixelRatio || 1));
         paintJar();
@@ -1137,7 +1141,7 @@ const Worlds = (() => {
             if (bowl) q.g.arc(bowl.x, bowl.y, bowl.r + wall, 0, TAU); else { const l = jar.x - wall, r = jar.x + jar.w + wall, t = FLOAT ? jar.y - foot : jar.y, b = FLOAT ? jar.y + jar.h : jar.y + jar.h + foot; q.g.rect(l, t, r - l, b - t); }
             q.g.stroke();
         }, bowl ? 0.55 : 0.85, 'screen');
-        if (!scene.coarse) p.calm('#241002', 0.5, 0.5);
+        p.calm('#241002', 0.56, 0.66);
     }
 
     // ---------- the jar ----------
@@ -1349,7 +1353,7 @@ const Worlds = (() => {
     // painted again when the page changes its size, when the jar turns out to stand somewhere else, or in another colour
     let again = 0;
     const soon = fn => { clearTimeout(again); again = setTimeout(fn, 160); };
-    const settle = () => soon(() => { const a = look(), b = view; if (['x', 'y', 'w', 'h'].some(k => Math.abs(a.jar[k] - b.jar[k]) > 1.5) || a.w !== b.w || a.h !== b.h) paint(); });
+    const settle = () => soon(() => { const a = look(), b = view; if (['x', 'y', 'w', 'h'].some(k => Math.abs(a.jar[k] - b.jar[k]) > 1.5) || Math.abs(a.words - b.words) > 6 || a.w !== b.w || a.h !== b.h) paint(); });
     window.addEventListener('resize', () => soon(paint));
     window.addEventListener('load', settle);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(settle);
