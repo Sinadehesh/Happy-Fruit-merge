@@ -83,6 +83,10 @@ async function places(browser) {   // nothing covers the score, on small and tal
         ok(`${w}x${h}: six figures fit beside the gauge, the jar stays where it is`, r.gap >= 4 && r.high && r.moved === 0, JSON.stringify(r));
         await p.context().close();
     }
+    const g = await open(browser, 'rocks', { query: '?rush' });
+    const s = await g.evaluate(() => { Runner.stop(runner); clearJar(); const at = x => { score = x; run(1); return document.querySelectorAll('#rush-goal img.on').length + ' ' + document.querySelector('#rush-goal b').textContent; }; return [at(0), at(rushStars[0]), at(rushStars[1] + 5), at(rushStars[2])].join(', '); });
+    ok('Gem Rush: the stars, and what the next one takes', s === '0 10,000, 1 14,000, 2 18,000, 3 All three!' && !g.errs.length, s + g.errs.join('|'));
+    await g.context().close();
     const m = await open(browser, 'rocks', { query: '?mine=3' });
     ok('the Gem Mine has the line, but no fire', await m.evaluate(() => !document.getElementById('gauge') && !!document.getElementById('danger')) && !m.errs.length, m.errs.join('|'));
     await m.context().close();

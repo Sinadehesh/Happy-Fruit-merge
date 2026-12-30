@@ -490,6 +490,7 @@
 
         /* quests */
         #quests-timer { margin: -6px 0 10px; font-size: 13px; font-weight: 700; color: #8a5a35; }
+        .icon-flame { flex: none; width: 26px; height: 28px; } .icon-flame svg { display: block; width: 100%; height: 100%; }
         .quest { margin: 0 0 10px; padding: 8px 10px; border-radius: 14px; background: rgba(107, 61, 30, 0.1); text-align: left; }
         .quest.done { box-shadow: inset 0 0 0 3px #7cc242; }
         .quest.claimed { opacity: 0.55; }
@@ -871,13 +872,22 @@
         #best-box.close svg { animation: heat 0.5s ease-in-out infinite alternate; }
         #score-val.round { animation: round-number 0.7s ease-out; }
         @keyframes round-number { 0% { color: #fff; } 25% { color: #ffe14d; transform: scale(1.22); } 100% { color: #fff; transform: scale(1); } }
+        /* Gem Rush: the stars that are won, and what the next one takes */
+        #rush-goal { display: flex; flex-direction: column; align-items: center; min-width: 74px; color: var(--gold); }
+        #rush-goal span { display: flex; gap: 1px; }
+        #rush-goal img { width: 24px; height: 24px; filter: grayscale(1) brightness(0.75) opacity(0.5); transition: filter 0.2s; }
+        #rush-goal img.on { filter: none; }
+        #rush-goal b { font-size: 16px; line-height: 20px; font-weight: 800; }
+        #rush-goal.won { animation: lit 0.5s ease-out; }
         @media (max-height: 620px) {
+            #rush-goal img { width: 20px; height: 20px; }
+            #rush-goal b { font-size: 14px; line-height: 17px; }
             #gauge { --size: 44px; }
             #worth { font-size: 12px; line-height: 15px; padding: 1px 5px 0; }
             #gauge.fever #worth { font-size: 14px; line-height: 17px; }
             #best-bar { left: 38px; }
         }
-        @media (prefers-reduced-motion: reduce) { #gauge, #gauge *, #best-box.close svg, #score-val.round { animation: none !important; } }
+        @media (prefers-reduced-motion: reduce) { #gauge, #gauge *, #rush-goal, #best-box.close svg, #score-val.round { animation: none !important; } }
         /* ----- end HUD: combo meter, danger, crown (hud.js) ----- */
 
         /* ===== MISSIONS: the three small goals of a game (missions.js) ===== */
@@ -912,6 +922,13 @@
                 <rect x="7" y="26" width="26" height="4" rx="2" fill="#f7b62c" stroke="#d18a00" stroke-width="2"/>
                 <circle cx="3" cy="8" r="3" fill="#ffd25e"/><circle cx="20" cy="3" r="3" fill="#ffd25e"/><circle cx="37" cy="8" r="3" fill="#ffd25e"/>
             </symbol>
+            <!-- the fire of Fever (hud.js, meta.js) -->
+            <linearGradient id="fire-out" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff3d2e"/><stop offset="0.5" stop-color="#ff8a1f"/><stop offset="1" stop-color="#ffd23d"/></linearGradient>
+            <linearGradient id="fire-in" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe14d"/><stop offset="1" stop-color="#fffbe0"/></linearGradient>
+            <g id="flame">
+                <path fill="url(#fire-out)" d="M33 11c1.500 6.500 5 9 8 13 2.600 3.400 4.500 7 4.500 11.300C45.500 43 39.600 48 32 48s-13.500-5-13.500-12.500c0-4.600 2.300-7.900 4.800-10.900.4 2.300 1.300 3.900 2.900 4.900C25.300 23.500 28 16 33 11z"/>
+                <path fill="url(#fire-in)" d="M32.500 28c.9 3.300 6 5.600 6 11.200 0 4.300-2.900 6.800-6.500 6.800s-6.500-2.500-6.500-6.600c0-2.900 1.500-4.700 3-6.300.3 1.300.8 2 1.700 2.500-.2-2.800.6-5.500 2.300-7.600z"/>
+            </g>
         </defs>
     </svg>
 
