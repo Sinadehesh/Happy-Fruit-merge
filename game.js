@@ -1556,7 +1556,7 @@ if (FEVER) {
         if (!(fever > 0) || isGameOver) return;
         if (fever === 1) stopFever(); else if (--fever === FEVER.last) feverLook();
     });
-    onGame('restart', () => { stopFever(true); feverFrom = 0; });
+    onGame('restart', () => stopFever(true));
 }
 
 const wallOptions = { isStatic: true, render: { fillStyle: '#34495e' } };
@@ -3021,7 +3021,7 @@ function newGame() {
     score = shownScore = 0;
     startBest = bestScore;
     isNewBest = false;
-    combo = dropsWithoutMerge = 0;
+    combo = dropsWithoutMerge = feverFrom = 0;
     clearTimeout(tickScore.unbump);
     tickScore.crowned = false;
     scoreEl.classList.remove('bump');
