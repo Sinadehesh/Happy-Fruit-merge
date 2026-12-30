@@ -119,6 +119,7 @@
     }
 
     let pending = null;   // levels gained since the last level-up card
+    let toastUp = false;  // one of the game's messages is on the screen (game.js showToast)
     function addXP(n) {
         if (!(n > 0)) return;
         P.xp += Math.round(n * (boostOn() ? 2 : 1));
@@ -141,17 +142,35 @@
         saveProfile();
         updateChip();
     }
+    // One thing at a time: a level that comes in the middle of a game is counted at once, but its big words wait until those
+    // that are up have gone (Fever, a praise word, a message, the missions' card), for some seconds at most.
+    let loudUntil = 0, sayLevel = 0;
+    const loud = ms => { loudUntil = Math.max(loudUntil, performance.now() + ms); };
+    onGame('fever', on => { if (on) loud(1700); });
+    onGame('merge', (t, p, n) => { if (praiseFor(n) !== undefined) loud(1250); });
+    const quiet = () => performance.now() > loudUntil && !toastUp && !document.querySelector('#mission-card.mi-on');
+    let zapsSaid = 0;   // (several levels at once: said once, together)
     function levelUpNow(n, zapsGot) {
         if (n >= FEATURES.star) setStarOpen(true);
         if (n >= FEATURES.undo) setUndoOpen(true);
-        if (!menuOpen && !isGameOver) {
-            FX.banner('word_levelup');
-            Sound.play('levelUp');
-            Haptics.play('maxMerge');
-        }
-        showToast(`Level ${n}! +${zapsGot} Zap${zapsGot > 1 ? 's' : ''}`);
-        const chip = $('lvl-chip');
-        chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump');
+        const no = gameNo, since = performance.now();
+        zapsSaid += zapsGot;
+        clearTimeout(sayLevel);
+        const say = () => {
+            const here = no === gameNo && !menuOpen && !isGameOver;   // (after the game, and on the menu, its card says it)
+            if (here && !quiet() && performance.now() - since < 7000) { sayLevel = setTimeout(say, 200); return; }
+            if (here) {
+                loud(2000);
+                FX.banner('word_levelup');
+                Sound.play('levelUp');
+                Haptics.play('maxMerge');
+                showToast(`Level ${n}! +${zapsSaid} Zap${zapsSaid > 1 ? 's' : ''}`);
+            }
+            zapsSaid = 0;
+            const chip = $('lvl-chip');
+            chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump');
+        };
+        sayLevel = setTimeout(say, 0);
     }
 
     function updateChip() {
@@ -249,6 +268,7 @@
     // a new game in the same page (game.js newGame): what is counted for one game starts again
     onGame('restart', () => {
         keepGoals();
+        loudUntil = 0;
         ['go-next', 'go-stars', 'go-boost', 'go-bonus', 'more-time', 'btn-go-home'].forEach(id => { $(id).style.display = 'none'; });
         if (RUSH) rushAgain();
         if (tut) { endTutorial(true); const no = gameNo; setTimeout(() => { if (no === gameNo) maybeTutorial(); }, 300); }   // (it was in the middle of it: from the start)
@@ -620,62 +640,123 @@
         }
     }
 
-    // ---------- first-time tutorial ----------
-    let tut = 0;
-    const ring = $('tut-ring'), bubble = $('tut-bubble');
-    function tutShow(text, at, slide) {
-        $('tut-text').textContent = text;
-        bubble.style.display = 'block';
-        ring.style.display = at ? 'block' : 'none';
-        if (at) { ring.style.left = (at.x / GAME_WIDTH * 100) + '%'; ring.style.top = (at.y / GAME_HEIGHT * 100) + '%'; }
-        ring.classList.toggle('slide', !!slide);
+    // ---------- the first game: a lesson that is played ----------
+    // A new player begins in the jar, not on the menu, with the first gem in hand. The first gems come in a row made by hand,
+    // the same for every new player: it is a lesson (nothing after it is arranged). Three alike, then always the like of what
+    // has just been made, twice over, so that a player who drops each gem on its like sees the first Fever after some twenty
+    // seconds (tried on simulated players: 9 in 10 of those). The hints are a hand, a ring on the gem to aim at and a few
+    // words. One at a time, never while one of the game's own messages is up, gone when the gem is let go, and fewer and
+    // fewer: after the first gems the ring only comes to a player who takes long.
+    // As long as the lesson lasts (`tut` > 0) the missions wait (missions.js), so nothing else asks for attention.
+    const LESSON = [1, 1, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5].map(n => n - 1), HELP = 7;   // (the ring is there at once for so many drops)
+    let tut = 0;                // 1: hold and let go, 2: two alike, 3: merges in a row, 4: the player knows it (0: no lesson)
+    let tutDrops = 0, tutNext = 0, target = null, follow = 0;
+    const words = $('lesson'), ring = $('tut-ring'), show = $('tut-show'), logo = $('tut-logo'), skip = $('tut-skip');
+    const jarGems = () => Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.isMerging);
+    const like = () => rainbow.now ? null : jarGems().filter(b => b.tier === currentTier && !b.isDropping).sort((a, c) => a.position.y - c.position.y)[0] || null;
+    function aimAt(gem) {       // the ring, on a gem of the jar (it goes with it if it rolls)
+        target = gem;
+        clearInterval(follow);
+        ring.classList.toggle('on', !!gem);
+        if (!gem) return;
+        const at = () => {
+            if (!target || target.isMerging || target.gone) { aimAt(null); return; }
+            ring.style.left = target.position.x / GAME_WIDTH * 100 + '%';
+            ring.style.top = target.position.y / GAME_HEIGHT * 100 + '%';
+        };
+        ring.style.setProperty('--r', `${(TIERS[gem.tier] + 7) * board.clientWidth / GAME_WIDTH}px`);
+        at();
+        follow = setInterval(at, 60);
     }
-    function sameGemSpot() {
-        const g = Composite.allBodies(engine.world).filter(b => b.tier === currentTier && !b.isDropping).sort((a, c) => a.bounds.min.y - c.bounds.min.y)[0];
-        return g ? { x: g.position.x, y: Math.max(60, g.bounds.min.y - 34) } : { x: 225, y: 420 };
+    function hint(text, gem) {
+        aimAt(gem || null);
+        if (text && toastUp) text = '';
+        if (text) words.textContent = text;
+        words.classList.toggle('on', !!text);
     }
+    function showHow(on) {      // the hand: it presses, slides, lets go, to one side and then to the other
+        show.style.display = on ? '' : 'none';
+        if (!on) return;
+        const k = board.clientWidth / GAME_WIDTH, r = TIERS[currentTier], ghost = $('tut-ghost');
+        ghost.src = SPRITES[currentTier];
+        ghost.style.cssText = `width:${2 * r * k}px;margin-left:${-r * k}px;top:${(spawnY(currentTier) - r) * k}px`;
+        show.style.setProperty('--go', `${125 * k}px`);
+        show.style.setProperty('--fall', `${(GAME_HEIGHT - r - spawnY(currentTier)) * k}px`);
+        $('tut-hand').onanimationiteration = () => show.style.setProperty('--side', show.style.getPropertyValue('--side') === '-1' ? '1' : '-1');
+    }
+    function nextHint() {       // the gem that was let go has landed, and what came of it is seen
+        if (!tut || isGameOver) return;
+        const hot = fever > 0 || combo >= FEVER.every - 3;
+        if (tutDrops >= LESSON.length && (!hot || tutDrops > LESSON.length + 12)) { endTutorial(); return; }
+        const gem = like();
+        if (!gem) return;
+        if (tut === 2) hint('Two alike make a better one', gem);
+        else if (tut === 3) hint('Merges in a row pay more', gem);
+        else if (tutDrops < HELP) hint('', gem);
+        else tutNext = setTimeout(() => hint('', like()), 2400);   // (it takes a while: where would it go?)
+    }
+    const hintIn = ms => { clearTimeout(tutNext); tutNext = setTimeout(nextHint, ms); };
     function maybeTutorial() {
-        if (P.tutorial || DAILY || RUSH || MINE) return;
-        if (Composite.allBodies(engine.world).some(b => b.tier !== undefined) || score > 0) { P.tutorial = true; saveProfile(); return; }   // a returning player
+        if (P.tutorial || DAILY || RUSH || MINE || isGameOver) return;
+        if (jarGems().length || score > 0 || P.level > 1) { P.tutorial = true; saveProfile(); return; }   // somebody who knows the game
         tut = 1;
-        currentTier = 0;
-        nextTier = 1;
-        updateUI();
-        tutShow('Hold anywhere on the jar to pick up the gem', { x: 225, y: 420 });
+        tutDrops = 0;
+        if (!SET_HINT) {        // (a set with a rule of its own begins with its own hint, and its own gems)
+            [currentTier, nextTier] = LESSON;
+            dropRow = [...LESSON.slice(2), randomDropTier()];   // (and one that is drawn, so that the row is over before a Rainbow gem may come)
+            updateUI();
+        }
+        skip.style.display = '';
+        hint('Slide, then let go');
+        showHow(true);
     }
     function endTutorial(again) {   // (again: only put away, it will come again)
+        clearTimeout(tutNext);
         tut = 0;
-        if (again !== true) { P.tutorial = true; saveProfile(); }
-        ring.style.display = bubble.style.display = 'none';
-        document.querySelector('.danger-line').classList.remove('highlight');
+        dropRow = [];
+        if (again !== true) { P.tutorial = true; P.line = true; saveProfile(); }
+        hint('');
+        showHow(false);
+        logo.classList.add('off');
+        skip.style.display = 'none';
+    }
+    // The line is taught when it matters: the first time the pile comes near it (P.line: this player still has to hear it)
+    function teachLine() {
+        const top = Math.min(...jarGems().filter(b => !b.isDropping).map(b => b.position.y - b.currentRadius));
+        if (top > DANGER_Y + 120) return;
+        P.line = false;
+        saveProfile();
+        const line = document.querySelector('.danger-line');
+        line.classList.add('highlight');
+        setTimeout(() => line.classList.remove('highlight'), 3200);
+        showToast('Keep the gems under this line');
     }
     function initTutorial() {
-        $('tut-skip').onclick = endTutorial;
-        onGame('pickup', () => { if (tut === 1) { tut = 2; tutShow('Slide to aim, then let go to drop it', { x: 225, y: 420 }, true); } });
-        onGame('drop', (tier) => {
-            if (tut === 2 || tut === 3) {
-                tut = 3;
-                // the next gem is the same kind, so it can merge with the one on the board
-                setTimeout(() => {
-                    if (tut !== 3) return;
-                    currentTier = tier;
-                    updateUI();
-                    tutShow('Two of the same gem merge into a better one. Drop it on its twin!', sameGemSpot());
-                }, 650);
-            }
+        skip.onclick = () => { Sound.play('tap'); endTutorial(); };
+        // (a message of the game goes first: ours steps aside)
+        toastEl.addEventListener('animationstart', () => { toastUp = true; words.classList.remove('on'); });
+        for (const e of ['animationend', 'animationcancel']) toastEl.addEventListener(e, () => { toastUp = false; });
+        onGame('pickup', () => {
+            if (!tut) return;
+            clearTimeout(tutNext);
+            if (tut > 1) return;
+            logo.classList.add('off');
+            hint('');
+            showHow(false);
+            tutNext = setTimeout(() => { if (tut === 1 && holding !== null) hint('Now let go'); }, 1300);
         });
-        onGame('merge', () => {
-            if (tut !== 3) return;
-            tut = 4;
-            tutShow('Merges in a row make combos and big points!');
-            setTimeout(() => {
-                if (tut !== 4) return;
-                tut = 5;
-                document.querySelector('.danger-line').classList.add('highlight');
-                tutShow('Keep the gems under this line, or the jar fills up!');
-                setTimeout(() => { if (tut === 5) { endTutorial(); showToast("You're ready. Have fun!"); } }, 3800);
-            }, 3200);
+        onGame('drop', () => {
+            if (P.line && !tut && !FLOAT && !SWIRL) teachLine();
+            if (!tut) return;
+            hint('');
+            tut = Math.max(2, tut);
+            tutDrops++;
+            hintIn(1500);
         });
+        onGame('land', () => { if (tut > 1) hintIn(160); });
+        onGame('merge', () => { if (tut > 1) { hint(''); tut = Math.min(4, tut + 1); hintIn(420); } });
+        onGame('fever', on => { if (tut && !on) hintIn(900); });
+        onGame('gameOver', () => { if (tut) endTutorial(); });
     }
 
     // ---------- listening to the game ----------
@@ -747,12 +828,17 @@
         sessionStorage.removeItem(MENU_NEXT);
     } catch (e) {}
     keepGoals();
-    if (showMenu) openMenu();
-    else if (!DAILY && !RUSH && !MINE) setTimeout(maybeTutorial, 300);
+    // the very first time there is nothing to choose yet: straight into the jar, with the game's name over it until the first touch
+    const brandNew = !P.tutorial && P.level === 1 && !P.xp && !bestScore && !score && !jarGems().length;
+    if (showMenu && !brandNew) openMenu();
+    else {
+        maybeTutorial();
+        if (tut && brandNew) logo.style.display = '';
+    }
 
     // for tests, the console and the Gem Mine (mine.js)
     window.Meta = { P, xpFor, levelOf, addXP, openMenu, renderQuests, get quests() { ensureQuests(); return Q; }, rushStarsFor, THEMES, applyTheme,
         refreshMenu: () => updateMenu(), featureOpen, FEATURES, ICON, showLevelCard, showToastMenu, timeLeft,
         boostOn, boostLeft, startBoost,
-        get tutorialStep() { return tut; }, get rushLeft() { return rushLeft; }, set rushLeft(v) { rushLeft = v; }, get menuOpen() { return menuOpen; } };
+        get tutorialStep() { return tut; }, get loud() { return performance.now() < loudUntil; }, get rushLeft() { return rushLeft; }, set rushLeft(v) { rushLeft = v; }, get menuOpen() { return menuOpen; } };
 })();

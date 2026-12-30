@@ -523,20 +523,12 @@
         .theme .need-chip { display: flex; align-items: center; gap: 2px; font-weight: 800; }
         .theme .need-chip img, .theme .need-chip svg { width: 16px; height: 16px; object-fit: contain; }
 
-        /* tutorial: a pulsing ring where to touch, and a bubble with the step */
-        #tut-ring {
-            position: absolute; z-index: 15; width: 55px; height: 55px; margin: -27px 0 0 -27px; border-radius: 50%; pointer-events: none; display: none;
-            border: 4px solid rgba(255, 255, 255, 0.9); box-shadow: 0 0 21px rgba(255, 230, 109, 0.8); animation: tut-pulse 1.1s ease-out infinite;
-        }
-        #tut-ring.slide { animation: tut-pulse 1.1s ease-out infinite, tut-slide 2.2s ease-in-out infinite; }
-        @keyframes tut-pulse { 0% { transform: scale(0.7); opacity: 1; } 100% { transform: scale(1.35); opacity: 0.2; } }
-        @keyframes tut-slide { 0%, 100% { translate: -89px 0; } 50% { translate: 89px 0; } }
+        /* a stage's tip (mine.js) */
         #tut-bubble {
             position: absolute; z-index: 15; left: 50%; top: 38%; transform: translateX(-50%); width: 82%; display: none;
             padding: 13px 13px 8px; border-radius: 21px; background: rgba(255, 248, 236, 0.96); color: #6b3d1e; text-align: center;
             font-weight: 800; font-size: 16px; line-height: 1.35; box-shadow: 0 8px 21px rgba(0, 0, 0, 0.3); pointer-events: none;
         }
-        #tut-skip { display: block; margin: 8px auto 0; border: none; background: none; color: #a8805f; font: 700 12px 'Poppins', sans-serif; text-decoration: underline; cursor: pointer; pointer-events: auto; }
         .danger-line.highlight { border-top-color: #ff4d6d; box-shadow: 0 0 13px #ff4d6d; animation: urgent 0.6s ease-in-out infinite alternate; }
 
         /* Undo, a third booster: alone it sits where the Star does; with the Star, beside it, and NEXT moves over */
@@ -1152,6 +1144,40 @@
         /* ----- end GEM BOOK: the ladder, discoveries (book.js) ----- */
 
         /* ===== MENU AND FIRST MINUTES (meta.js) ===== */
+        /* The first game: one line of words where the messages of the game are too (never both), a ring on the gem to aim
+           at, and a hand that shows how. Nothing of it takes a touch, except Skip, which sits in the tray. */
+        #lesson {
+            position: absolute; left: 50%; top: 31%; z-index: 14; pointer-events: none; opacity: 0; transform: translate(-50%, -30%) scale(0.92);
+            padding: 8px 18px; border-radius: 19px; background: rgba(20, 12, 50, 0.86); color: #fff; font-weight: 800; font-size: 16px; white-space: nowrap;
+            box-shadow: 0 0 0 2px rgba(255, 214, 107, 0.75); transition: opacity 0.16s, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #lesson.on { opacity: 1; transform: translate(-50%, -50%); }
+        #tut-ring { position: absolute; z-index: 13; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity 0.16s; }
+        #tut-ring.on { opacity: 1; }
+        #tut-ring::before { content: ''; position: absolute; left: calc(var(--r, 24px) * -1); top: calc(var(--r, 24px) * -1); width: calc(var(--r, 24px) * 2); height: calc(var(--r, 24px) * 2); box-sizing: border-box; border: 3px solid #ffe06a; border-radius: 50%; }
+        #tut-ring i { position: absolute; left: -13px; top: calc(var(--r, 24px) * -1 - 26px); width: 26px; height: 20px; background: #ffe06a; clip-path: polygon(0 0, 50% 45%, 100% 0, 100% 45%, 50% 100%, 0 45%); }
+        #tut-ring.on::before { animation: ring-breathe 1s ease-in-out infinite alternate; }
+        #tut-ring.on i { animation: ring-point 0.5s ease-in-out infinite alternate; }
+        @keyframes ring-breathe { to { transform: scale(1.14); } }
+        @keyframes ring-point { to { transform: translateY(-9px); } }
+        #tut-logo { position: absolute; left: 14%; top: 39%; width: 72%; z-index: 12; pointer-events: none; animation: logo-come 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); transition: opacity 0.2s, transform 0.25s; }
+        #tut-logo.off { opacity: 0; transform: scale(1.12); }
+        @keyframes logo-come { from { transform: scale(0.6); opacity: 0; } }
+        /* the hand presses, slides to one side, lets go; a pale gem goes with it and falls (the next time to the other side: --side) */
+        #tut-show { position: absolute; inset: 0; z-index: 13; pointer-events: none; transition: opacity 0.16s; }
+        #tut-hand { position: absolute; left: 50%; top: 64%; width: 62px; height: 78px; margin-left: -26px; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.35)); animation: hand-show 3s ease-in-out infinite; }
+        #tut-ghost { position: absolute; left: 50%; animation: ghost-show 3s ease-in-out infinite; }
+        @keyframes hand-show {
+            0% { opacity: 0; transform: translate(0, 16px) scale(1.1); } 8% { opacity: 1; transform: translate(0, 0) scale(1.1); }
+            15%, 20% { transform: translate(0, 0) scale(0.92); } 50%, 56% { opacity: 1; transform: translate(calc(var(--side, 1) * var(--go, 90px)), 0) scale(0.92); }
+            63%, 78% { opacity: 1; transform: translate(calc(var(--side, 1) * var(--go, 90px)), 0) scale(1.1); } 88%, 100% { opacity: 0; transform: translate(calc(var(--side, 1) * var(--go, 90px)), 12px) scale(1.1); }
+        }
+        @keyframes ghost-show {
+            0%, 15% { opacity: 0; transform: translate(0, 0); } 20% { opacity: 0.6; transform: translate(0, 0); }
+            50%, 58% { opacity: 0.6; transform: translate(calc(var(--side, 1) * var(--go, 90px)), 0); animation-timing-function: ease-in; }
+            80% { opacity: 0.6; transform: translate(calc(var(--side, 1) * var(--go, 90px)), var(--fall, 300px)); } 88%, 100% { opacity: 0; transform: translate(calc(var(--side, 1) * var(--go, 90px)), var(--fall, 300px)); }
+        }
+        #tut-skip { position: absolute; left: 4px; top: 50%; min-width: 64px; height: 44px; margin-top: -22px; border: none; border-radius: 22px; background: rgba(20, 12, 50, 0.6); color: #fff; font: 700 14px 'Poppins', sans-serif; cursor: pointer; }
         /* ----- end MENU AND FIRST MINUTES (meta.js) ----- */
     </style>
     <!-- Include Matter.js for 2D Physics -->
@@ -1219,9 +1245,15 @@
 
         <div id="board" class="game-board">
             <div id="toast"></div>
-            <!-- first-time tutorial (meta.js) -->
-            <div id="tut-ring"></div>
-            <div id="tut-bubble"><span id="tut-text"></span><button id="tut-skip" class="no-drop">Skip</button></div>
+            <!-- the first game (meta.js): a few words, the gem to aim at, and a hand that shows how; the name of the game until the first touch -->
+            <div id="lesson"></div>
+            <div id="tut-ring"><i></i></div>
+            <img id="tut-logo" src="assets/fx/logo_gemjar.png" alt="Gem Jar" style="display: none">
+            <div id="tut-show" style="display: none">
+                <img id="tut-ghost" alt="">
+                <svg id="tut-hand" viewBox="0 0 64 80" aria-hidden="true"><path d="M27 7c4 0 6.5 2.8 6.5 6.8v21c1.2-1.8 3-2.8 5.2-2.8 3 0 5 1.9 5.6 4.6 1.1-1.2 2.6-1.9 4.4-1.9 3 0 5 1.9 5.5 4.7.9-.6 1.9-.9 3-.9 3.3 0 5.3 2.5 5.3 6V56c0 11.5-7.6 19-18.7 19h-5.6c-7.4 0-12.2-3-16.3-9.2L11.2 50c-2-3.2-1.4-6.6 1.2-8.4 2.7-1.9 5.9-1.3 8.1 1.5V13.8C20.5 9.8 23 7 27 7z" fill="#fff" stroke="#4b2a16" stroke-width="4.5" stroke-linejoin="round"/><path d="M33.5 35v10M44.4 38v8M54 41v6" fill="none" stroke="#4b2a16" stroke-width="3.2" stroke-linecap="round"/><path d="M24.5 14.5v22" stroke="#dfe7ff" stroke-width="3" stroke-linecap="round"/></svg>
+            </div>
+            <div id="tut-bubble"><span id="tut-text"></span></div><!-- (a stage's tip: mine.js) -->
             <div id="aim-line"></div>
             <div id="drop-guide"></div>
             <div class="danger-line"></div>
@@ -1234,6 +1266,7 @@
             <button id="btn-star" class="booster" aria-label="Make a gem better" style="display: none"><img src="assets/ui/icon_star.png" alt=""><span id="star-count" class="count">0</span></button>
             <!-- Undo (game.js): takes back the last drop -->
             <button id="btn-undo" class="booster" aria-label="Take back the last drop" style="display: none"><img src="assets/ui/icon_undo.png" alt=""><span id="undo-count" class="count">0</span></button>
+            <button id="tut-skip" class="no-drop" style="display: none">Skip</button><!-- the first game's lesson (meta.js) -->
             <span class="tray-label">NEXT</span>
             <img id="next-img" alt="">
             <img id="next2-img" alt="" style="display: none"><!-- Gem Mine: the gem after it -->
