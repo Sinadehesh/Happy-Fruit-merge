@@ -58,8 +58,7 @@ async function record(page, cues) {
         for (const c of cues) { const at = Math.round(c.at / step) * step; groups.set(at, (groups.get(at) || []).concat(c)); }
         for (const [at, list] of groups) {
             const run = () => { for (const c of list) { const t = performance.now();
-                for (const e of c.emit || []) emitGame(...e);
-                for (const p of c.play || []) Sound.play(...p);
+                for (const [what, list] of [[emitGame, c.emit], [Sound.play, c.play]]) for (const e of list || []) try { what(...e); } catch (err) { setTimeout(() => { throw new Error(`${e[0]}: ${err.message}`); }); }   // (the tape rolls on)
                 spent.push(performance.now() - t); } };
             if (at === 0) run(); else tape.suspend(at).then(() => { run(); tape.roll(); });
         }
@@ -96,7 +95,7 @@ function measurer() {
     const about = (at, len, from = 0.05) => {
         const a = Math.round(at * rate), b = Math.min(chans[0].length, Math.round((at + len - 0.006) * rate));
         let peak = 0, early = 0; const abs = i => Math.max(Math.abs(chans[0][i]), Math.abs(chans[1][i]));
-        for (let i = a; i < b; i++) { const v = abs(i); if (v > peak) peak = v; if (i < a + rate * 0.12 && v > early) early = v; }
+        for (let i = a; i < b; i++) { const v = abs(i); if (v > peak) peak = v; if (i < a + rate * 0.2 && v > early) early = v; }
         let start = -1, half = -1, end = a;
         for (let i = a; i < b; i++) { const v = abs(i); if (start < 0 && v > early * 0.02) start = i; if (half < 0 && v >= early * 0.5) { half = i; break; } }
         for (let i = b - 1; i > a; i--) if (abs(i) > Math.max(0.0006, peak * 0.003)) { end = i; break; }
