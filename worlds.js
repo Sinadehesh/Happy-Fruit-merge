@@ -752,6 +752,85 @@ const Worlds = (() => {
         }
     };
 
+    // A city at night, and under the jar the board it all runs on: the jar is the chip, light runs along the lines that leave it
+    SCENES.cyber = {
+        glass: '#a8f4ff', wave: '#62e8ff', dark: ['#3a78a4', '#030a1c', 0.18, 0.42],
+        // the lines: each a list of corners, down out of the jar, and on a wide page out of its sides as well
+        lines(p) {
+            const { h, jar, floor: F } = p, out = [], n = 14, mid = jar.x + jar.w / 2, deep = h - F, k = p.wide ? 0.5 : 0.42;
+            for (let i = 0; i < n; i++) {
+                const q = i - (n - 1) / 2, far = Math.abs(q) / (n / 2), side = Math.sign(q), x = mid + q * jar.w / n, bend = deep * (0.12 + 0.4 * (1 - far)), go = deep * k * far;
+                out.push([[x, F - 4], [x, F + bend], [x + side * go, F + bend + go], [x + side * go, i % 3 === 1 ? F + bend + go + (deep - bend - go) * 0.45 : h + 8]]);
+            }
+            if (p.wide) for (const side of [-1, 1]) for (let j = 0; j < 8; j++) {
+                const q = j - 3.5, x = side < 0 ? jar.x - p.wall : jar.x + jar.w + p.wall, y = jar.y + jar.h * (0.5 + q / 9), a = 30 + 24 * (3.5 - Math.abs(q)), go = Math.abs(q) * 30, end = j % 3 === 1 ? 90 : jar.x;
+                out.push([[x, y], [x + side * a, y], [x + side * (a + go), y + Math.sign(q) * go], [x + side * (a + go + end), y + Math.sign(q) * go]]);
+            }
+            return out;
+        },
+        trace(g, l) { g.moveTo(...l[0]); for (let i = 1; i < l.length; i++) g.lineTo(...l[i]); },
+        // a row of towers standing on height y; light: how many of their windows are lit
+        towers(q, y, high, body, edge, win, light, wide, frame) {
+            const { g, rnd, w } = q;
+            for (let x = rnd(-30, 0); x < w + 10;) {
+                const ww = wide * rnd(0.7, 1.4), far = Math.abs((x + ww / 2) / w * 2 - 1), hh = high * rnd(0.5, 1) * (1 + frame * far * far), top = y - hh;
+                g.fillStyle = body; g.fillRect(x, top, ww, hh + 4);
+                const cut = rnd(0, 1); if (cut < 0.35) g.fillRect(x + ww * 0.2, top - ww * 0.22, ww * 0.6, ww * 0.24); else if (cut < 0.6) { g.fillRect(x + ww * 0.46, top - ww * 0.7, ww * 0.08, ww * 0.7); } else if (cut < 0.75) q.shape([[x, top + 1], [x + ww, top + 1], [x + ww, top - ww * 0.35]], body);
+                g.fillStyle = edge; g.fillRect(x, top, 1.4, hh); g.fillRect(x, top, ww, 1.2);
+                const sx = Math.max(5, wide * 0.13), sy = sx * 1.35;
+                for (let yy = top + sy; yy < y - sy; yy += sy) for (let xx = x + sx * 0.7; xx < x + ww - sx * 0.8; xx += sx) if (q.R() < light) { g.globalAlpha = rnd(0.3, 0.95); g.fillStyle = q.R() < 0.8 ? win : '#ffc066'; g.fillRect(xx, yy, sx * 0.5, sy * 0.42); }
+                g.globalAlpha = 1; x += ww + rnd(0, wide * 0.12);
+            }
+        },
+        paint(p) {
+            const { w, h, g, rnd, jar } = p, F = p.floor, mid = w / 2, hor = F - h * 0.09;
+            p.sky([0, '#030818'], [0.3, '#071c40'], [0.55, '#0d4a72'], [0.72, '#1b93a8'], [0.76, '#041428'], [1, '#020814']);
+            for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(190, 240, 255, ${rnd(0.15, 0.6)})`; g.fillRect(rnd(0, w), rnd(0, h * 0.4), 1.3, 1.3); }
+            // a great ring of light over the city
+            const rr = Math.min(w * 0.33, h * 0.2), ry = h * 0.37; p.light(mid, ry, rr * 2.3, '#3fd8f0', 0.5);
+            for (const [lw, a] of [[12, 0.12], [6, 0.2], [2, 0.8]]) { g.lineWidth = lw; g.strokeStyle = `rgba(150, 246, 255, ${a})`; g.beginPath(); g.arc(mid, ry, rr, 0, TAU); g.stroke(); }
+            g.lineWidth = 1; g.strokeStyle = 'rgba(120, 236, 255, 0.4)'; g.setLineDash([3, 7]); g.beginPath(); g.arc(mid, ry, rr * 0.86, 0, TAU); g.stroke(); g.setLineDash([26, 14]); g.beginPath(); g.arc(mid, ry, rr * 1.12, 0, TAU); g.stroke(); g.setLineDash([]);
+            p.soft(4, q => this.towers(q, hor + 30, h * 0.24, '#11587c', '#2b8fae', '#8ff4ff', 0.3, 40, 0.3));
+            p.light(mid, hor, w * 0.7, '#35e0ea', 0.55, 'screen', 0.35);
+            p.soft(1.8, q => this.towers(q, F + 6, h * 0.24, '#08304e', '#1c7294', '#6fe9ff', 0.3, 48, 0.9));
+            p.light(mid, F, w * 0.8, '#1fb6cc', 0.4, 'screen', 0.24);
+            if (p.wide) this.towers(p, F + 34, h * 0.12, '#041a30', '#155a7a', '#4fdcf6', 0.34, 74, 4.4); else this.towers(p, F + 4, h * 0.05, '#041a30', '#155a7a', '#4fdcf6', 0.34, 40, 5.5);
+            // the board: a dark plate with its lines, their ends, and small parts
+            g.fillStyle = p.lin(0, F - 2, 0, h, [0, '#0a3350'], [0.12, '#062138'], [1, '#020b18']); g.fillRect(0, F + (p.wide ? 26 : 0), w, h);
+            g.strokeStyle = 'rgba(110, 236, 255, 0.5)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, F + (p.wide ? 26 : 0)); g.lineTo(w, F + (p.wide ? 26 : 0)); g.stroke();
+            g.lineJoin = 'round'; const all = this.lines(p);
+            for (const [lw, c] of [[4.5, 'rgba(6, 40, 66, 0.9)'], [2.2, '#126a8e'], [0.8, 'rgba(120, 236, 255, 0.55)']]) { g.lineWidth = lw; g.strokeStyle = c; g.beginPath(); all.forEach(l => this.trace(g, l)); g.stroke(); }
+            all.forEach((l, i) => { const [x, y] = l[3]; if (y < h) { g.fillStyle = '#041a30'; g.strokeStyle = '#46d6ee'; g.lineWidth = 1.8; g.beginPath(); g.arc(x, y, 4.6, 0, TAU); g.fill(); g.stroke(); } });
+            for (let i = 0; i < (p.wide ? 14 : 7); i++) { const x = rnd(0, w), y = F + (p.wide ? 40 : 14) + rnd(0, 1) * (h - F - 40), a = rnd(9, 24); if (Math.abs(x - mid) < jar.w * 0.3) continue; g.fillStyle = '#0a2c46'; g.fillRect(x, y, a, a * 0.55); g.strokeStyle = 'rgba(90, 210, 236, 0.45)'; g.lineWidth = 1; g.strokeRect(x, y, a, a * 0.55); }
+            p.calm('#020916', 0.5, 0.5);
+        },
+        glow(p) {
+            const { w, h, g } = p, rr = Math.min(w * 0.33, h * 0.2);
+            p.soft(8, q => { q.light(w / 2, h * 0.37, rr * 2.4, '#5fe8ff', 0.5, 'lighter'); q.light(w / 2, p.floor, Math.max(w * 0.7, 280), '#2fd6e8', 0.6, 'lighter', 0.24); });
+            const all = this.lines(p); g.globalCompositeOperation = 'lighter'; g.lineJoin = 'round';
+            for (const [lw, c] of [[9, 'rgba(60, 200, 240, 0.12)'], [4, 'rgba(80, 224, 250, 0.25)'], [1.6, 'rgba(190, 252, 255, 0.8)']]) { g.lineWidth = lw; g.strokeStyle = c; g.beginPath(); all.forEach(l => this.trace(g, l)); g.stroke(); }
+        },
+        life(p) {
+            const all = this.lines(p).map(l => { const long = [0]; for (let i = 1; i < 4; i++) long.push(long[i - 1] + Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1])); return { l, long }; });
+            const at = (q, d) => { d = clamp(d, 0, q.long[3]); let i = 1; while (i < 3 && d > q.long[i]) i++; const k = (d - q.long[i - 1]) / ((q.long[i] - q.long[i - 1]) || 1); return [lerp(q.l[i - 1][0], q.l[i][0], k), lerp(q.l[i - 1][1], q.l[i][1], k)]; };
+            const cyan = dot('#8ff6ff', 0.25), warm = dot('#ffc766', 0.25), runs = [], win = [], air = [];
+            for (let i = 0; i < (p.wide ? 18 : 12); i++) runs.push({ q: p.pick(all), d: -p.rnd(0, 260), v: p.rnd(70, 130), pic: i % 4 ? cyan : warm });
+            for (let i = 0; i < 9; i++) { const x = p.wide ? p.jar.x * p.rnd(0.04, 0.9) : p.rnd(0, 0.5) * p.w; win.push({ x: i % 2 ? p.w - x : x, y: p.floor - p.rnd(0.04, p.wide ? 0.4 : 0.16) * p.h, a: p.R() * TAU, v: p.rnd(0.3, 1.1) }); }
+            for (let i = 0; i < 3; i++) air.push({ x: p.R(), y: p.rnd(0.1, 0.42) * p.h, v: p.rnd(12, 26) * (i % 2 ? 1 : -1), a: i * 2 });
+            return (g, t, dt, e) => {
+                g.globalCompositeOperation = 'lighter';
+                for (const w of win) if (Math.sin(t * w.v + w.a) > 0) { g.globalAlpha = 0.8; g.fillStyle = '#ffd08a'; g.fillRect(w.x, w.y, 4, 5); }
+                for (const a of air) { const span = p.w + 80, x = (((a.x * span + t * a.v * (1 + e)) % span) + span) % span - 40, y = a.y + 6 * Math.sin(t * 0.5 + a.a), on = Math.sin(t * 5 + a.a) > 0; g.globalAlpha = 0.9; g.drawImage(on ? warm : cyan, x - 4, y - 4, 8, 8); g.globalAlpha = 0.3; g.fillStyle = '#8ff6ff'; g.fillRect(a.v > 0 ? x - 16 : x, y - 0.6, 16, 1.2); }
+                for (const r of runs) {
+                    r.d += r.v * dt * (1 + 2.4 * e); if (r.d > r.q.long[3] + 40) { r.d = -30 - Math.random() * 160 * (1 - e); r.q = all[Math.floor(Math.random() * all.length)]; }
+                    if (r.d < 0) continue;
+                    for (let i = 0; i < 5; i++) { const d = r.d - i * 7; if (d < 0 || d > r.q.long[3]) continue; const [x, y] = at(r.q, d), s = 5.5 - i * 0.8; g.globalAlpha = 0.95 - i * 0.19; g.drawImage(r.pic, x - s, y - s, 2 * s, 2 * s); }
+                }
+                g.globalCompositeOperation = 'source-over';
+            };
+        }
+    };
+
     // ---------- the page ----------
     const root = document.documentElement, el = (tag, cls) => { const e = document.createElement(tag); e.className = cls; e.setAttribute('aria-hidden', 'true'); return e; };
     const page = el('div', ''), still = el('canvas', 'w-still'), glow = el('canvas', 'w-glow'), gold = el('canvas', 'w-gold'), life = el('canvas', 'w-life'), dim = el('i', 'w-dim');
