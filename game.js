@@ -3015,7 +3015,7 @@ function newGame() {
     if (!MINE) Matter.Common._nextId = FIRST_ID;   // (a stage puts its own things in the jar first: mine.js)
     floorAsNew();
     board.querySelectorAll('.pop').forEach(p => p.remove());
-    toastEl.classList.remove('show');
+    hideToast();
     toastEl.textContent = '';
     // the clock and the countdown
     clockAt = null; owed = 0; slowFactor = 1; slowLeft = 0;
@@ -3825,13 +3825,17 @@ function goHome() { goTo(location.pathname); }
 
 // short message over the board (a longer one stays longer: time to read it)
 const toastEl = document.getElementById('toast');
+let toastUntil = 0;   // when the one that is up will be gone (performance.now())
 function showToast(text) {
+    const secs = Math.min(4.2, Math.max(2.4, 0.9 + text.length * 0.05));
+    toastUntil = performance.now() + secs * 1000;
     toastEl.textContent = text;
-    toastEl.style.setProperty('--toast-time', `${Math.min(4.2, Math.max(2.4, 0.9 + text.length * 0.05)).toFixed(1)}s`);
+    toastEl.style.setProperty('--toast-time', `${secs.toFixed(1)}s`);
     toastEl.classList.remove('show');
     void toastEl.offsetWidth;   // restart the animation
     toastEl.classList.add('show');
 }
+function hideToast() { toastUntil = 0; toastEl.classList.remove('show'); }   // (what it says is no longer true)
 
 // the unlock link was used: show the Collection with every set open (or say they're closed again)
 if (UNLOCK_LINK && SKINS.length > 1) window.addEventListener('load', () => setTimeout(() => {
