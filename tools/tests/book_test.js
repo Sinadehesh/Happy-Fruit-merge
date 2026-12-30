@@ -93,20 +93,23 @@ const only = process.argv[2];   // (part of the name of a page: only that one)
         ok('a new game has made nothing new yet, and what was found stays', w.fresh === '0,9,', w.fresh);
     });
 
+    // The others do not measure time: they run side by side
+    const jobs = [];
+
     // ---------- a player of weeks: no flood ----------
-    await part('long-time player', 'rocks', { storage: { best: '21000', 'best.set.crystal': '9900', 'best.set.volcano': '900', 'best.set.neon': '300', 'found.atoms': '7', 'best.set.atoms': '40000', unlock: { opened: 5, made: [] } } }, async p => {
+    jobs.push(() => part('long-time player', 'rocks', { storage: { best: '21000', 'best.set.crystal': '9900', 'best.set.volcano': '900', 'best.set.neon': '300', 'found.atoms': '7', 'best.set.atoms': '40000', unlock: { opened: 5, made: [] } } }, async p => {
         const s = await p.evaluate(() => ({ now: ['rocks', 'crystal', 'ocean', 'volcano', 'neon', 'atoms'].map(id => Book.record(id).top).join(), stored: ['rocks', 'crystal', 'ocean', 'atoms'].map(id => localStorage.getItem('gemJar.found.' + id)).join(), old: ['rocks', 'ocean', 'atoms'].map(id => Book.record(id).old).join(), waits: Book.waiting }));
         ok('what a player must have made by the best scores counts as found, quietly, and the record of the atoms stays as it was', s.now === '9,8,4,6,4,7' && s.stored === '9,8,4,7' && s.old === '9,-1,7' && s.waits === null, JSON.stringify(s));
         await tools(p);
         const t = await p.evaluate(() => { for (let t = 5; t < 10; t++) make(t, 100 + t * 25, 300); const known = heard.length; make(10); return { known, then: heard.join(), found: localStorage.getItem('gemJar.found.rocks') }; });
         ok('...so nothing they have made before is NEW!, and the next one is', t.known === 0 && t.then === '10' && t.found === '10', JSON.stringify(t));
-    });
+    }));
 
     // ---------- the ladder: where it stands ----------
     // It takes nothing from the jar, and it is clear of the gems, of NEXT and of the boosters, on every screen and in every mode.
     const places = [['rocks', 360, 640], ['royal', 360, 640], ['cosmic', 360, 640], ['atoms', 412, 915], ['neon', 360, 560], ['cosmic', 320, 568], ['atoms', 320, 568], ['royal', 360, 612], ['rocks', 1200, 800], ['pets', 360, 640, '?mine=9'], ['ocean', 360, 740, '?rush'], ['pixel', 360, 640, '?size=reverse']];
     const seen = [];
-    for (const [set, w, h, query] of places) await part(`ladder ${set} ${w}x${h}${query || ''}`, set, { query: query || '' }, async p => {
+    for (let i = 0; i < places.length; i += 4) await Promise.all(places.slice(i, i + 4).map(([set, w, h, query]) => part(`ladder ${set} ${w}x${h}${query || ''}`, set, { query: query || '' }, async p => {
         await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(250);
         seen.push(Object.assign({ at: `${set} ${w}x${h}${query || ''}` }, await p.evaluate(() => {
             const el = Book.ladder.el, rect = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, size = () => rect(board).map(v => Math.round(v * 10) / 10).join();
@@ -116,7 +119,7 @@ const only = process.argv[2];   // (part of the name of a page: only that one)
                 jar: over(me, jarIn), inView: me[0] >= 0 && me[1] >= 0 && me[2] <= innerWidth && me[3] <= innerHeight, rung: Math.round(Book.ladder.rungs[3].firstChild.getBoundingClientRect().width) };
             const with_ = size(); el.style.display = 'none'; out.same = size() === with_; el.style.display = ''; return out;
         })));
-    });
+    })));
     if (seen.length) {
         const bad = f => seen.filter(f).map(s => `${s.at}: ${JSON.stringify(s)}`).join(' ');
         ok('the ladder is there on every screen, whole, and a finger goes through it', !bad(s => !s.on || !s.inView || s.touch !== 'none'), bad(s => !s.on || !s.inView || s.touch !== 'none') || seen.map(s => s.cls).join());
@@ -125,7 +128,7 @@ const only = process.argv[2];   // (part of the name of a page: only that one)
     }
 
     // ---------- the ladder: what it shows ----------
-    await part('rungs', 'neon', { storage: { 'found.neon': '6', best: '100' } }, async p => {
+    jobs.push(() => part('rungs', 'neon', { storage: { 'found.neon': '6', best: '100' } }, async p => {
         await p.waitForTimeout(3600); await tools(p);
         const s = await p.evaluate(async () => {
             const out = {}, L = Book.ladder, look = () => L.rungs.map(r => r.className.split(' ').map(c => ({ made: 'M', known: 'k', unknown: '?', top: '*', next: '>' })[c]).join('')).join(' ');
@@ -150,18 +153,18 @@ const only = process.argv[2];   // (part of the name of a page: only that one)
         ok('a new gem stays dark until a star brings its light', s.held === 'M M M M M M M* ?> ? ? ? ?' && s.said === s.held && s.flies && s.shown === 'M M M M M M M M* ?> ? ? ?' && s.gone, JSON.stringify([s.held, s.said, s.shown, s.flies, s.gone]));
         ok('one that has merged on is shown with the greater one', s.bothShown === 'M M M M M M M M M M* ?> ?', `${s.both} -> ${s.bothShown}`);
         ok('a new game puts the light out, and what was found stays', s.again === 'k k k k k k k k k k ? ?', s.again);
-    });
-    await part('calm ladder', 'neon', { storage: { 'found.neon': '6', best: '100' } }, async p => {
+    }));
+    jobs.push(() => part('calm ladder', 'neon', { storage: { 'found.neon': '6', best: '100' } }, async p => {
         await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto(BASE + '/gems/'); await p.waitForTimeout(900); await play(p); await helpers(p); await p.waitForTimeout(3000); await tools(p);
         const s = await p.evaluate(async () => { let stars = 0; const look = setInterval(() => { stars += document.querySelectorAll('.book-star').length; }, 20); make(7); await until(() => Book.saying); await until(() => Book.ladder.rungs[7].className.startsWith('made')); clearInterval(look);
             return { stars, shown: Book.ladder.rungs[7].className, ring: getComputedStyle(Book.ladder.rungs[8], '::after').animationName, paper: FX.count().paper }; });
         ok('with reduced motion nothing flies and nothing pulses; the light just goes on', s.stars === 0 && s.shown === 'made top' && s.ring === 'none' && s.paper === 0, JSON.stringify(s));
-    });
+    }));
 
     // ---------- the gem book in the Collection ----------
     const shelf = { unlock: { opened: 6, made: [] }, mine: { stars: [], seen: 1 }, profile: { tutorial: true, level: 30, xp: 2160000, seen: 99 }, 'found.rocks': '8', 'made.rocks': { n: [0, 412, 36, 21, 12, 6, 3, 1, 1, 0, 0, 0], old: 5, paid: false }, 'found.crystal': '5',
         'found.ocean': '11', 'made.ocean': { n: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2], old: 10, paid: false }, 'found.cosmic': '11', 'made.cosmic': { n: [], old: 11, paid: true } };
-    await part('book', 'rocks', { sound: true, storage: shelf }, async p => {
+    jobs.push(() => part('book', 'rocks', { sound: true, storage: shelf }, async p => {
         await p.evaluate(() => { saving = false; goHome(); }); await p.waitForTimeout(400); await p.click('#tile-gems'); await p.waitForTimeout(500);
         const xp = () => p.evaluate(() => JSON.parse(localStorage.getItem('gemJar.profile')).xp), card = i => `#sets > :nth-child(${i + 1})`;
         const a = await p.evaluate(() => {
@@ -201,16 +204,16 @@ const only = process.argv[2];   // (part of the name of a page: only that one)
         ok('all 144 gems have a name and a short line of their own, and it fits the plaque', lines.length === 144 && !poor.length && new Set(lines.map(l => l[3])).size === 144, JSON.stringify(poor));
         await p.evaluate(() => document.querySelector('#gem-book .btn-close').click()); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelectorAll('#sets > *')[1].querySelector('.pill.green').click())]); await p.waitForTimeout(700);
         ok('one tap on Use chooses a set, as before', await p.evaluate(() => SKIN.id) === 'crystal');
-    });
-    await part('the twelfth', 'pets', { sound: true, storage: { 'found.pets': '10', profile: { tutorial: true, level: 30, xp: 2160000, seen: 99 } } }, async p => {
+    }));
+    jobs.push(() => part('the twelfth', 'pets', { sound: true, storage: { 'found.pets': '10', profile: { tutorial: true, level: 30, xp: 2160000, seen: 99 } } }, async p => {
         await p.waitForTimeout(3600); await tools(p);
         const s = await p.evaluate(async () => { const xp = () => JSON.parse(stored('profile')).xp, x0 = xp(), m = MISSION_XP(); function MISSION_XP() { return 0; } clearJar(); FX.clear(); combo = 0; make(11); const x1 = xp(); await until(() => Book.saying); const quiet = !toastEl.classList.contains('show') || !toastEl.textContent.startsWith('All 12'); await until(() => toastEl.textContent.startsWith('All 12'), 5000);
             const out = { won: x1 - x0, quiet, toast: toastEl.textContent, paid: JSON.parse(stored('made.pets')).paid, next: Book.next(), rungs: Book.ladder.rungs.filter(r => r.className.startsWith('made')).length }; clearJar(); combo = 0; const x2 = xp(); make(11); out.more = xp() - x2; return out; });
         ok('the last of the twelve in a game: 10,000 XP more, once, and a word about it after its NEW!', s.won >= 13000 && s.won < 14500 && s.more < 1500 && s.quiet && s.toast === 'All 12 gems found: +10,000 XP' && s.paid && s.next === null && s.rungs === 12, JSON.stringify(s));
-    });
+    }));
 
     // ---------- a saved game, broken storage, no storage ----------
-    await part('storage', 'pets', { storage: { 'found.pets': 'what?', 'made.pets': '{"n":[1,', 'made.rocks': { n: [1, 'x', -4, 2.5], old: 99, paid: 1 } } }, async p => {
+    jobs.push(() => part('storage', 'pets', { storage: { 'found.pets': 'what?', 'made.pets': '{"n":[1,', 'made.rocks': { n: [1, 'x', -4, 2.5], old: 99, paid: 1 } } }, async p => {
         await tools(p);
         const s = await p.evaluate(() => { const a = [Book.found, Book.record('pets').n.join(''), Book.record('rocks').n.slice(0, 5).join(), Book.record('rocks').old]; make(5); make(6, 150, 300); saving = true; saveGame(); return { a, kept: [stored('found.pets'), JSON.parse(stored('made.pets')).n.join(), JSON.parse(localStorage.getItem(SAVE_KEY)).news.join()] }; });
         ok('broken records are nothing worse than new ones', s.a.join('|') === '4|000000000000|1,0,0,2,0|11', JSON.stringify(s.a));
@@ -222,11 +225,12 @@ const only = process.argv[2];   // (part of the name of a page: only that one)
         await p.evaluate(() => { const m = document.getElementById('menu-play'); if (m && m.offsetParent) m.click(); });
         const n = await p.evaluate(() => { Runner.stop(runner); const a = spawnItem(180, 560, 4, false), b = spawnItem(260, 560, 4, false); a.isDropping = b.isDropping = false; mergeGems(a, b); return [Book.on, Book.found, Book.news.join(), Book.waiting].join('|'); });
         ok('it works when the browser keeps nothing at all', n === 'true|5|5|5', n);
-    });
-    await part('fruit game', 'rocks', { path: '/' }, async p => {
+    }));
+    jobs.push(() => part('fruit game', 'rocks', { path: '/' }, async p => {
         const s = await p.evaluate(() => [Book.on, Book.found, Book.next(), Book.madeNow().length, Object.keys(localStorage).filter(k => /\.(found|made)\./.test(k) && !k.startsWith('gemJar')).length].join('|'));
         ok('the fruit game has no book', s === 'false|-1||0|0', s);
-    });
+    }));
+    for (let i = 0; i < jobs.length; i += 4) await Promise.all(jobs.slice(i, i + 4).map(job => job()));
     await browser.close();
     process.exit(ok.done() ? 1 : 0);
 })();
