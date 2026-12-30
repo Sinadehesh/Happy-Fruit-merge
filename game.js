@@ -3736,6 +3736,7 @@ function renderSets() {
         }
         list.append(card);
     });
+    if (window.Book && Book.on) Book.shelves(list);   // (how many of each set's gems were found, and the way to their page)
 }
 function initSkins() {
     if (SKINS.length < 2) return;

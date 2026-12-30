@@ -158,6 +158,57 @@ const only = process.argv[2];   // (part of the name of a page: only that one)
         ok('with reduced motion nothing flies and nothing pulses; the light just goes on', s.stars === 0 && s.shown === 'made top' && s.ring === 'none' && s.paper === 0, JSON.stringify(s));
     });
 
+    // ---------- the gem book in the Collection ----------
+    const shelf = { unlock: { opened: 6, made: [] }, mine: { stars: [], seen: 1 }, profile: { tutorial: true, level: 30, xp: 2160000, seen: 99 }, 'found.rocks': '8', 'made.rocks': { n: [0, 412, 36, 21, 12, 6, 3, 1, 1, 0, 0, 0], old: 5, paid: false }, 'found.crystal': '5',
+        'found.ocean': '11', 'made.ocean': { n: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2], old: 10, paid: false }, 'found.cosmic': '11', 'made.cosmic': { n: [], old: 11, paid: true } };
+    await part('book', 'rocks', { sound: true, storage: shelf }, async p => {
+        await p.evaluate(() => { saving = false; goHome(); }); await p.waitForTimeout(400); await p.click('#tile-gems'); await p.waitForTimeout(500);
+        const xp = () => p.evaluate(() => JSON.parse(localStorage.getItem('gemJar.profile')).xp), card = i => `#sets > :nth-child(${i + 1})`;
+        const a = await p.evaluate(() => {
+            const cards = [...document.querySelectorAll('#sets > *')], open = SKINS.map((_, i) => skinOpen(i));
+            return { n: cards.length, open: open.filter(Boolean).length, chips: cards.map((c, i) => { const chip = c.querySelector('.gb-chip'); return chip ? chip.textContent.trim() : '-'; }).join(' '),
+                right: cards.every((c, i) => { const known = open[i] ? Book.record(SKINS[i].id).top + 1 : SKINS[i].swirl ? 1 : 5; return c.querySelectorAll('.set-gems img').length === known && c.querySelectorAll('.set-gems canvas').length === 12 - known; }),
+                use: cards.every((c, i) => !!c.querySelector('.pill.green') === (open[i] && SKINS[i] !== SKIN)), gold: cards.map((c, i) => c.classList.contains('complete') ? SKINS[i].id : '').filter(Boolean).join(), words: document.getElementById('sets-found').innerText.replace(/\s+/g, ' ').trim(),
+                sum: SKINS.reduce((s, sk, i) => s + (open[i] ? Book.record(sk.id).top + 1 : 0), 0) };
+        });
+        ok('the Collection: on each open set how many of its twelve were found, the others as shapes', a.n === 12 && a.open === 7 && a.right && a.chips.startsWith('9/12 6/12 12/12 5/12 12/12') && a.chips.split(' ').filter(c => c === '-').length === 5, JSON.stringify(a));
+        ok('...and at the top how many in all, and how many sets are complete; those have a gold mark', a.words === `${a.sum} of 144 gems found 2 of 12 sets complete` && a.gold === 'ocean,cosmic', `${a.words} | ${a.gold}`);
+        ok('...with the button that chooses a set where it was', a.use);
+        await p.evaluate(() => { document.querySelector('#collection .scroll').scrollTop = 60; });
+        await p.click(`${card(0)} .set-gems`); await p.waitForTimeout(300);
+        const text = () => p.evaluate(() => ({ title: document.querySelector('#gem-book h2').textContent, state: document.querySelector('.gb-state').innerText.replace(/\s+/g, ' ').trim(), plaque: document.querySelector('.gb-plaque').innerText.split('\n').map(s => s.trim()).filter(Boolean), cells: [...document.querySelectorAll('.gb-gem')].map(c => (c.querySelector('img') ? (c.innerText.trim() || '0') : '?') + (c.classList.contains('on') ? '*' : '') + (c.classList.contains('next') ? '>' : '')).join(' '),
+            shown: document.getElementById('gem-book').classList.contains('show'), under: collection.classList.contains('show'), page: SKINS[Book.page.at].id, pics: document.querySelectorAll('.gb-how > *').length }));
+        const b = await text();
+        ok('a tap on its gems opens the page of a set: twelve gems, how often each was made, and the best one on the plaque', b.shown && !b.under && b.title === 'Rocks & Gems' && b.cells === '0 ×412 ×36 ×21 ×12 ×6 ×3 ×1 ×1* ?> ? ?' && b.plaque.join('|') === 'Ruby|A ruby is a sapphire that is red|Made once' && b.state === '9 of 12 found All 12: 10,000 XP', JSON.stringify(b));
+        await p.click('.gb-gem:nth-child(2)'); const c = await text();
+        await p.click('.gb-gem:nth-child(10)'); const d = await text();
+        ok('...a tap shows another; what was made before the book is said', c.plaque.join('|') === 'Sandstone|Sand that held hands and became stone|Made 412 times since this book began' && c.cells.includes('×412*'), JSON.stringify(c.plaque));
+        ok('...and one never made: a shape, what makes it, and what the first time brings', d.plaque.join('|') === 'Not found yet|Two of these make it:|The first time: 2,500 XP' && d.pics === 2, JSON.stringify(d.plaque));
+        const xp0 = await xp(); await p.click('.gb-turn.back'); await p.waitForTimeout(100); const last = await text(); await p.click('.gb-turn:not(.back)'); await p.click('.gb-turn:not(.back)'); await p.waitForTimeout(100); const two = await text(), xp1 = await xp();
+        await p.click('.gb-turn:not(.back)'); await p.waitForTimeout(150); const three = await text(), xp2 = await xp(), kept = await p.evaluate(() => JSON.parse(localStorage.getItem('gemJar.made.ocean')).paid);
+        ok('the arrows turn the pages of the open sets, round and round', last.page === 'atoms' && two.page === 'crystal' && three.page === 'ocean', [last.page, two.page, three.page].join());
+        ok('a set that is complete: a crown on its page, and 10,000 XP, written down', three.state === 'Complete +10,000 XP' && xp1 === xp0 && xp2 - xp1 === 10000 && kept, JSON.stringify([three.state, xp2 - xp1, kept]));
+        for (let i = 0; i < 2; i++) await p.click('.gb-turn:not(.back)'); await p.waitForTimeout(100); const five = await text(); for (let i = 0; i < 2; i++) await p.click('.gb-turn.back'); const again = await text();
+        ok('...paid only once', five.page === 'cosmic' && five.state === 'Complete 10,000 XP earned' && again.state === 'Complete 10,000 XP earned' && await xp() === xp2, JSON.stringify([five.state, again.state]));
+        await p.click('#gem-book .btn-close'); await p.waitForTimeout(100);
+        ok('the page closes back to the shelves, where they were', await p.evaluate(() => collection.classList.contains('show') && !document.getElementById('gem-book').classList.contains('show') && document.querySelector('#collection .scroll').scrollTop === 60));
+        await p.goto(BASE + '/gems/'); await p.waitForTimeout(700); await p.evaluate(() => { const i = SKINS.findIndex(s => s.id === 'ocean'); renderSets(); collection.classList.add('show'); Book.turnTo(i, 0); });
+        ok('...nor after a reload', await xp() === xp2 && (await text()).state === 'Complete 10,000 XP earned');
+        const fits = []; for (const [w, h] of [[320, 568], [360, 560], [360, 640], [412, 915], [1200, 800]]) { await p.setViewportSize({ width: w, height: h }); await p.evaluate(() => Book.turnTo(1, 0)); await p.waitForTimeout(260); fits.push(await p.evaluate(() => { const r = document.querySelector('#gem-book .panel').getBoundingClientRect(), c = document.querySelector('.gb-gem').getBoundingClientRect(), t = document.querySelector('.gb-text'); return [r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && t.scrollWidth <= t.clientWidth + 1 && t.offsetHeight <= t.parentNode.clientHeight - 4, Math.round(c.width)]; })); }
+        ok('the page fits every screen whole, and its gems are easy to touch', fits.every(f => f[0] && f[1] >= 44), JSON.stringify(fits));
+        const lines = await p.evaluate(() => { const out = []; SKINS.forEach((sk, i) => { Book.record(sk.id).top = 11; for (let t = 0; t < 12; t++) { Book.turnTo(i, 0); Book.pick(t); const q = document.querySelector('.gb-text'); out.push([sk.id, t, q.children[0].textContent, q.children[1].textContent, q.offsetHeight <= q.parentNode.clientHeight - 4]); } }); return out; });
+        const poor = lines.filter(l => !l[2] || l[3].length < 8 || l[3].length > (l[0] === 'atoms' ? 48 : 45) || !l[4]);
+        ok('all 144 gems have a name and a short line of their own, and it fits the plaque', lines.length === 144 && !poor.length && new Set(lines.map(l => l[3])).size === 144, JSON.stringify(poor));
+        await p.evaluate(() => document.querySelector('#gem-book .btn-close').click()); await Promise.all([p.waitForNavigation(), p.evaluate(() => document.querySelectorAll('#sets > *')[1].querySelector('.pill.green').click())]); await p.waitForTimeout(700);
+        ok('one tap on Use chooses a set, as before', await p.evaluate(() => SKIN.id) === 'crystal');
+    });
+    await part('the twelfth', 'pets', { sound: true, storage: { 'found.pets': '10', profile: { tutorial: true, level: 30, xp: 2160000, seen: 99 } } }, async p => {
+        await p.waitForTimeout(3600); await tools(p);
+        const s = await p.evaluate(async () => { const xp = () => JSON.parse(stored('profile')).xp, x0 = xp(), m = MISSION_XP(); function MISSION_XP() { return 0; } clearJar(); FX.clear(); combo = 0; make(11); const x1 = xp(); await until(() => Book.saying); const quiet = !toastEl.classList.contains('show') || !toastEl.textContent.startsWith('All 12'); await until(() => toastEl.textContent.startsWith('All 12'), 5000);
+            const out = { won: x1 - x0, quiet, toast: toastEl.textContent, paid: JSON.parse(stored('made.pets')).paid, next: Book.next(), rungs: Book.ladder.rungs.filter(r => r.className.startsWith('made')).length }; clearJar(); combo = 0; const x2 = xp(); make(11); out.more = xp() - x2; return out; });
+        ok('the last of the twelve in a game: 10,000 XP more, once, and a word about it after its NEW!', s.won >= 13000 && s.won < 14500 && s.more < 1500 && s.quiet && s.toast === 'All 12 gems found: +10,000 XP' && s.paid && s.next === null && s.rungs === 12, JSON.stringify(s));
+    });
+
     // ---------- a saved game, broken storage, no storage ----------
     await part('storage', 'pets', { storage: { 'found.pets': 'what?', 'made.pets': '{"n":[1,', 'made.rocks': { n: [1, 'x', -4, 2.5], old: 99, paid: 1 } } }, async p => {
         await tools(p);

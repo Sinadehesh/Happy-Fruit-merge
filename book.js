@@ -172,7 +172,7 @@ const Book = window.Book = (() => {
         Ladder.best = Math.min(Ladder.best, before); Ladder.show();
     });
     onGame('restart', () => {
-        news = []; since = []; moment = null; sign = null; before = -1;
+        news = []; since = []; moment = null; sign = null; prize = false; before = -1;
         if (flying) flying.remove();
         Ladder.still(); Ladder.best = greatest(); Ladder.hold = ALL; Ladder.show();
     });
@@ -190,6 +190,7 @@ const Book = window.Book = (() => {
         moment = { tier, wait: 0 };   // (one that was still waiting is part of this one now, or soon will be: only the greater is shown)
         wake();
         emitGame('discover', tier);   // (the XP for it: meta.js)
+        if (pay(here)) prize = true;
     });
 
     // ---------- the first time ever: NEW! ----------
@@ -211,7 +212,9 @@ const Book = window.Book = (() => {
             if (isGameOver || moment.wait > PATIENCE) quiet();
             else if (moment.wait > 0.26 && !sign && !hushed()) say();
         }
-        if (moment || sign) requestAnimationFrame(tick); else awake = false;
+        // the last of the twelve: when its own moment is over
+        if (prize && !moment && !sign && !covered() && (isGameOver || !hushed())) { prize = false; if (!isGameOver) showToast(`All ${ALL} gems found: +${num(PRIZE)} XP`); }
+        if (moment || sign || prize) requestAnimationFrame(tick); else awake = false;
     }
     const covered = () => !!document.querySelector('.overlay.show') || !!(window.Meta && Meta.menuOpen);
     const toastUp = () => !!toastEl.getAnimations && toastEl.getAnimations().some(a => a.playState === 'running');
@@ -337,6 +340,156 @@ const Book = window.Book = (() => {
         ctx.restore();
     }
 
+    // ---------- the gem book ----------
+    // A line about every gem, from level 1 to 12: true where the gem is a real thing, short, and nice to find. (The Atoms
+    // have theirs in game.js, MODES facts.)
+    const LINES = {
+        rocks: ['Rolled smooth by a river, for ages', 'Sand that held hands and became stone', 'A forest, buried millions of years ago', 'Its green stripes grew one by one',
+            'The stone people give for love', 'Plain outside, a purple cave inside', 'Named after Turkey, but not from there', 'It never rusts. Not in a thousand years',
+            'A ruby is a sapphire that is red', 'Tiny balls inside make its rainbow', 'Shine a light: a star moves on it', 'Only a diamond can scratch a diamond'],
+        crystal: ['Like a window on a winter morning', 'It helps watches keep the time', 'Named after the lemon', 'Some glow blue under a black light',
+            'Named after the sky, for its blue', 'For centuries, people called it ruby', 'Painters once made their blue from it', 'It looks like embers that never go out',
+            'A metal that builds rainbow stairs', 'Green outside, pink inside. No seeds!', 'Half amethyst, half citrine, one stone', 'The cave had a heart all along'],
+        ocean: ['Once a bottle, smoothed by the waves', 'An oyster made it, layer by layer', 'Tiny animals built it, branch by branch', 'A sea snail lives in this rainbow',
+            'It dripped down a tree, ages ago', 'Found in just one place on Earth', 'No bones, no heart, no brain. No worry', 'Not black at all. Look closer!',
+            'It swam when dinosaurs walked', 'It seems to glow, even in the shade', 'A pink pearl from a big sea snail', 'A drop of the deep sea, made to last'],
+        royal: ['In old China it was worth more than gold', 'Romans pressed their seals with it', 'A little sunlight to wear', 'Its name means water of the sea',
+            'Purple was once only for kings', 'Every colour but red is a sapphire', 'Its little flaws are called a garden', 'Found only near one mountain in Africa',
+            'Once it was the king of all gems', 'A night sky with a rainbow in it', 'It fell off a crown. Or off the sky', 'Not for sale. Not even to kings'],
+        cosmic: ['Small, but it has been very far away', 'A rock that never joined a planet', 'A dirty snowball with a long tail', 'Footprints up there stay for ages',
+            'Red because it is rusty', 'You are here', 'So big, and nowhere to stand', 'Its rings are mostly ice',
+            'A million Earths would fit inside', 'Not even light gets out. Careful!', 'More stars than you could ever count', 'Everything there is, in one gem'],
+        volcano: ['A stone so full of air that it floats', 'Glass made by a volcano', 'The yellow stone that burns blue', 'Named after the seeds of a pomegranate',
+            'Blue flames are hotter than red ones', 'Green gems that volcanoes throw out', 'A little sunset, caught in stone', 'Still warm. Do not put it in a pocket',
+            'Vikings may have found the sun with it', 'Gold melts at over 1,000 degrees', 'Handle with care: it may hatch', 'It saw you first'],
+        pixel: ['Every hero starts small', 'It is not much, but it is yours', 'It bounces. It is not sorry', 'Shake well. Then run',
+            'One more life, just in case', 'Shiny side up. Both sides are shiny', 'It knows your score already', 'Cut from green squares, one by one',
+            'Every pixel polished by hand', 'Something rattles inside', 'Too many corners for a real head', 'Sharp on every single edge'],
+        odd: ['It looks soft. Do not try it', 'Six sides, and every one a floor', 'Tip it over: it is still a pyramid', 'A cloud you can drop on your foot',
+            'Not a plant, not an animal: a mushroom', 'Raindrops look like buns, not like this', 'Snails grow it one turn at a time', 'Three leaves. The lucky ones have four',
+            'It stands up only while it spins', 'Do not ring it. The gems are asleep', 'Walk along it and you never arrive', 'A whole world, small enough to hold'],
+        cyber: ['A stone that learned to count', 'Made from sand, good with numbers', 'Charged all night, ready all day', 'It turns, so its neighbour turns back',
+            'A light that hardly gets warm', 'A whole library fits inside', 'It hums when nobody listens', 'Try to touch it. Your hand goes through',
+            'Beep. Beep. It likes you', 'Smile: you can see yourself in it', 'It can count to a billion in a second', 'It is here, and there, and here again'],
+        neon: ['Someone left the light on inside', 'It beats when the music plays', 'It goes ting in the orchestra', 'Bees have loved this shape for ages',
+            'Real neon is a gas. This one drips', 'The night light of the whole world', 'Far away stars are suns too', 'A square that leaned over',
+            'It rains light', 'It sees you in the dark', 'For whoever dances last', 'All the colours. It could not choose'],
+        pets: ['When it is happy, it jumps and twists', 'It peeped before it hatched', 'It follows the first one it sees', 'Clever enough to know its own name',
+            'It drinks with its skin', 'It carries its lunch in its cheeks', 'It hears a mouse under the snow', 'It sleeps most of the day. Shhh',
+            'It sings, and others hear it far away', 'Born with spots, and no roar yet', "Scotland's national animal. Really", 'Its first fire was only a hiccup']
+    };
+    const setOf = i => MODES[SKINS[i].id];
+    const lineOf = (i, t) => (setOf(i).facts || LINES[SKINS[i].id] || [])[t] || '';
+    const num = n => Math.round(n).toLocaleString('en-US');
+    const make = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+    const CROWN = '<svg viewBox="0 0 24 18" aria-hidden="true"><path fill="currentColor" d="M2 15.5 .6 4.2l6 4.4L12 .8l5.4 7.8 6-4.4L22 15.5z"/></svg>';
+    const XP_FOR = t => 250 * (t + 1);   // (what the first time pays: meta.js, 'discover')
+
+    // All twelve gems of a set are worth 10,000 XP, about two minutes of play. Paid once for each set, and written down
+    // before it is given: at the moment the last one is made, or, when that was before there was a book, on its page.
+    const PRIZE = 10000;
+    let prize = false;   // it was just won in this game, and is still to be said
+    const complete = r => r.top >= TOP;
+    function pay(r) {
+        if (r.paid || !complete(r)) return false;
+        r.paid = true;
+        keep(r);
+        if (window.Meta) Meta.addXP(PRIZE);
+        return true;
+    }
+
+    // the picture of gem t of set i: itself, or its dark shape
+    function pictureOf(i, t, known, mark) {
+        const src = setOf(i).sprites[t];
+        if (known) { const im = make('img'); im.src = src; im.alt = ''; return im; }
+        const c = make('canvas'), pic = new Image();
+        c.width = c.height = 96;
+        pic.src = src;
+        (pic.decode ? pic.decode() : new Promise(done => { pic.onload = done; })).then(() => shadow(c, pic, mark)).catch(() => {});
+        return c;
+    }
+
+    // The shelves of the Collection (game.js renderSets has just put the cards there): on each how many of the twelve were
+    // found, the others as shapes; a tap on the gems opens the set's page. Choosing a set is the button under it, as ever.
+    const heading = make('div'); heading.id = 'sets-found';
+    function shelves(list) {
+        let found = 0, full = 0, open = 0;
+        [...list.children].forEach((card, i) => {
+            const r = record(SKINS[i].id), mine = skinOpen(i), gems = card.querySelector('.set-gems'), head = card.querySelector('.set-head');
+            [...gems.children].forEach((im, t) => { if (t > (mine ? r.top : given(SKINS[i]))) im.replaceWith(pictureOf(i, t, false)); });
+            if (!mine) return;
+            open++; found += r.top + 1; if (complete(r)) full++;
+            const chip = make('button', `gb-chip${complete(r) ? ' full' : ''}`, `${complete(r) ? CROWN : ''}<b>${r.top + 1}/${ALL}</b><i></i>`);
+            chip.setAttribute('aria-label', `${SKINS[i].name}: ${r.top + 1} of ${ALL} gems found. Open their page`);
+            head.append(chip);
+            card.classList.toggle('complete', complete(r));
+            for (const part of [head, gems]) { part.classList.add('gb-door'); part.addEventListener('click', () => { Sound.play('tap'); turnTo(i, 0); }); }
+        });
+        if (!heading.isConnected) list.before(heading);
+        heading.innerHTML = `<span>${found} of ${SKINS.length * ALL} gems found</span><span class="${full ? 'some' : ''}">${CROWN}${full} of ${SKINS.length} sets complete</span>`;
+    }
+
+    // The page of a set: its twelve gems in a case, and a plaque for the one that is touched
+    let book = null, at = -1, picked = -1;
+    function build() {
+        book = make('div', 'overlay', `<div class="panel"><button class="btn-close" aria-label="Close"></button>
+            <div class="gb-head"><button class="gb-turn back" aria-label="The set before"></button><div><h2></h2><div class="gb-bar"><i></i></div><div class="gb-state"></div></div><button class="gb-turn" aria-label="The next set"></button></div>
+            <div class="gb-case"></div><div class="gb-plaque" aria-live="polite"></div><div class="gb-foot"><button class="pill small green">Use</button></div></div>`);
+        book.id = 'gem-book';
+        collection.after(book);
+        const part = q => book.querySelector(q), step = way => { const all = SKINS.map((_, i) => i).filter(i => skinOpen(i)); Sound.play('tap'); turnTo(all[(all.indexOf(at) + way + all.length) % all.length], way); };
+        part('.btn-close').onclick = () => { book.classList.remove('show'); collection.classList.add('show'); shelf.scrollTop = book.from || 0; };
+        part('.gb-turn.back').onclick = () => step(-1);
+        part('.gb-turn:not(.back)').onclick = () => step(1);
+        part('.gb-foot .pill').onclick = () => { const use = document.querySelectorAll('#sets > *')[at].querySelector('.pill.green'); if (use) use.click(); };   // (what the button on its card does)
+    }
+    const shelf = document.querySelector('#collection .scroll');
+    function turnTo(i, way) {
+        if (!book) build();
+        const r = record(SKINS[i].id), part = q => book.querySelector(q), box = part('.gb-case'), won = pay(r), full = complete(r);
+        at = i;
+        part('h2').textContent = SKINS[i].name;
+        part('.gb-bar i').style.transform = `scaleX(${(r.top + 1) / ALL})`;
+        part('.gb-state').className = `gb-state${full ? ' full' : ''}${won ? ' won' : ''}`;
+        part('.gb-state').innerHTML = full ? `${CROWN}<b>Complete</b><span>${won ? `+${num(PRIZE)} XP` : `${num(PRIZE)} XP earned`}</span>` : `<b>${r.top + 1} of ${ALL} found</b><span>All ${ALL}: ${num(PRIZE)} XP</span>`;
+        box.className = `gb-case${full ? ' full' : ''}`;
+        box.innerHTML = '';
+        for (let t = 0; t < ALL; t++) {
+            const known = t <= r.top, cell = make('button', `gb-gem${known ? '' : ' dark'}${t === r.top + 1 ? ' next' : ''}`), n = r.n[t];
+            cell.style.setProperty('--k', t);
+            cell.append(pictureOf(i, t, known));
+            if (known && n) cell.append(make('em', '', `×${short(n)}`));
+            cell.setAttribute('aria-label', known ? nameIn(setOf(i), t) : 'Not found yet');
+            cell.onclick = () => { if (t <= r.top) Sound.play('pop', t); else Sound.play('tap'); pick(t); };
+            box.append(cell);
+        }
+        part('.gb-turn').style.visibility = part('.gb-turn:not(.back)').style.visibility = SKINS.filter((_, k) => skinOpen(k)).length > 1 ? '' : 'hidden';
+        part('.gb-foot').style.display = SKINS[i] === SKIN ? 'none' : '';
+        pick(SKINS[i] === SKIN && news.length ? news[news.length - 1] : r.top);
+        if (!book.classList.contains('show')) { book.from = shelf.scrollTop; collection.classList.remove('show'); book.classList.add('show'); }
+        if (!Gems.calm() && box.animate) box.animate([{ transform: way ? `translateX(${way * 26}px)` : 'scale(0.96)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' });
+        if (won) Sound.play('missionSet');
+    }
+    function pick(t) {
+        const i = at, r = record(SKINS[i].id), set = setOf(i), known = t <= r.top, n = r.n[t], box = book.querySelector('.gb-plaque'), old = t <= r.old;
+        picked = t;
+        [...book.querySelectorAll('.gb-gem')].forEach((c, k) => c.classList.toggle('on', k === t));
+        const big = make('div', 'gb-big'), text = make('div', 'gb-text');
+        big.append(pictureOf(i, t, known, 0.5));
+        if (known) {
+            // (how often: a merge makes a gem. The smallest are dropped as well; what was made before there was a book is not counted)
+            const often = n ? `Made ${n === 1 ? 'once' : `${num(n)} times`}${old ? ' since this book began' : ''}` : t <= given(SKINS[i]) ? (t ? 'One of the gems you drop' : 'The smallest one you drop') : 'Made before this book began';
+            text.append(make('b'), make('p'), make('small', '', often));
+            text.children[0].textContent = nameIn(set, t); text.children[1].textContent = lineOf(i, t);
+        } else {
+            const how = make('p', 'gb-how', 'Two of these make it:');
+            how.append(pictureOf(i, t - 1, t - 1 <= r.top), pictureOf(i, t - 1, t - 1 <= r.top));
+            text.append(make('b', '', 'Not found yet'), how, make('small', '', `The first time: ${num(XP_FOR(t))} XP`));
+        }
+        box.replaceChildren(big, text);
+        if (!Gems.calm() && big.animate) big.animate([{ transform: 'scale(0.6)', opacity: 0.3 }, { transform: 'scale(1.1)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+    }
+
     // ---------- for the other parts ----------
     // The next gem nobody has seen here yet: { tier, name, img, found: how many of the twelve are found, of: 12 }, or null
     // when all of them are. And the gems this game has made for the first time ever: [{ tier, name, img }]
@@ -349,7 +502,7 @@ const Book = window.Book = (() => {
         madeNow: () => news.map(gem),
         get saying() { return sign && sign.t < sign.dur ? { tier: sign.tier, boxes: sign.boxes, t: sign.t } : null; },   // (for tests)
         get waiting() { return moment ? moment.tier : null; },
-        ladder: Ladder,
-        record
+        ladder: Ladder, shelves, turnTo, pick, record,
+        get page() { return { at, picked }; }
     };
 })();
