@@ -15,7 +15,7 @@ const Hud = (() => {
     // Each merge feeds the flame and lights a piece of the ring around it. A drop that merges nothing makes it small,
     // the second one smaller, and the third puts it out (COMBO_BREAK). The number is what a merge is worth just now:
     // the combo's multiplier, doubled in Fever, when the ring is the ten seconds running out.
-    let gauge = null, arc = null, worth = null, told = 0;
+    let gauge = null, arc = null, worth = null, told = 0, telling = '';
     const shown = { combo: -1, miss: -1, fill: -1, left: -1, fever: null, worth: '' };
     const TOLD = `${GAME.id}.told.fever`, TELL = 3;   // (how often a player is told what the fire is for)
     function makeGauge() {
@@ -56,9 +56,13 @@ const Hud = (() => {
         arc.setAttribute('stroke-dasharray', `${((hot ? left : fill) * 100).toFixed(1)} 200`);
         if (grew && was === hot) replay(gauge, 'fed');
         if (hot && !was) replay(gauge, 'lit');
-        // the first few times: what it is for, when Fever is not far
-        if (told < TELL && !hot && fill >= 0.5 && fill < 0.6 && grew && !DAILY) {
-            showToast(`${Math.round((1 - fill) * FEVER.every)} more in a row: Fever!`);
+        // the first few times: what it is for, when Fever is not far (it counts along, and goes when the combo is over or Fever is there)
+        const toGo = `${Math.max(1, Math.round((1 - fill) * FEVER.every))} more in a row: Fever!`;
+        if (toastEl.textContent !== telling || performance.now() > toastUntil) telling = '';
+        else if (hot || !combo) { hideToast(); telling = ''; }
+        else toastEl.textContent = telling = toGo;
+        if (told < TELL && !hot && fill >= 0.5 && fill < 0.6 && grew && !DAILY && !document.querySelector('#mission-card.mi-on')) {
+            showToast(telling = toGo);
             told++;
             try { localStorage.setItem(TOLD, told); } catch (e) {}
         }

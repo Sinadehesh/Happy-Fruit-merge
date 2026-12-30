@@ -248,7 +248,7 @@
             return s;
         };
         const zaps = chip(img(ICON.zap), `×${p.zaps}`, booster('btn-zap'));
-        if (p.lucky) chip(img(ICON.zap), `+${p.lucky} lucky`, booster('btn-zap'), 'lucky');
+        if (p.lucky) chip(img(ICON.zap), `Lucky +${p.lucky}`, booster('btn-zap'), 'lucky');
         const stars = p.stars && chip(img(ICON.star), `×${p.stars}`, booster('btn-star'));
         const wrapped = p.opens.filter(o => o.feature && !byTheJar(o.feature) && !P.shown.includes(o.feature)).map(o => o.feature);
         if (wrapped.length) chip(img(ICON.gift), `×${wrapped.length}`, menuOpen ? wrapped.map(f => $(PLACE[f])) : onMenu());
@@ -416,7 +416,7 @@
         if (q.k === 'games') return [img(ICON.quests), `Play ${q.n} games`];
         if (q.k === 'score1') return [img(ICON.daily), `Score ${fmt(q.n)} in one game`];
         if (q.k === 'total') return [img(ICON.daily), `Score ${fmt(q.n)} in all`];
-        if (q.k === 'combo') return [img(ICON.zap), `Get a ${q.n}x combo`];
+        if (q.k === 'combo') return [img(ICON.zap), `Get a ×${q.n} combo`];
         if (q.k === 'fever') return [flame(), `Start Fever ${q.n} times`];
         if (q.k === 'rainbow') return [RAINBOW ? img(RAINBOW.url) : img(ICON.star), `Lift ${q.n} gems with a Rainbow gem`];
         return [watch(), `Get ${q.n} stars in Gem Rush`];

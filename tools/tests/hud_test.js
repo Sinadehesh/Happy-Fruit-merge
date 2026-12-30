@@ -12,6 +12,7 @@ async function gauge(browser) {
         onGame('comboBreak', n => ended.push(n));
         const merge = n => { for (let i = 0; i < n; i++) { mergeGems(put(120, 300, 1), put(170, 300, 1)); gems().forEach(b => Composite.remove(engine.world, b)); run(1); } };
         const at = () => ({ cls: [...g.classList].filter(c => !['fed', 'lit', 'gone'].includes(c)).join(' '), worth: document.getElementById('worth').textContent, arc: parseFloat(g.querySelector('.arc').getAttribute('stroke-dasharray')) });
+        document.querySelectorAll('#mission-card').forEach(e => e.classList.remove('mi-on'));   // (nothing is explained beside the card with the missions)
         run(1); out.cold = at(); merge(3); out.three = at(); merge(5); out.eight = at();
         dropsWithoutMerge = 1; run(1); out.low = at(); dropsWithoutMerge = 2; run(1); out.last = at(); dropsWithoutMerge = 0;
         merge(2); out.fever = at(); run(FEVER.steps / 2); out.half = at(); run(FEVER.steps / 2 + 2); out.after = at();

@@ -477,7 +477,8 @@ const Mine = (() => {
         $('btn-go-home').onclick = () => overReady() && Ads.showInterstitial(toMap);
     }
     function goalLine() {
-        return stage.goals.map(g => g.k === 'crates' ? `Break ${g.n} crates` : g.k === 'score' ? `Score ${g.n.toLocaleString()}` : `Make ${g.n} of the gem shown`).join(' and ') + '!';
+        const all = stage.goals.map(g => g.k === 'crates' ? `break ${g.n} crates` : g.k === 'score' ? `score ${g.n.toLocaleString()}` : g.n > 1 ? `make ${g.n} of the gem at the top` : 'make the gem at the top').join(' and ');
+        return all[0].toUpperCase() + all.slice(1) + '!';
     }
 
     // ---------- the map: down into the mine ----------

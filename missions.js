@@ -61,7 +61,7 @@ const Missions = window.Missions = (() => {
     let sawSaved = false;   // the event `saved` (hud.js) has come in this page, so there is such a thing
     const KINDS = {
         score:   { most: 60000, group: 0, at: () => score, ask: s => s ? { n: Math.max(1500, nice(climb(s, 1000, HERE.score))) } : { n: 500 }, fits: m => m.n <= HERE.score * 1.25,
-            words: m => `Score ${fmt(m.n)}`, tag: m => short(m.n) },
+            words: m => `Score ${fmt(m.n)}${midway(m) ? ' more' : ''}`, tag: m => (midway(m) ? '+' : '') + short(m.n) },
         combo:   { most: 80, group: 0, at: () => combo, ask: s => ({ n: Math.round(climb(s, 3, HERE.combo)) }), fits: m => m.n <= HERE.combo + 3,
             words: m => `Get a ×${m.n} combo` },
         make:    { most: 14, group: 1, ask: s => { const [t, n] = one(MAKE[s]); return { t, n: Math.max(1, Math.round(n * (HERE.make || 1))) }; }, fits: m => m.t < TIERS.length,
@@ -76,10 +76,13 @@ const Missions = window.Missions = (() => {
             words: m => m.n > 1 ? `Use ${m.n} Rainbow gems` : 'Use a Rainbow gem', tag: m => m.n > 1 ? m.n - m.have : '' },
         // (n: the gems that may be left; it is done or not: 0 of 1 or 1 of 1)
         empty:   { most: 20, group: 2, at: () => G.drops, ask: s => s < 3 ? null : { n: Math.round(climb(s, HERE.empty + 4, HERE.empty)) }, fits: m => m.n >= HERE.empty,
-            words: m => `Clear down to ${m.n} gems`, tag: m => m.n, more: () => 'After 20 drops', once: true, after: 20 },
+            words: m => `Get down to ${m.n} gems`, tag: m => m.n, more: () => 'After 20 drops', once: true, after: 20 },
         saved:   { most: 1, group: 2, ask: s => sawSaved && s > 2 ? { n: 1 } : null, fits: () => true,
             words: () => 'Save a jar that is nearly full' }
     };
+    // (points for a mission that came in the middle of a game count from there: "Score 5,000 more", or a player who has 9,000 already
+    // wonders why it is not done. When the game is over it stands for the next one, where it begins at nothing)
+    const midway = m => m.k === 'score' && m.from > 0 && !isGameOver;
     const need = m => KINDS[m.k].once ? 1 : m.n;
     const one = a => a[Math.floor(Math.random() * a.length)];
     // a new mission of a group for step s, unlike those in `not` (as far as there is a choice)
@@ -371,7 +374,7 @@ const Missions = window.Missions = (() => {
                     later(done, 700);
                     return;
                 }
-                if (toastUp() && waited++ < 12) { later(() => show(done), 300); return; }   // (a message is up: after it)
+                if (hintToCome() || (toastUp() && waited++ < 16)) { later(() => show(done), 300); return; }   // (first the set's own rule, at the first drop; and never beside another message)
                 put(true);
                 card.innerHTML = `<b>Missions</b>${list.map((m, i) => `<p style="--i:${i}"${m.done ? ' class="mi-done"' : ''}><i class="mi"><i class="mi-face">${face(m)}</i>${TICK}</i><span>${KINDS[m.k].words(m)}</span></p>`).join('')}`;
                 card.className = 'mi-on';
@@ -386,7 +389,7 @@ const Missions = window.Missions = (() => {
                     later(done, 850);
                 };
                 later(go, 2600);
-                if (jar().length > 6) hello.go = go;   // (over a pile that came back with the game: only until a gem is picked up)
+                if (jar().length > 2) later(() => { hello.go = go; }, 1500);   // (over gems that lie there already: time to read it, then only until the next one is picked up)
             });
         }
         const toastUp = () => !!toastEl.getAnimations && toastEl.getAnimations().some(a => a.playState === 'running');
@@ -502,7 +505,10 @@ const Missions = window.Missions = (() => {
     // ---------- for the other parts ----------
     // list(): the three, [{ text, icon (a picture's address), have, need, done, part (0 to 1) }]; have is the best of this
     // game for a mission that starts again with every game, was what it was when this game began. next(): the open one that is nearest to done, or null.
-    const tell = m => ({ text: KINDS[m.k].words(m), icon: icon(m), have: m.have, was: m.was | 0, need: need(m), done: m.done, part: m.done ? 1 : Math.max(part(m), m.have / need(m)) });
+    const tell = m => {
+        const next = isGameOver && m.k === 'score' && m.from > 0 && !m.done;   // (from its start in the next game)
+        return { text: KINDS[m.k].words(m), icon: icon(m), have: next ? 0 : m.have, was: next ? 0 : m.was | 0, need: need(m), done: m.done, part: m.done ? 1 : next ? 0 : Math.max(part(m), m.have / need(m)) };
+    };
     return {
         list: () => list.map(tell),
         next: () => list.filter(m => !m.done).map(tell).sort((a, b) => b.part - a.part)[0] || null,

@@ -114,7 +114,7 @@
         #board.float .danger-line { top: 76.5625%; }
         #board.float #drop-guide { transform-origin: 50% 92%; }
         #board.float #aim-line { top: 0; bottom: auto; }
-        #board.float #toast { top: 69%; }
+        #board.float #toast { top: 69%; --toast-y: -18px; }
         #board.float #tut-bubble { top: 54%; }
         /* a water set (game.js WATER, the Ocean Jewels): the jar is full of water, from its surface (--water, set by the
            game) down; over the gems, so they look under water, and under the line, the gem to drop and the effects */
@@ -149,7 +149,7 @@
         #board.swirl.full::before { border-color: #ff6b6b; border-top-color: transparent; animation: jar-full 0.45s ease-in-out infinite alternate; }
         @keyframes jar-full { from { box-shadow: inset 0 0 26px rgba(255, 90, 90, 0.35); } to { box-shadow: inset 0 0 46px rgba(255, 90, 90, 0.8); } }
         /* (messages: over the mouth of the bowl; long ones wrap) */
-        #board.swirl #toast { top: 15.5%; width: max-content; max-width: 94%; white-space: normal; text-align: center; font-size: max(12px, calc(15 * var(--u, 1px))); }
+        #board.swirl #toast { top: 15.5%; font-size: max(12px, calc(15 * var(--u, 1px))); }
         /* What is written on the board is sized in --u, one px of the game's 450 as it is on this screen (game.js)...
            The counter beside the mouth says how many items are in the jar, of how many it holds: plain, amber when
            two or fewer seats are free, red when none is, throbbing when there are too many... */
@@ -288,14 +288,17 @@
         /* short messages over the board ("Tap a gem to zap it", "Daily Challenge done!") */
         #toast {
             position: absolute; left: 50%; top: 31%; z-index: 14;   /* above where the praise words pop (fx.js y = 270) */ pointer-events: none; opacity: 0; transform: translate(-50%, -50%);
-            padding: 8px 18px; border-radius: 18px; background: rgba(20, 12, 50, 0.8); color: white;
-            font-weight: 800; font-size: 15px; white-space: nowrap;
+            padding: 8px 14px; border-radius: 19px; background: rgba(20, 12, 50, 0.88); color: white;
+            font-weight: 800; font-size: 15px; line-height: 1.3; text-align: center;
+            box-sizing: border-box; width: max-content; max-width: 94%; text-wrap: balance;   /* (a long one takes two lines, */
+            --toast-y: calc(-100% + 18px);   /* and grows away from the middle of the jar, where the big words and the missions are) */
         }
-        #toast.show { animation: toast 2.4s ease forwards; }
+        @media (max-width: 380px) { #toast { padding: 7px 10px; font-size: 14px; } }   /* (two lines at most, below the gem in hand) */
+        #toast.show { animation: toast var(--toast-time, 2.4s) ease forwards; }
         @keyframes toast {
-            0% { opacity: 0; transform: translate(-50%, -30%) scale(0.9); }
-            10%, 80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-            100% { opacity: 0; transform: translate(-50%, -65%) scale(1); }
+            0% { opacity: 0; transform: translate(-50%, calc(var(--toast-y, -50%) + 7px)) scale(0.9); }
+            10%, 80% { opacity: 1; transform: translate(-50%, var(--toast-y, -50%)) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, calc(var(--toast-y, -50%) - 5px)) scale(1); }
         }
         .tray-label { color: var(--gear); font-weight: 700; font-size: 15px; letter-spacing: 1px; }
         #next-img { width: 68px; height: 68px; object-fit: contain; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.25)); }
@@ -414,7 +417,7 @@
         .quest.done { box-shadow: inset 0 0 0 3px #7cc242; }
         .quest.claimed { opacity: 0.55; }
         .quest-head { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; }
-        .quest-head img { width: 26px; height: 26px; object-fit: contain; }
+        .quest-head img, .quest-head .icon-watch { flex: none; width: 26px; height: 26px; object-fit: contain; }
         .quest-head .diff { margin-left: auto; font-size: 10px; letter-spacing: 1px; color: #8a5a35; }
         .quest .xp-bar { margin: 6px 0; background: rgba(107, 61, 30, 0.2); }
         .quest-foot { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: #6b3d1e; }
@@ -450,6 +453,7 @@
         .tray.three { padding-left: 62px; box-sizing: border-box; }
         .tray.three .booster { width: 58px; height: 58px; }
         .tray.three #btn-undo { left: 62px; }
+        #board.twins ~ .tray.three :is(#next-img, #next-mate) { max-width: 56px; max-height: 56px; }   /* (two gems come next: they, NEXT and three boosters side by side) */
         @media (max-width: 380px) {
             .tray.three { padding-left: 54px; gap: 8px; }
             .tray.three .booster { width: 52px; height: 52px; }
@@ -769,6 +773,8 @@
         /* the jar is full (--k: how much of the time has run): red from both sides to the middle of the line, and a glow over the part above it.
            the line is seen better the nearer the pile is to it (--near) */
         .game-board .danger-line { opacity: calc(0.45 + 0.55 * var(--near, 0)); transition: opacity 0.3s; }
+        :root[data-world] .danger-line:not(.highlight) { border-top-color: rgba(255, 112, 112, 0.95); }
+        :root[data-world="odd"] .danger-line:not(.highlight) { border-top-color: #ffe4e0; }   /* (the pink jar: red cannot be seen on it) */
         #danger { position: absolute; left: 0; right: 0; top: 0; height: 23.4375%; z-index: 9; pointer-events: none; opacity: 0; transition: opacity 0.18s; background: linear-gradient(rgba(255, 40, 70, 0.05), rgba(255, 40, 70, 0.4)); }
         #danger.on { opacity: 1; }
         #danger i { position: absolute; bottom: -6px; width: 50%; height: 7px; background: linear-gradient(#ff8c8c, #ff2f4d); box-shadow: 0 0 0 1px rgba(90, 0, 20, 0.45); transform: scaleX(var(--k, 0)); }
