@@ -831,6 +831,74 @@ const Worlds = (() => {
         }
     };
 
+    // A wet street at night, looking down it: signs of light on both sides, and all of them again in the wet road.
+    // They light up in turn, on the beat of the song (Sound.beat)
+    SCENES.neon = {
+        glass: '#ffc6f0', wave: '#ff74d4', dark: ['#7c4588', '#0c0416', 0.12, 0.4],
+        // how the street runs: a point `side` (-1 to 1) across, `up` (0 the road, 1 the roofs) high, z (1 near, 9 far) away
+        view(p) { const { w, h, floor: F } = p, mid = w / 2, vy = F - h * 0.17, X = w * (p.wide ? 0.5 : 0.62), G = h - vy, H = vy * 1.35; return { mid, vy, at: (side, up, z) => [mid + side * X / z, vy + G * (1 - up) / z - H * up / z] }; },
+        signs: [[-1, 1.55, 0.6, 'heart', '#ff4fae', 0], [1, 1.5, 0.74, 'star', '#ffe25a', 1], [-1, 1.6, 0.3, 'bolt', '#43e4ff', 1], [1, 1.65, 0.4, 'moon', '#b48cff', 0], [-1, 2.7, 0.62, 'gem', '#6dffa8', 0], [1, 2.8, 0.55, 'arrow', '#ff9a4a', 1], [-1, 2.8, 0.3, 'ring', '#ff6fd0', 1], [1, 2.9, 0.28, 'heart', '#43e4ff', 0]],
+        // the shapes as bent tubes of light, round (0, 0), about 1 big
+        tube: {
+            heart: SCENES.odd.cut.heart, star: SCENES.odd.cut.star, moon: SCENES.odd.cut.moon,
+            bolt: g => { for (const [x, y] of [[0.2, -1], [-0.6, 0.15], [-0.05, 0.15], [-0.25, 1], [0.6, -0.25], [0.05, -0.25]]) g.lineTo(x, y); g.closePath(); },
+            gem: g => { g.moveTo(-0.95, -0.25); g.lineTo(-0.5, -0.8); g.lineTo(0.5, -0.8); g.lineTo(0.95, -0.25); g.lineTo(0, 0.95); g.closePath(); g.moveTo(-0.95, -0.25); g.lineTo(0.95, -0.25); g.moveTo(-0.35, -0.25); g.lineTo(0, 0.95); g.lineTo(0.35, -0.25); },
+            arrow: g => { for (const [x, y] of [[-0.35, -0.95], [0.35, -0.95], [0.35, 0], [0.85, 0], [0, 0.95], [-0.85, 0], [-0.35, 0]]) g.lineTo(x, y); g.closePath(); },
+            ring: g => { g.arc(0, 0, 0.9, 0, TAU); g.moveTo(0.5, 0); g.arc(0, 0, 0.5, 0, TAU); }
+        },
+        places(p) { const v = this.view(p), big = Math.min(p.w * 0.2, 150); return this.signs.map(([side, z, up, kind, c, turn]) => { const [x, y] = v.at(side, up, z), [, foot] = v.at(side, 0, z), s = big / z; return { x: x - side * s * 0.85, y, s, foot, kind, c, turn }; }); },
+        lamp(g, q, a) {   // one sign: a few wide, faint lines under a thin bright one, and a frame round it
+            g.save(); g.translate(q.x, q.y); g.scale(q.s * 0.6, q.s * 0.6); g.lineJoin = g.lineCap = 'round';
+            for (const [lw, k, c] of [[0.62, 0.1, q.c], [0.4, 0.16, q.c], [0.24, 0.4, q.c], [0.12, 1, mix(q.c, '#ffffff', 0.72)]]) { g.globalAlpha = a * k; g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); this.tube[q.kind](g); g.stroke(); g.beginPath(); g.moveTo(-1.35, -1.6); g.arcTo(1.6, -1.6, 1.6, 1.6, 0.4); g.arcTo(1.6, 1.6, -1.6, 1.6, 0.4); g.arcTo(-1.6, 1.6, -1.6, -1.6, 0.4); g.arcTo(-1.6, -1.6, 1.6, -1.6, 0.4); g.closePath(); g.globalAlpha *= 0.5; g.stroke(); }
+            g.restore();
+        },
+        paint(p) {
+            const { w, h, g, rnd } = p, { mid, vy, at } = this.view(p), all = this.places(p);
+            p.sky([0, '#0b0418'], [0.4, '#310d48'], [0.62, '#9c2478'], [0.7, '#ff6fb0'], [1, '#0a0414']);
+            p.light(mid, vy, h * 0.42, '#ff5cb4', 0.75); p.light(mid, h * 0.12, h * 0.3, '#5a2a9a', 0.5);
+            // the far end of the street, in the haze
+            p.soft(4, q => { for (let i = 0; i < 9; i++) { const x = mid + rnd(-0.16, 0.16) * w, ww = rnd(10, 24); q.g.fillStyle = mix('#c2408c', '#7a2470', rnd(0, 1)); q.g.fillRect(x, vy - rnd(0.05, 0.2) * h, ww, h * 0.24); } });
+            // the houses on both sides, far to near
+            const zs = [7, 4.8, 3.4, 2.45, 1.8, 1.3, 0.9];
+            for (const side of [-1, 1]) for (let i = 0; i < zs.length - 1; i++) {
+                const a = zs[i], b = zs[i + 1], up = rnd(0.7, 1.12), near = i / 5, body = mix('#8a2a74', '#120722', Math.pow(near, 0.55));
+                const quad = (u0, u1, k0, k1, c) => p.shape([at(side, u0, lerp(a, b, k0)), at(side, u1, lerp(a, b, k0)), at(side, u1, lerp(a, b, k1)), at(side, u0, lerp(a, b, k1))], c);
+                quad(0, up, 0, 1.02, body); g.lineWidth = 1; g.strokeStyle = mix(body, '#ff8ad0', 0.35); g.beginPath(); g.moveTo(...at(side, up, a)); g.lineTo(...at(side, up, b)); g.lineTo(...at(side, 0, b)); g.stroke();
+                const rows = 8, cols = 3; for (let r = 1; r < rows; r++) for (let c = 0; c < cols; c++) { const u = r / rows * up, lit = p.R(); quad(u + 0.012, u + 0.055, (c + 0.25) / cols, (c + 0.8) / cols, lit < 0.2 ? '#ffc27a' : lit < 0.42 ? '#c94fb4' : mix(body, '#000000', 0.35)); }
+                quad(0.015, 0.085, 0.12, 0.9, p.pick(['#ff7ac4', '#ffb06a', '#6fd8ff', '#a46cff'])); quad(0.09, 0.105, 0.05, 0.97, mix(body, '#ffffff', 0.2));   // (a shop window)
+            }
+            // the wet road: the street again, upside down, drawn out and torn by the ripples
+            const k = g.canvas.height / h, roadY = vy + 8;
+            p.shape([at(-1, 0, 9), at(1, 0, 9), [w + 60, h + 10], [w + 60, h + 40], [-60, h + 40], [-60, h + 10]], '#0c0518');
+            for (let i = 0, n = 26; i < n; i++) { const y0 = roadY + (h - roadY) * i / n, dy = (h - roadY) / n, src = Math.max(0, roadY - (y0 - roadY) * 1.15 - dy); g.save(); g.globalAlpha = 0.6 * Math.pow(1 - i / n, 0.8); g.drawImage(g.canvas, 0, src * k, w * k, dy * 1.15 * k, rnd(-3, 3) * (i / n), y0, w, dy + 0.6); g.restore(); }
+            p.soft(6, q => { for (const s of all) { const y = s.foot + (s.foot - s.y) * 0.42; q.g.save(); q.g.translate(s.x, y); q.g.scale(1, 3.1); q.light(0, 0, s.s * 1.15, s.c, 0.8, 'screen'); q.g.restore(); } q.light(mid, roadY + 10, w * 0.4, '#ff7ac0', 0.7, 'screen', 0.4); });
+            for (let i = 0; i < 46; i++) { const y = lerp(roadY + 8, h, Math.pow(p.R(), 0.8)), kk = (y - roadY) / (h - roadY), x = rnd(0, w); g.fillStyle = p.R() < 0.6 ? 'rgba(10, 3, 20, 0.5)' : 'rgba(255, 190, 236, 0.16)'; g.fillRect(x, y, rnd(20, 90) * (0.4 + kk), 0.8 + kk * 1.4); }
+            p.light(mid, vy + 4, w * 0.5, '#ff8ac8', 0.5, 'screen', 0.35);
+            for (const s of all) { p.light(s.x, s.y, s.s * 2.1, s.c, 0.42); this.lamp(g, s, 0.75); }
+            p.calm('#0a0316', 0.55, 0.5);
+        },
+        glow(p) {
+            const { mid, vy } = this.view(p); p.soft(8, q => { q.light(mid, vy, p.h * 0.36, '#ff66bc', 0.6, 'lighter'); q.light(mid, p.floor, Math.max(p.w * 0.6, 260), '#ff5ab8', 0.42, 'lighter', 0.28); for (const s of this.places(p)) q.light(s.x, s.y, s.s * 2.4, s.c, 0.4, 'lighter'); });
+        },
+        life(p) {
+            const all = this.places(p).map(s => ({ ...s, pic: picture(96, g => { g.scale(0.42, 0.42); this.lamp(g, { ...s, x: 0, y: 0, s: 1 / 0.6 }, 1); }) })), rain = [], rings = [];
+            for (let i = 0; i < 20; i++) rain.push({ x: p.R() * p.w, y: p.R() * p.h, l: p.rnd(12, 30), v: p.rnd(560, 900) });
+            for (let i = 0; i < 5; i++) rings.push({ x: p.R() * p.w, y: p.floor + p.rnd(0.1, 1) * (p.h - p.floor), k: p.R(), v: p.rnd(0.7, 1.3) });
+            let beats = 0, was = 0;
+            return (g, t, dt, e) => {
+                const b = typeof Sound !== 'undefined' && Sound.beat ? Sound.beat() : null, phase = b ? b.phase : t * 1.6 % 1;
+                if (phase < was - 0.3) beats++; was = phase;
+                g.globalCompositeOperation = 'lighter';
+                for (const s of all) { const on = s.turn === (beats & 1), a = on ? 0.3 + (0.6 + 0.3 * e) * Math.exp(-phase * 2.4) : 0.22, r = s.s * 1.43; g.globalAlpha = a; g.drawImage(s.pic, s.x - r, s.y - r, 2 * r, 2 * r); g.globalAlpha = a * 0.4; g.drawImage(s.pic, s.x - r, s.foot + (s.foot - s.y) * 0.42 - r * 1.6, 2 * r, 3.2 * r); }
+                g.strokeStyle = '#ffd6f2'; g.lineWidth = 1; g.globalAlpha = 0.24; g.beginPath();
+                for (const r of rain) { r.y += r.v * dt; r.x -= r.v * dt * 0.09; if (r.y > p.h) { r.y = -r.l; r.x = Math.random() * p.w * 1.1; } g.moveTo(r.x, r.y); g.lineTo(r.x + r.l * 0.09, r.y - r.l); }
+                g.stroke();
+                for (const q of rings) { q.k += dt * q.v; if (q.k > 1) { q.k = 0; q.x = Math.random() * p.w; } g.globalAlpha = 0.34 * (1 - q.k); g.beginPath(); g.ellipse(q.x, q.y, 3 + 16 * q.k, 1 + 4.4 * q.k, 0, 0, TAU); g.stroke(); }
+                g.globalCompositeOperation = 'source-over';
+            };
+        }
+    };
+
     // ---------- the page ----------
     const root = document.documentElement, el = (tag, cls) => { const e = document.createElement(tag); e.className = cls; e.setAttribute('aria-hidden', 'true'); return e; };
     const page = el('div', ''), still = el('canvas', 'w-still'), glow = el('canvas', 'w-glow'), gold = el('canvas', 'w-gold'), life = el('canvas', 'w-life'), dim = el('i', 'w-dim');
