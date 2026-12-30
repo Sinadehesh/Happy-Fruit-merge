@@ -9,7 +9,7 @@ const KEYS = { rocks: 0, crystal: 4, ocean: 5, royal: 2, cosmic: 8, volcano: 9, 
 const NAMES = ['drop', 'land', 'pop', 'combo', 'bigMerge', 'danger', 'saved', 'comboLost', 'multiplier', 'discover', 'finale', 'countUp', 'whoosh', 'start', 'gameOver', 'feverStart', 'feverEnd', 'rainbow', 'rainbowMerge', 'mission',
     'missionSet', 'levelUp', 'claim', 'star', 'fill', 'tap', 'newBest', 'praise', 'maxMerge', 'tick', 'hop', 'boing', 'kick', 'beatHit', 'offBeat', 'seat', 'lastSeat', 'count', 'found', 'zap', 'bombReady', 'boom', 'melt', 'calm', 'clash', 'cinder', 'glitch', 'stageClear', 'outOfDrops'];
 const SMALL = [one('drop', 0.5, ['drop', 0]), one('land 1', 0.6, ['land', 0, 1]), one('land 8', 0.8, ['land', 7, 1]), ...[2, 4, 6].map(l => one(`merge to ${l}`, 1.9, ...merge(l - 1))), ...[3, 10, 20].map(n => one(`chain ${n}`, 2.6, ...merge(2, n)))];
-const TUNE = [2, 3, 5, 9, 15].map(n => one(`note ${n}`, 1.8, ['combo', n - 2]));
+const TUNE = [2, 3, 5, 9, 15].map(n => ({ ...one(`note ${n}`, 2.7, ['combo', n - 2]), from: 0.2 }));
 const GREAT = [one('merge to 8', 2.8, ...merge(7)), one('merge to 11', 3.2, ...merge(10)), one('fever', 3, ['feverStart']), one('last of the finale', 3, ['finale', 9, 10])];
 
 (async () => {

@@ -260,6 +260,7 @@ const Sound = (() => {
         return opened = (async () => {
             await Promise.all(decoded.slice(0, FIRST));
             for (const job of plan()) { await moment(); await make(job); }
+            for (const room in rooms) delete rooms[room];   // (their echoes are in the takes now)
         })();
     }
     window.addEventListener('load', () => setTimeout(openWorkshop, 150));
@@ -396,7 +397,7 @@ const Sound = (() => {
         const f = pitch(m), slow = clamp(Math.pow(440 / f, 0.45), 0.55, 1.6);   // (low notes ring longer, as on any instrument)
         const build = () => {
             const play = (at, loud) => {
-                const small = clamp((360 - f) / 300, 0, 0.7);   // (a phone hardly plays what is below 350 Hz: the lower the note, the more of its overtones)
+                const small = clamp((540 - f) / 420, 0, 0.75);   // (a phone hardly plays what is below 400 Hz: the lower the note, the more of its overtones)
                 for (const [ratio, gain, decay] of [...(T.parts || []), ...(small && !T.fm ? [[2, small * 0.7, 0.5], [3, small * 0.6, 0.4], [4, small * 0.35, 0.3]] : [])]) {
                     if (f * ratio > 9000) continue;
                     const two = T.pair && ratio < 3.5 ? [-T.pair / 2, T.pair / 2] : [0];
@@ -449,8 +450,8 @@ const Sound = (() => {
         function plan() {
         const S = SET(), jobs = [], add = (name, seconds, wide, build) => jobs.push({ name, seconds, wide, build });
         for (const i of [0, 1]) add(`drop${i}`, 0.25, false, () => S.drop(i));
-        for (const v of ['a', 'b']) for (let i = 0; i < LANDS; i++) add(`land${i}${v}`, 0.32 + 0.1 * i, false, () => S.land(i / (LANDS - 1)));
-        for (const v of ['a', 'b']) for (let i = 0; i < BODIES; i++) add(`body${i}${v}`, 0.45 + 0.13 * i, false, () => S.body(i / (BODIES - 1)));
+        for (const v of ['a', 'b']) for (let i = 0; i < LANDS; i++) add(`land${i}${v}`, 0.32 + 0.1 * i, false, () => glued(() => S.land(i / (LANDS - 1))));
+        for (const v of ['a', 'b']) for (let i = 0; i < BODIES; i++) add(`body${i}${v}`, 0.45 + 0.13 * i, false, () => glued(() => S.body(i / (BODIES - 1))));
         for (const m of [64, 73, 55, 82, 46, 90]) add(`note${m}`, S.tone.seconds || Math.min(2.4, 1.5 + (64 - m) / 40), true, () => tone(S.tone, m));
         for (const kind of ['blast', 'splash']) if (S[kind]) for (const v of ['a', 'b']) for (let i = 0; i < 3; i++) add(`${kind}${i}${v}`, 0.5 + 0.15 * i, false, () => S[kind](i / 2));
         // the ground under a great merge: a very low note (A, 55 Hz) that swells up, with the overtones a phone can play
@@ -466,6 +467,8 @@ add('heart', 0.7, false, () => { const low = drive(1.8); [[0, 88, 0.95], [0.18, 
     }
     // warmth: bends the tops of a low sound over, which gives it overtones, so that a phone's small speaker can play it
     function drive(k) { const s = desk.c.createWaveShaper(), c = new Float32Array(1025); for (let i = 0; i < 1025; i++) c[i] = Math.tanh(k * (i / 512 - 1)) / Math.tanh(k); s.curve = c; s.connect(desk.out); return s; }
+    // the parts of a body or a landing, glued into one thing: rounder, with no sharp peak at the start
+    function glued(build) { const was = desk, g = desk.c.createGain(); g.gain.value = 0.5; g.connect(drive(2.6)); desk = { c: was.c, out: g }; build(); desk = was; }
 
     // ---------- HARMONY ----------
     // The songs, one plays on repeat. bpm: the song's beats a minute, first: when its first beat falls, in seconds (for

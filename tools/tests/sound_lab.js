@@ -40,14 +40,16 @@ function studio([seconds, rate]) {
 async function openStudio(browser, skin, seconds, { audio = {}, song = null, songFrom = 0, path: where, query } = {}) {
     const taped = { newContext: async o => { const c = await browser.newContext(o); await c.addInitScript(studio, [seconds, RATE]); return c; } };
     const page = await open(taped, skin, { path: where, query, storage: { audio: { sfx: true, music: -1, voice: false, ...audio } } });
-    await page.evaluate(async ([song, from]) => {
+    await page.evaluate(async ([song, from, music, voice]) => {
         Runner.stop(runner);
+        while (Sound.prefs().music !== music) Sound.nextMusic();   // (the fruit game keeps its settings under a name of its own)
+        Sound.setVoice(voice);
         window.songFrom = from;
         if (song) await loadSong(song);
         Sound.unlock();
         if (Sound.ready) await Sound.ready();
         await new Promise(r => setTimeout(r, 600));   // (the recordings are decoded once the sound is unlocked)
-    }, [song, songFrom]);
+    }, [song, songFrom, audio.music === undefined ? -1 : audio.music, !!audio.voice]);
     return page;
 }
 
