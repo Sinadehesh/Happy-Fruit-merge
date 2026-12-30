@@ -1843,7 +1843,7 @@ function mergeGems(bodyA, bodyB, at) {
     if (beat) Sound.play('beatHit', 1);   // (its points say x2)
     Sound.play('pop', mergedTier);
     if (shown >= 2) Sound.play('combo', shown - 2);
-    Haptics.play('merge', mergedTier, shown);
+    Haptics.play(SKIN && mergedTier >= 7 ? 'great' : 'merge', mergedTier, shown);
     // the praise word, its voice and its buzz come together; the narrator says one line at a time,
     // so in a fast chain a word may wait for the one before it to finish (see Sound)
     const level = counts ? praiseFor(combo) : undefined;
@@ -1857,6 +1857,7 @@ function mergeGems(bodyA, bodyB, at) {
     Gems.merge(bodyA, bodyB, merged, (x, y) => {   // (the two rush into each other first; then the sparks and the points)
         FX.merge(x, y, TIERS[mergedTier], shown, { tier: mergedTier, made: merged });
         showPop(x, y, points, TIERS[mergedTier], (beat ? BEAT.times : 1) * (hot ? FEVER.times : 1), hot);
+        if (mergedTier >= 6) Sound.play('bigMerge', mergedTier);
         if (mergedTier >= 7) slowMo(mergedTier >= 9 ? 0.24 : 0.34, mergedTier >= 9 ? 480 : 280);   // (a great one: the jar holds its breath)
     });
     if (seeded) merged.seeded = true;

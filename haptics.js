@@ -71,6 +71,8 @@ const Haptics = (() => {
             const d = Math.min(60, 18 + tier * 4);
             buzz(combo >= 3 ? [d, 35, Math.min(70, d * 0.6 + combo * 3)] : d, 2);
         },
+        // a great gem is made (level 8 and up): the two knock together, then it opens up, longer for a greater one
+        great(tier) { buzz([24, 30, 34, 26, Math.min(150, 70 + (tier - 7) * 22)], 3); },
         praise(level) { buzz([30, 40, 30, 40, 40 + GAME.strength(level) * 15], 3); },
         maxMerge() { buzz([60, 40, 60, 40, 140], 4); },
         newBest() { buzz([25, 50, 25, 50, 80], 3); },
