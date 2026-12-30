@@ -536,7 +536,7 @@
     function closeMenu() {
         menuOpen = false;
         $('menu').style.display = 'none';
-        if (!document.querySelector('.overlay.show')) Runner.run(runner, engine);
+        Runner.run(runner, engine);
     }
     function lockedTap(feature) {
         if (!feature || featureOpen(feature)) return false;
