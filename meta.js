@@ -415,7 +415,7 @@
         if (q.k === 'games') return [img(ICON.quests), `Play ${q.n} games`];
         if (q.k === 'score1') return [img(ICON.daily), `Score ${fmt(q.n)} in one game`];
         if (q.k === 'total') return [img(ICON.daily), `Score ${fmt(q.n)} in all`];
-        if (q.k === 'combo') return [img(ICON.zap), `Get a ${q.n}x combo`];
+        if (q.k === 'combo') return [img(ICON.zap), `Get a ×${q.n} combo`];
         if (q.k === 'fever') return [flame(), `Start Fever ${q.n} times`];
         if (q.k === 'rainbow') return [RAINBOW ? img(RAINBOW.url) : img(ICON.star), `Lift ${q.n} gems with a Rainbow gem`];
         return [watch(), `Get ${q.n} stars in Gem Rush`];
