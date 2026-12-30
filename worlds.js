@@ -720,7 +720,7 @@ const Worlds = (() => {
 
     // A theatre of cut paper: sheets with a wavy hole, one behind the other, each lighter than the one in front of it
     SCENES.odd = {
-        glass: '#ffe9d2', wave: '#ffdc9a', dark: ['#8c456a', '#230a25', 0.34, 0.52],
+        glass: '#ffe9d2', wave: '#ffdc9a', dark: ['#d0609a', '#38103c', 0.12, 0.4], air: ['#7a2a86', '#b03c80', '#7c2468', 0.62],
         // shapes to cut out, round (0, 0), about 1 big: a star, a moon, a heart, a flower, a drop
         cut: {
             star: g => { for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - Math.PI / 2, r = i % 2 ? 0.5 : 1; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); },
