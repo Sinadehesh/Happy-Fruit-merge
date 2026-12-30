@@ -535,6 +535,7 @@ let shownScore = 0;            // the big score counts up to `score` (Block Blas
 const board = document.getElementById('board');
 const scoreEl = document.getElementById('score-val');
 const bestEl = document.getElementById('best-val');
+const inWords = new Intl.NumberFormat().format;   // 14430 -> 14,430, as the panels write it
 const nextImg = document.getElementById('next-img');
 const dropGuide = document.getElementById('drop-guide');
 const aimLine = document.getElementById('aim-line');
@@ -593,14 +594,14 @@ function tickScore() {
     const due = shownScore < score ? score - FX.flying() : 0;
     if (shownScore < due) {
         shownScore = Math.min(due, shownScore + Math.max(1, Math.ceil((due - shownScore) * 0.2)));
-        scoreEl.textContent = shownScore;
+        scoreEl.textContent = inWords(shownScore);
         if (shownScore > startBest && !MINE) {   // (a stage has stars, not a best score)
             if (!tickScore.crowned) {   // first time past the old best: bounce the crown
                 tickScore.crowned = true;
                 if (startBest > 0) { Sound.play('newBest'); Haptics.play('newBest'); }
                 document.getElementById('best-box').classList.add('new-best');
             }
-            bestEl.textContent = shownScore;
+            bestEl.textContent = inWords(shownScore);
         }
     }
     requestAnimationFrame(tickScore);
@@ -3032,8 +3033,8 @@ function newGame() {
     clearTimeout(tickScore.unbump);
     tickScore.crowned = false;
     scoreEl.classList.remove('bump');
-    scoreEl.textContent = score;
-    bestEl.textContent = bestScore;
+    scoreEl.textContent = inWords(score);
+    bestEl.textContent = inWords(bestScore);
     document.getElementById('best-box').classList.remove('new-best');
     // the hand
     if (holding !== null) { try { playArea.releasePointerCapture(holding); } catch (e) {} holding = null; }
@@ -3203,7 +3204,7 @@ function loadGame() {
     });
     if (Array.isArray(data.small)) data.small.forEach(it => { if (Array.isArray(it) && back[it[0]]) growFrom(back[it[0]], it[1]); });
     score = shownScore = Math.max(0, data.score | 0);
-    scoreEl.textContent = score;
+    scoreEl.textContent = inWords(score);
     isNewBest = score > 0 && score >= bestScore;
     if (Array.isArray(data.best) && data.best[0] === BEST_KEY && data.best[1] >= 0) {   // (a best score that this game has beaten already is not beaten once more)
         startBest = Math.min(bestScore, data.best[1] | 0);
@@ -3303,7 +3304,14 @@ sizeBtn.href = location.pathname + (GAME.mode ? (REVERSE ? '' : '?size=reverse')
 
 // Settings panel (gear)
 const settings = document.getElementById('settings');
-document.getElementById('btn-settings').addEventListener('click', () => { if (ending) return; settings.classList.add('show'); Runner.stop(runner); });   // (not in the finale: the panel after the game would come over it)
+document.getElementById('btn-settings').addEventListener('click', () => {
+    if (ending) return;
+    const home = !!(window.Meta && Meta.menuOpen);   // (over the menu: that is home already, and with no game going on there is nothing to start again)
+    if (GAME.menu) document.getElementById('btn-home').style.display = home ? 'none' : '';
+    document.getElementById('btn-new-game').style.display = home && !score ? 'none' : '';
+    settings.classList.add('show');
+    Runner.stop(runner);
+});   // (not in the finale: the panel after the game would come over it)
 document.getElementById('btn-close-settings').addEventListener('click', () => { settings.classList.remove('show'); Runner.run(runner, engine); });
 settings.addEventListener('click', (e) => { if (e.target === settings) document.getElementById('btn-close-settings').click(); });
 document.getElementById('btn-new-game').addEventListener('click', () => { settings.classList.remove('show'); playAgain(); });
@@ -3656,11 +3664,11 @@ function undoLastDrop() {
     });
     if (SWIRL) swirlBack(back, s.orbits);   // (THE SWIRL: who circles whom, and who was coming together)
     score = shownScore = s.score;
-    scoreEl.textContent = score;
+    scoreEl.textContent = inWords(score);
     bestScore = s.bestScore;
     isNewBest = s.isNewBest;
     try { localStorage.setItem(BEST_KEY, bestScore); } catch (e) {}
-    bestEl.textContent = Math.max(startBest, score);
+    bestEl.textContent = inWords(Math.max(startBest, score));
     if (score <= startBest) { tickScore.crowned = false; document.getElementById('best-box').classList.remove('new-best'); }
     combo = s.combo;
     dropsWithoutMerge = s.dropsWithoutMerge;
@@ -3852,7 +3860,7 @@ if (UNLOCK_LINK && SKINS.length > 1) window.addEventListener('load', () => setTi
     if (window.Meta && Meta.menuOpen && Meta.showToastMenu) Meta.showToastMenu(say); else showToast(say);
 }, 300));
 
-bestEl.textContent = bestScore;
+bestEl.textContent = inWords(bestScore);
 try { loadGame(); } catch (e) { console.warn('The saved game could not be read', e); newGame(); }   // (whatever is wrong with it: the game starts)
 initDaily();
 initZap();

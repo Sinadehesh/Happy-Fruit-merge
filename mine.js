@@ -424,14 +424,16 @@ const Mine = (() => {
         const st = [...document.querySelectorAll('#mine-drops .mine-stars img')];
         st.forEach((s, i) => s.classList.toggle('off', i > 0 && dropsLeft < stage.stars[i - 1]));
     }
+    function hideTip() { $('tut-bubble').style.display = 'none'; board.classList.remove('tip'); }
     function showTip(text, ms) {
         const bubble = $('tut-bubble');
         if (!bubble || !text) return;
         $('tut-text').textContent = text;
         $('tut-skip').style.display = 'none';
         bubble.style.display = 'block';
+        board.classList.add('tip');   // (another message goes below it as long as it is up)
         clearTimeout(showTip.t);
-        showTip.t = setTimeout(() => { bubble.style.display = 'none'; }, ms || 4200);
+        showTip.t = setTimeout(hideTip, ms || 4200);
     }
     function initStage() {
         document.body.classList.add('in-mine');
@@ -459,7 +461,7 @@ const Mine = (() => {
             const no = gameNo;
             setTimeout(() => { if (no === gameNo) tip(); }, 500);
         });
-        onGame('drop', () => { if ($('tut-bubble').style.display === 'block' && dropsLeft < stage.drops - 1) $('tut-bubble').style.display = 'none'; });
+        onGame('drop', () => { if ($('tut-bubble').style.display === 'block' && dropsLeft < stage.drops - 1) hideTip(); });
         // Keep Going (the jar was full, the player watched an ad): the same try goes on
         onGame('revive', () => { ended = false; idle = 0; winIn = -1; checkGoals(); });
         $('btn-more-drops').onclick = () => Ads.showRewarded(watched => {

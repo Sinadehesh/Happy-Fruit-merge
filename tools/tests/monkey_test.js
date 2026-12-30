@@ -238,7 +238,7 @@ function monkey(seed) {
         while (drops === n && T.now < t + (MINE ? 9000 : 3000) && !wants) { if (panel() || isGameOver) clear(); else tap(...inJar()); pass(200, 1000 / 30); }
         if (drops === n && !wants) wrong('no gem can be dropped', what());
         // and the score that is shown gets there, once four seconds have gone by without a merge
-        const right = () => shownScore === score && $('score-val').textContent === String(score) && !FX.flying();
+        const right = () => shownScore === score && $('score-val').textContent === score.toLocaleString() && !FX.flying();
         for (let i = 0, still = 0, was = score; i < 120 && still < 20 && !isGameOver && !covered(); i++) { T.pass(200, 1000 / 30); if (score !== was) { was = score; still = 0; } else if (++still >= 20 && !right()) wrong('the score shown never gets there', `${$('score-val').textContent} of ${score}, ${FX.flying()} in the air`); else if (right() && still > 1) break; }
     }
 
