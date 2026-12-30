@@ -1983,25 +1983,30 @@ const SET_HINT = FLOAT ? ['floatTold', 'Zero gravity: these gems float up!']
     : WATER ? ['waterTold', 'Under water: small gems float, big ones sink!']
     : ERUPT ? ['told.erupt', 'Merges heat the volcano: fill it for a lava bomb!']
     : LAVA ? ['told.lava', 'Make the stone the volcano asks for before the lava reaches the line!']
-    : HEAT ? ['told.heat', 'Hot near the lava: small stones melt there. Keep them above the line!']
+    : HEAT ? ['told.heat', 'Small stones melt near the lava: keep them above the white line!']
     : CLASH ? ['told.clash', CLASH.any ? `A small stone and a big one burn each other: ${CLASH.apart + 1} levels apart or more!`
         : `Drop a stone on one ${CLASH.apart + 1}+ levels bigger: both burn to a cinder!`]
     : GLITCH ? ['told.glitch', 'Glitch: at every merge a gem jumps somewhere else!']
     : WAVE ? ['told.wave', 'Every merge goes off with a blast!']
     : RUBBER ? ['told.rubber', 'Rubber: everything bounces!']
     : BLOCKS ? ['told.blocks', 'Blocks: they fall straight and never roll!']
-    : WIRES ? ['told.wires', 'Touching gems are wires: a spark finds its like!']
+    : WIRES ? ['told.wires', 'Gems that touch are wires: a spark joins two of a kind!']
     : SWIRL ? ['told.seats', `The jar holds ${SWIRL.seats}. Merge to make room!`]
-    : BEAT ? ['told.beat', 'Let go on the beat: alike gems hop together. Off it: apart!']
+    : BEAT ? ['told.beat', 'Let go on the beat: like gems hop together. Off the beat: apart!']
     : TWINS ? ['told.twins', TWINS.same ? 'Twins: every gem falls as a mirrored pair!' : 'Two different jewels fall at once, mirrored!']
     : CALL ? ['told.call', 'The same pets hop to your finger!'] : null;
 let setHinted = false;
+const hintKey = SET_HINT && `${GAME.id}.${SET_HINT[0]}`;
+// is there still something to say in this game? (the card with the missions comes after it: missions.js)
+function hintToCome() {
+    if (!SET_HINT || setHinted) return false;
+    try { return !(+localStorage.getItem(hintKey) >= 3); } catch (e) { return true; }
+}
 function setHint() {
     if (setHinted) return;
     setHinted = true;
-    const key = `${GAME.id}.${SET_HINT[0]}`;
     let told = 0;
-    try { told = +localStorage.getItem(key) || 0; localStorage.setItem(key, told + 1); } catch (e) {}
+    try { told = +localStorage.getItem(hintKey) || 0; localStorage.setItem(hintKey, told + 1); } catch (e) {}
     if (told < 3) showToast(SET_HINT[1]);
     else if (SWIRL && Book.found > 0 && Book.next()) showToast(`Your best: ${kindName(Book.found)}. Can you beat it?`);
 }
@@ -3818,10 +3823,11 @@ function initSkins() {
 // back to the main game (meta.js replaces this with the home menu)
 function goHome() { goTo(location.pathname); }
 
-// short message over the board
+// short message over the board (a longer one stays longer: time to read it)
 const toastEl = document.getElementById('toast');
 function showToast(text) {
     toastEl.textContent = text;
+    toastEl.style.setProperty('--toast-time', `${Math.min(4.2, Math.max(2.4, 0.9 + text.length * 0.05)).toFixed(1)}s`);
     toastEl.classList.remove('show');
     void toastEl.offsetWidth;   // restart the animation
     toastEl.classList.add('show');

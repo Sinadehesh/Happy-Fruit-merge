@@ -371,7 +371,7 @@ const Missions = window.Missions = (() => {
                     later(done, 700);
                     return;
                 }
-                if (toastUp() && waited++ < 12) { later(() => show(done), 300); return; }   // (a message is up: after it)
+                if (hintToCome() || (toastUp() && waited++ < 16)) { later(() => show(done), 300); return; }   // (first the set's own rule, at the first drop; and never beside another message)
                 put(true);
                 card.innerHTML = `<b>Missions</b>${list.map((m, i) => `<p style="--i:${i}"${m.done ? ' class="mi-done"' : ''}><i class="mi"><i class="mi-face">${face(m)}</i>${TICK}</i><span>${KINDS[m.k].words(m)}</span></p>`).join('')}`;
                 card.className = 'mi-on';
