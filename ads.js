@@ -27,10 +27,21 @@ const Ads = (() => {
         if (!App || GAME.ads === false || App.isAdFree()) { if (onClose) onClose(); return; }
         if (showing) return;
         showing = true;
+        since = performance.now();
         hooks.onPause();
         window.onNativeAdDone = () => { window.onNativeAdDone = null; finish(onClose); };
         App.showFullscreenAd();
     }
+
+    // An ad lies in front of the whole page. A finger on the page some seconds after the ad began means that it has gone, or
+    // never came; if the app has not said so two seconds later it will not any more. The game goes on then as if no ad had
+    // been watched (it would stand still for good).
+    const LOST = 8000, WAIT = 2000;
+    let since = 0;
+    window.addEventListener('pointerdown', () => {
+        const ad = since;
+        if (showing && performance.now() - ad > LOST) setTimeout(() => { if (showing && since === ad) (window.onRewardedDone || window.onNativeAdDone)(false); }, WAIT);
+    }, true);
 
     return {
         init(h) { hooks = Object.assign(hooks, h); },
@@ -42,6 +53,7 @@ const Ads = (() => {
         showRewarded(done) {
             if (!App || showing) { done(false); return; }
             showing = true;
+            since = performance.now();
             hooks.onPause();
             window.onRewardedDone = watched => {
                 window.onRewardedDone = null;

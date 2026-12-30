@@ -92,6 +92,20 @@ async function goingOn(browser) {
         out.goes = await moves(); tap(); out.drops = drops; return out;
     });
     ok('Keep Going with the level-up card in front: the game waits for the card and goes on once it is closed', r.card && !r.behind && r.goes && r.drops === 1, JSON.stringify(r));
+    // an ad of which the app never says that it is over: the player is not stuck
+    const lost = await p.evaluate(async () => {
+        const out = { said: [] }, clock = performance.now.bind(performance);
+        AndroidApp.showRewardedAd = AndroidApp.showFullscreenAd = () => {};
+        for (const show of [done => Ads.showRewarded(done), done => Ads.showInterstitial(done)]) {
+            performance.now = clock;
+            let said = 'nothing'; show(w => { said = w; });
+            await wait(50); tap(); await wait(2200); out.early = out.early || !Ads.isShowing();   // (a finger while the ad comes: nothing)
+            performance.now = () => clock() + 9000; tap(); await wait(2200);
+            out.said.push(String(said)); out.goes = await moves() && !Ads.isShowing();
+        }
+        performance.now = clock; const was = drops; tap(); out.drops = drops - was; return out;
+    });
+    ok('an ad that never ends: a finger on the page, and the game goes on without the reward', !lost.early && lost.goes && lost.said.join() === 'false,undefined' && lost.drops === 1, JSON.stringify(lost));
     await p.context().close();
 }
 
