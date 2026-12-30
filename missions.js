@@ -386,7 +386,7 @@ const Missions = window.Missions = (() => {
                     later(done, 850);
                 };
                 later(go, 2600);
-                if (jar().length > 6) hello.go = go;   // (over a pile that came back with the game: only until a gem is picked up)
+                if (jar().length > 2) later(() => { hello.go = go; }, 1500);   // (over gems that lie there already: time to read it, then only until the next one is picked up)
             });
         }
         const toastUp = () => !!toastEl.getAnimations && toastEl.getAnimations().some(a => a.playState === 'running');
