@@ -716,12 +716,15 @@
         openPresents(1700);
         return true;
     }
-    // beside the jar: at a drop, when nothing else is being said
-    onGame('drop', () => {
-        if (tut || !quiet() || !presents(true).length) return;
-        loud(2400);
-        unwrapOne(presents(true)[0]);
-    });
+    // What the game has to say beside the jar, one thing a drop, and only when nothing else is being said (a drop may bring the
+    // Rainbow gem with its own words): the line, when the pile first comes near it; a booster that has opened.
+    onGame('drop', () => setTimeout(() => {
+        if (tut || isGameOver || menuOpen || !quiet()) return;
+        const line = P.line && !FLOAT && !SWIRL && nearLine(), present = presents(true)[0];
+        if (line || present) loud(2400);
+        if (line) teachLine();
+        else if (present) unwrapOne(present);
+    }, 300));
 
     function initMenu() {
         const on = (id, f, go) => { $(id).onclick = () => { if (f && (wrappedTap(f) || lockedTap(f))) return; go(); }; };
@@ -875,9 +878,8 @@
         skip.style.display = 'none';
     }
     // The line is taught when it matters: the first time the pile comes near it (P.line: this player still has to hear it)
+    const nearLine = () => jarGems().some(b => !b.isDropping && b.position.y - b.currentRadius < DANGER_Y + 120);
     function teachLine() {
-        const top = Math.min(...jarGems().filter(b => !b.isDropping).map(b => b.position.y - b.currentRadius));
-        if (top > DANGER_Y + 120) return;
         P.line = false;
         saveProfile();
         const line = document.querySelector('.danger-line');
@@ -900,7 +902,6 @@
             tutNext = setTimeout(() => { if (tut === 1 && holding !== null) hint('Now let go'); }, 1300);
         });
         onGame('drop', () => {
-            if (P.line && !tut && !FLOAT && !SWIRL) teachLine();
             if (!tut) return;
             hint('');
             tut = Math.max(2, tut);
