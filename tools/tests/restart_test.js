@@ -53,7 +53,8 @@ function clockAndDice() {
     window.onTheBar = () => { now = Math.ceil(now / 600) * 600; };
     // nothing needs to be drawn, only counted
     window.blind = () => ['drawImage', 'fill', 'stroke', 'fillRect', 'clearRect', 'fillText', 'strokeText', 'strokeRect'].forEach(k => { CanvasRenderingContext2D.prototype[k] = () => {}; });
-    window.counts = () => ({ timers: timers.size, frames: frames.length, listeners: window.listening, elements: document.getElementsByTagName('*').length });
+    window.counts = () => ({ timers: timers.size, frames: frames.length, listeners: window.listening,
+        elements: document.querySelectorAll('*').length - document.querySelectorAll('#gameover *').length });   // (the panel after a game is filled anew each time)
     window.listening = 0;
     const add = EventTarget.prototype.addEventListener, take = EventTarget.prototype.removeEventListener;
     EventTarget.prototype.addEventListener = function (...a) { window.listening++; return add.apply(this, a); };

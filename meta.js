@@ -430,10 +430,8 @@
             rushExtended = true;
             rushLeft = 15000;
             lastTick = 0;
-            isGameOver = false;
-            dangerTimer = 0;
+            goOn();   // (game.js: the jar as it was when the time was up)
             ['go-stars', 'go-xp', 'more-time', 'revive', 'go-unlock', 'go-boost', 'go-bonus'].forEach(id => { $(id).style.display = 'none'; });
-            $('gameover').classList.remove('show');
             rushUI();
         });
     }

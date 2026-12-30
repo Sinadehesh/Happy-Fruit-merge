@@ -1585,10 +1585,130 @@ Events.on(engine, 'beforeUpdate', () => {
 // the Gem Mine counts physics steps: a stage ends a moment after its goal is met, or once the last drop has settled
 Events.on(engine, 'afterUpdate', () => { if (MINE) Mine.tick(); });
 
-// What is still to come in the finale and the panel after a game (put off with overLater), and all of it called off
+// --- THE FINALE ---
+// Between the end of a game and its panel. The jar is full: slow motion and a light on the gem that did it, so that the
+// player sees why it is over. Then the gems go off one after another, from the smallest to the greatest, faster and
+// faster, the greatest last and with a kick, and as it goes the panel comes. It gives no points, so scores stay
+// comparable. A tap goes straight to the panel. For a player who asked their phone for less motion the gems just fade.
+// The gems are kept as they lay: Keep Going, or more time, puts them back (goOn).
+const FINALE = {   // ms: the light on the gem (or the word), the small gems, a breath before the greatest
+    full: { look: 420, pops: 540, breath: 140 },
+    time: { look: 420, pops: 400, breath: 110 },   // Gem Rush: TIME'S UP!
+    win: { look: 180, pops: 420, breath: 110 },    // a Gem Mine stage: its goal is met
+    drops: { look: 420 }                           // ...or its drops are used up: the gems stay where they are
+};
+const FINALE_AFTER = 90;    // ...and the burst of the greatest is seen before the panel slides over it
+const FINALE_GRACE = 350;   // a tap this soon after the end was still meant for the game
+const FINALE_BURSTS = 16;   // so many gems go with a full burst (the greatest ones): a cheap phone has enough to do
+const FINALE_CALM = { look: 260, fade: 260 };
+let ending = null;    // the finale that is running: { skip() }
+let overJar = [];     // everything loose in the jar as it lay when the game ended: [{ b, x, y, angle, w, h }] (w, h: the size of its picture)
+const overLight = document.getElementById('over-light');
+
+function finale(reason, then) {
+    const plan = FINALE[reason] || FINALE.full, calm = !!(calmMotion && calmMotion.matches);
+    overJar = Composite.allBodies(engine.world).filter(b => !b.isStatic).map(b => ({ b, x: b.position.x, y: b.position.y, angle: b.angle,
+        w: b.render.sprite ? b.render.sprite.xScale : 1, h: b.render.sprite ? b.render.sprite.yScale : 1 }));
+    // small before great, and among alike from left to right
+    const line = plan.pops ? overJar.filter(g => g.b.tier !== undefined && !g.b.isMerging).sort((p, q) => p.b.tier - q.b.tier || p.x - q.x) : [];
+    const n = line.length, pops = Math.min(plan.pops, 130 * (n - 1)), last = plan.look + (n > 1 ? pops + plan.breath : 0);
+    line.forEach((g, i) => { g.at = i === n - 1 ? last : plan.look + pops * (1 - Math.pow(1 - i / (n - 1), 2.4)); });
+    const why = reason === 'full' ? whyFull() : null, t0 = performance.now(), me = { skip: null };
+    let next = 0;
+    ending = me;
+    board.classList.add('over');   // (the gem in hand goes: it will not be dropped any more)
+    if (why) { light(why, true); if (!calm) slowMo(0.25, plan.look); }
+    if (reason === 'time') FX.banner('word_timesup');
+
+    const done = () => { ending = null; light(null); then(); };
+    // gem i of the line goes: out of the jar, with its burst (of a very full jar the smallest ones just go)
+    const pop = i => {
+        const { b } = line[i], great = i === n - 1, r = TIERS[b.tier];
+        Composite.remove(engine.world, b);
+        if (great) { FX.merge(b.position.x, b.position.y, r * 1.2, 1); FX.punch(1); } else if (n - i <= FINALE_BURSTS || i % 3 === 0) FX.merge(b.position.x, b.position.y, r, 0);
+    };
+    const popUpTo = to => {
+        if (next >= to) return;
+        while (next < to) pop(next++);
+        Sound.play('finale', to - 1, n);
+        Haptics.play('finale', to - 1, n);
+    };
+    me.skip = () => { if (performance.now() - t0 < FINALE_GRACE) return; if (!calm) popUpTo(n); done(); };
+    (function step() {
+        if (ending !== me) return;                  // (a new game has begun, or this one goes on)
+        if (!isGameOver) { ending = null; light(null); board.classList.remove('over'); return; }
+        const t = performance.now() - t0;
+        if (calm) {
+            const k = n ? Math.max(0, Math.min(1, (t - FINALE_CALM.look) / FINALE_CALM.fade)) : 0;
+            line.forEach(g => { g.b.render.opacity = 1 - k; });
+            if (t >= FINALE_CALM.look + (n ? FINALE_CALM.fade : 0)) { line.forEach(g => Composite.remove(engine.world, g.b)); done(); return; }
+        } else {
+            if (why && t < plan.look) light(why); else light(null);   // (it follows the gem: in a round jar it goes on circling)
+            let to = next;
+            while (to < n && t >= line[to].at) to++;
+            popUpTo(to);
+            // the ones that go next swell up first, the greatest most of all
+            for (let i = next; i < n; i++) {
+                const g = line[i], great = i === n - 1, before = great ? plan.breath + 40 : 90, k = 1 - (g.at - t) / before;
+                if (k <= 0) { if (!great) { i = Math.max(i, n - 2); } continue; }
+                const s = 1 + (great ? 0.3 : 0.18) * k * k;
+                g.b.render.sprite.xScale = g.w * s; g.b.render.sprite.yScale = g.h * s;
+            }
+            if (t >= last + (n ? FINALE_AFTER : 0)) { done(); return; }
+        }
+        requestAnimationFrame(step);
+    })();
+}
+// The gem that filled the jar: of those that lie wholly above the line the one that is furthest out (floating: below it);
+// a round jar has no line, there it is the one that came last
+function whyFull() {
+    const all = Composite.allBodies(engine.world).filter(b => (b.tier !== undefined || b.crate || b.cinder) && !b.isDropping && !b.isMerging);
+    if (SWIRL) return all.sort((p, q) => q.id - p.id)[0];
+    return all.sort((p, q) => FLOAT ? q.bounds.min.y - p.bounds.min.y : p.bounds.max.y - q.bounds.max.y)[0];
+}
+// the light on a gem (fresh: it comes now, with a ring that closes in on it); null: out
+function light(b, fresh) {
+    if (!b) { if (overLight.classList.contains('show')) overLight.classList.remove('show'); return; }
+    if (fresh) light.scale = board.clientWidth / GAME_WIDTH;
+    const k = light.scale, st = overLight.style;
+    st.setProperty('--x', `${(b.position.x * k).toFixed(1)}px`);
+    st.setProperty('--y', `${(b.position.y * k).toFixed(1)}px`);
+    if (!fresh) return;
+    st.setProperty('--r', `${(Math.max(b.bounds.max.x - b.bounds.min.x, b.bounds.max.y - b.bounds.min.y) / 2 * k + 7).toFixed(1)}px`);
+    void overLight.offsetWidth;   // (the ring starts from outside each time)
+    overLight.classList.add('show');
+}
+document.addEventListener('pointerdown', () => { if (ending) ending.skip(); }, { capture: true });
+
+// It goes on after all (Keep Going, more time, more drops): everything is back as it lay when the game ended
+function goOn() {
+    closeOver();
+    const inJar = new Set(Composite.allBodies(engine.world)), gone = overJar.some(g => !inJar.has(g.b));   // (none: the panel came without a finale, nothing has moved)
+    for (const { b, x, y, angle, w, h } of overJar) {
+        if (gone) {
+            if (!inJar.has(b)) Composite.add(engine.world, b);
+            Body.setPosition(b, { x, y });
+            Body.setAngle(b, angle);
+            Body.setVelocity(b, { x: 0, y: 0 });
+            Body.setAngularVelocity(b, 0);
+        }
+        if (b.render.sprite) { b.render.sprite.xScale = w; b.render.sprite.yScale = h; }
+        b.render.opacity = 1;
+    }
+    overJar = [];
+    if (SWIRL) swirlPutBack = true;
+    isGameOver = false;
+    dangerTimer = 0;
+}
+
+// What is still to come in the panel after a game (put off with overLater); closeOver calls all of it off, the finale too
 let overTimers = [];
 function overLater(fn, ms) { overTimers.push(setTimeout(fn, ms)); }
 function closeOver() {
+    ending = null;
+    light(null);
+    overLight.removeAttribute('style');
+    board.classList.remove('over');
     overTimers.forEach(clearTimeout);
     overTimers = [];
     document.getElementById('gameover').classList.remove('show');
@@ -1608,7 +1728,6 @@ function gameOver(reason) {
     document.getElementById('go-score').textContent = score;
     document.getElementById('go-best-val').textContent = bestScore;
     document.getElementById('go-new').style.display = isNewBest ? 'block' : 'none';
-    document.getElementById('gameover').classList.add('show');
     // in the app: the player may watch an ad to keep going (clearing the top of the jar), MAX_REVIVES times a game
     const canRevive = reason === 'full' && revives < MAX_REVIVES && Ads.canRevive();
     document.getElementById('revive').style.display = canRevive ? 'block' : 'none';
@@ -1621,7 +1740,11 @@ function gameOver(reason) {
         Haptics.play('gameOver');
     }
     if (MINE) Mine.end(reason);   // stars, goals and the stage's buttons (and its own sounds)
-    emitGame('gameOver', reason, score);
+    emitGame('gameOver', reason, score);   // at once: the HUD hides, XP and quests are counted
+    finale(reason, () => {
+        document.getElementById('gameover').classList.add('show');
+        emitGame('panel', reason, score);   // the panel is there: what counts up or fills in it starts now
+    });
 }
 
 // --- INPUT ---
@@ -2741,6 +2864,7 @@ function newGame() {
     gameNo++;
     clearSave();
     closeOver();                                   // the finale and the panel of the game before
+    overJar = [];
     // the jar: only what is fixed to it stays, and nothing touches anything
     Composite.allBodies(engine.world).filter(b => b.tier !== undefined || b.bomb || b.cinder || b.crate).forEach(b => { b.gone = true; Composite.remove(engine.world, b); });
     Engine.clear(engine);
@@ -2843,6 +2967,7 @@ document.getElementById('btn-revive').addEventListener('click', () => {
 });
 
 function revive() {
+    goOn();
     revives++;
     lastDrop = null;   // (nothing to undo: the drop that filled the jar is gone)
     const clearAbove = DANGER_Y + 130;   // everything reaching into the top part of the jar (floating: the bottom part)
@@ -2859,10 +2984,7 @@ function revive() {
     });
     if (LAVA) { lavaDrops = 0; eruptIn = -1; lavaUI(false); }   // (THE VOLCANO: the lava goes down, the same stone is asked again)
     if (SWIRL) swirlWas = -1;   // (THE SWIRL: no sound for the seats that are free again)
-    isGameOver = false;
-    dangerTimer = 0;
     saving = !RUSH && !MINE;
-    document.getElementById('gameover').classList.remove('show');
     Sound.play('praise', 2);
     Haptics.play('praise', 2);
     saveGame();

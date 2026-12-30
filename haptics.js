@@ -73,6 +73,8 @@ const Haptics = (() => {
         },
         praise(level) { buzz([30, 40, 30, 40, 40 + GAME.strength(level) * 15], 3); },
         maxMerge() { buzz([60, 40, 60, 40, 140], 4); },
+        // the end of a game: the gems go off one after another, light ticks that grow, and a thump for the greatest
+        finale(i, n) { if (i >= n - 1) buzz([34, 40, 90], 4); else buzz(8 + 12 * i / n, 2); },
         newBest() { buzz([25, 50, 25, 50, 80], 3); },
         gameOver() { buzz([120, 80, 250], 5); },
         tap() { buzz(8, 1); },

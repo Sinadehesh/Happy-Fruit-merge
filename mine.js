@@ -469,8 +469,7 @@ const Mine = (() => {
             dropsLeft += 5;
             ended = false;
             idle = 0;
-            isGameOver = false;
-            dangerTimer = 0;
+            goOn();   // (game.js: the panel goes, the jar is as it was)
             ['go-stars', 'go-xp', 'more-drops', 'revive', 'go-unlock', 'go-goal', 'go-reward', 'go-boost', 'go-bonus'].forEach(id => { $(id).style.display = 'none'; });
             $('gameover').classList.remove('show');
             dropsUI();
