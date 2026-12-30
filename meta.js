@@ -248,7 +248,7 @@
             return s;
         };
         const zaps = chip(img(ICON.zap), `×${p.zaps}`, booster('btn-zap'));
-        if (p.lucky) chip(img(ICON.zap), `+${p.lucky} lucky`, booster('btn-zap'), 'lucky');
+        if (p.lucky) chip(img(ICON.zap), `Lucky +${p.lucky}`, booster('btn-zap'), 'lucky');
         const stars = p.stars && chip(img(ICON.star), `×${p.stars}`, booster('btn-star'));
         const wrapped = p.opens.filter(o => o.feature && !byTheJar(o.feature) && !P.shown.includes(o.feature)).map(o => o.feature);
         if (wrapped.length) chip(img(ICON.gift), `×${wrapped.length}`, menuOpen ? wrapped.map(f => $(PLACE[f])) : onMenu());
