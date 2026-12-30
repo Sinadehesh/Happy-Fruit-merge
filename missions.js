@@ -61,7 +61,7 @@ const Missions = window.Missions = (() => {
     let sawSaved = false;   // the event `saved` (hud.js) has come in this page, so there is such a thing
     const KINDS = {
         score:   { most: 60000, group: 0, at: () => score, ask: s => s ? { n: Math.max(1500, nice(climb(s, 1000, HERE.score))) } : { n: 500 }, fits: m => m.n <= HERE.score * 1.25,
-            words: m => `Score ${fmt(m.n)}`, tag: m => short(m.n) },
+            words: m => `Score ${fmt(m.n)}${midway(m) ? ' more' : ''}`, tag: m => (midway(m) ? '+' : '') + short(m.n) },
         combo:   { most: 80, group: 0, at: () => combo, ask: s => ({ n: Math.round(climb(s, 3, HERE.combo)) }), fits: m => m.n <= HERE.combo + 3,
             words: m => `Get a ×${m.n} combo` },
         make:    { most: 14, group: 1, ask: s => { const [t, n] = one(MAKE[s].filter(([t], i) => !i || t <= (HERE.most || 99))); return { t, n: Math.max(1, Math.round(n * (HERE.make || 1))) }; }, fits: m => m.t <= (HERE.most || TIERS.length - 1),
@@ -80,6 +80,9 @@ const Missions = window.Missions = (() => {
         saved:   { most: 1, group: 2, ask: s => sawSaved && s > 2 ? { n: 1 } : null, fits: () => true,
             words: () => 'Save a jar that is nearly full' }
     };
+    // (points for a mission that came in the middle of a game count from there: "Score 5,000 more", or a player who has 9,000 already
+    // wonders why it is not done. When the game is over it stands for the next one, where it begins at nothing)
+    const midway = m => m.k === 'score' && m.from > 0 && !isGameOver;
     const need = m => KINDS[m.k].once ? 1 : m.n;
     const one = a => a[Math.floor(Math.random() * a.length)];
     // a new mission of a group for step s, unlike those in `not` (as far as there is a choice)
@@ -502,7 +505,10 @@ const Missions = window.Missions = (() => {
     // ---------- for the other parts ----------
     // list(): the three, [{ text, icon (a picture's address), have, need, done, part (0 to 1) }]; have is the best of this
     // game for a mission that starts again with every game, was what it was when this game began. next(): the open one that is nearest to done, or null.
-    const tell = m => ({ text: KINDS[m.k].words(m), icon: icon(m), have: m.have, was: m.was | 0, need: need(m), done: m.done, part: m.done ? 1 : Math.max(part(m), m.have / need(m)) });
+    const tell = m => {
+        const next = isGameOver && m.k === 'score' && m.from > 0 && !m.done;   // (from its start in the next game)
+        return { text: KINDS[m.k].words(m), icon: icon(m), have: next ? 0 : m.have, was: next ? 0 : m.was | 0, need: need(m), done: m.done, part: m.done ? 1 : next ? 0 : Math.max(part(m), m.have / need(m)) };
+    };
     return {
         list: () => list.map(tell),
         next: () => list.filter(m => !m.done).map(tell).sort((a, b) => b.part - a.part)[0] || null,
