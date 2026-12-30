@@ -39,7 +39,7 @@ const seen = id => { const e = document.getElementById(id); return !!e && e.getC
     const browser = await chromium.launch();
     await Promise.all([
         async () => {   // no script has come yet
-            const p = await visit(browser, { routes: { '**/*.js': () => {} }, wait: 'commit' });
+            const p = await visit(browser, { routes: { '**/*.js*': () => {} }, wait: 'commit' });
             const there = await p.waitForFunction(() => { const i = document.querySelector('#boot img'); return i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().width > 200; }, null, { timeout: 5000 }).then(() => true, () => false);
             const on = await p.evaluate(() => [[195, 340], [20, 20], [195, 800]].every(([x, y]) => { const e = document.elementFromPoint(x, y); return !!e && !!e.closest('#boot'); }));
             ok('before any script the loading screen is there, with the name of the game, and takes the taps', there && on, JSON.stringify({ there, on }));

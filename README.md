@@ -106,7 +106,7 @@ The Rocks set as its own game: drop gems in the jar, merge two of a kind into a 
 - Cutting tools for gem art: `tools/cut_light.py` (pale or clear items, whose light outline lets the background leak in) and `tools/cut_glow.py` (a saturated item with a baked-in glow: solid body, see-through halo, cropped so the body fills the sprite).
 - The best score and game in progress from the old Rocks mode are carried over the first time it opens.
 - **Every gem set has a best score of its own** (`SET_BEST` in `game.js`: `gemJar.best` for Rocks & Gems, which keeps the best there was, `gemJar.best.set.<id>` for the others): their rules make them different games (in one a game hardly ends, in another it is soon over), so a best made in one says nothing in another. The crown in the game, the game-over panel and the home menu show the best of the set in use. Gem Rush, the Daily Challenge and the Gem Mine keep theirs as before.
-- `gems/index.html` is built from `index.html` by `python3 tools/make_gems_page.py`; run it again after changing `index.html`.
+- `gems/index.html` is built from `index.html` by `python3 tools/make_gems_page.py`; run it again after changing `index.html` or a script: the page asks for each script by what is in it (`game.js?v=...`), so that just after an update no browser puts the new page together with an old script from its cache. `start_test.js` fails when it was forgotten.
 
 ### Fever, the Rainbow gem, missions, and how it looks and feels
 

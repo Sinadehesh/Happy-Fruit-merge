@@ -1,8 +1,8 @@
 # Builds gems/index.html (the gem game, "Gem Jar") from index.html, so both games share one layout.
 # The gem page runs the same scripts and art from the folder above (<base href="../">), with its own
-# name, jewel colours, save slot and combo words. Run again after changing index.html:
+# name, jewel colours, save slot and combo words. Run again after changing index.html or a script:
 #   python3 tools/make_gems_page.py          (check: changes nothing, says whether it has to be run)
-import re, pathlib, sys
+import hashlib, re, pathlib, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 html = (root / 'index.html').read_text()
 
@@ -116,10 +116,14 @@ swap('    <script src="config.js"></script>', '''    <script>
         };
     </script>
     <script src="config.js"></script>''')
+# Every script is asked for by what is in it (game.js?v=...): a browser keeps files for ten minutes, and just after an
+# update it would put the new page together with old scripts. So this has to be run after a script was changed, too.
+html = re.sub(r'<script src="([\w/]+\.js)">', lambda m: f'<script src="{m[1]}?v={hashlib.sha1((root / m[1]).read_bytes()).hexdigest()[:8]}">'
+              if (root / m[1]).parent == root else m[0], html)
 page = root / 'gems' / 'index.html'
 if sys.argv[1:] == ['check']:
     old = page.exists() and page.read_text() == html
-    print('gems/index.html is up to date' if old else 'gems/index.html is older than index.html: run tools/make_gems_page.py')
+    print('gems/index.html is up to date' if old else 'gems/index.html is older than index.html or a script: run tools/make_gems_page.py')
     sys.exit(0 if old else 1)
 page.parent.mkdir(exist_ok=True)
 page.write_text(html)

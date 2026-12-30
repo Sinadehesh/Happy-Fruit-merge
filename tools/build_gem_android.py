@@ -96,6 +96,7 @@ def build_www(www):
         assert html.count(old) == 1, old
         html = html.replace(old, new)
     swap('    <base href="../">\n', '')
+    html = re.sub(r'\.js\?v=\w+"', '.js"', html)   # (in the app the page and the scripts always come together)
     assert 'https://' not in html, 'the app page must not load anything from the internet'
     (www / 'index.html').write_text(html)
 
