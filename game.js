@@ -2929,6 +2929,18 @@ function syncSprite(body) {
     body.render.sprite.yScale = scale;
 }
 
+// A gem that was still growing when the jar was noted (for Undo, or the saved game) goes on from the size it had: at its
+// full size at once it would stand in the wall and in its neighbours, and throw the pile about
+function growFrom(body, r) {
+    if (!(r > 0 && r < body.targetRadius)) return;
+    const k = r / body.currentRadius;
+    Body.scale(body, k, k);
+    if (BLOCKS) Body.setInertia(body, Infinity);
+    body.currentRadius = r;
+    body.isGrowing = true;
+    syncSprite(body);
+}
+
 // --- BLOCKS --- (a set with blocks in GAME.skins, the Pixel Treasure)
 // Like an old video game: every gem sits in a square block. A block falls straight down, never turns and never
 // rolls, and blocks stack. A block stays where it lands as long as its middle has something under it, or it
@@ -3156,6 +3168,8 @@ function saveGame() {
         : [kind(b), +b.position.x.toFixed(1), +b.position.y.toFixed(1), +b.angle.toFixed(3)]);
     const data = { v: 1, score, current: currentTier, next: nextTier, combo, dropsWithoutMerge, revived: revives, items, float: FLOAT };
     if (DAILY) Object.assign(data, { date: TODAY, rng: dropRandom.getState(), made, maxCombo });
+    const small = jar.map((b, k) => [k, +b.currentRadius.toFixed(1)]).filter(([k]) => jar[k].isGrowing);
+    if (small.length) data.small = small;                               // (gems that have only just been made: how big they are so far)
     if (fever > 0) data.fever = fever;                                  // (the steps left of it)
     if (feverFrom > 0) data.feverFrom = feverFrom;                      // (and where its gauge began)
     if (rainbow.now || rainbow.next) data.rainbow = [+rainbow.now, +rainbow.next];
@@ -3194,6 +3208,7 @@ function loadGame() {
         body.old = true;           // (WIRES: so it sends no spark)
         if (HEAT && hot > 0) body.heat = Math.min(0.99, +hot);
     });
+    if (Array.isArray(data.small)) data.small.forEach(it => { if (Array.isArray(it) && back[it[0]]) growFrom(back[it[0]], it[1]); });
     score = shownScore = Math.max(0, data.score | 0);
     scoreEl.textContent = score;
     isNewBest = score > 0 && score >= bestScore;
@@ -3581,7 +3596,7 @@ function snapshot() {
     return {
         items: jar.map(b => ({
             tier: b.tier, rainbow: !!b.rainbow, x: b.position.x, y: b.position.y, angle: b.angle,
-            vx: b.velocity.x, vy: b.velocity.y, spin: b.angularVelocity, dropping: !!b.isDropping, heat: b.heat || 0 })),
+            vx: b.velocity.x, vy: b.velocity.y, spin: b.angularVelocity, dropping: !!b.isDropping, size: b.isGrowing ? b.currentRadius : 0, heat: b.heat || 0 })),
         score, bestScore, isNewBest, combo, dropsWithoutMerge, current: currentTier, next: nextTier, mate: currentMate, nextMate, heat, bomb,
         fever, feverFrom, rainbow: { ...rainbow },
         swirl: [swirlMerges, swirlTop], orbits: SWIRL ? swirlKeep(jar) : null, timer: dangerTimer, tune: inTune, lava: [lavaAsk, lavaDrops, lavaY, eruptIn], lavaHigh: [lavaWant, lavaY],
@@ -3601,6 +3616,7 @@ function undoLastDrop() {
         if (!BLOCKS) { Body.setAngle(body, it.angle); Body.setAngularVelocity(body, it.spin); }
         Body.setVelocity(body, { x: it.vx, y: it.vy });
         body.isDropping = it.dropping;
+        growFrom(body, it.size);
         body.old = !it.dropping;   // (WIRES: a gem put back in the pile sends no spark)
         if (it.heat) body.heat = it.heat;
         return body;
