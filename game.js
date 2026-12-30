@@ -3166,7 +3166,8 @@ function saveGame() {
     const kind = b => b.rainbow ? -1 : b.tier;   // (a Rainbow gem that has met no gem yet: -1)
     const items = jar.map(b => HEAT ? [kind(b), +b.position.x.toFixed(1), +b.position.y.toFixed(1), +b.angle.toFixed(3), +(b.heat || 0).toFixed(2)]   // (THE HEAT: and how hot it is)
         : [kind(b), +b.position.x.toFixed(1), +b.position.y.toFixed(1), +b.angle.toFixed(3)]);
-    const data = { v: 1, score, current: currentTier, next: nextTier, combo, dropsWithoutMerge, revived: revives, items, float: FLOAT };
+    const data = { v: 1, score, current: currentTier, next: nextTier, combo, dropsWithoutMerge, revived: revives, items, float: FLOAT,
+        best: [BEST_KEY, startBest] };                                  // (what there was to beat when it began, and in which set)
     if (DAILY) Object.assign(data, { date: TODAY, rng: dropRandom.getState(), made, maxCombo });
     const small = jar.map((b, k) => [k, +b.currentRadius.toFixed(1)]).filter(([k]) => jar[k].isGrowing);
     if (small.length) data.small = small;                               // (gems that have only just been made: how big they are so far)
@@ -3212,6 +3213,10 @@ function loadGame() {
     score = shownScore = Math.max(0, data.score | 0);
     scoreEl.textContent = score;
     isNewBest = score > 0 && score >= bestScore;
+    if (Array.isArray(data.best) && data.best[0] === BEST_KEY && data.best[1] >= 0) {   // (a best score that this game has beaten already is not beaten once more)
+        startBest = Math.min(bestScore, data.best[1] | 0);
+        tickScore.crowned = score > startBest;
+    }
     if (okTier(data.current)) currentTier = data.current;
     if (okTier(data.next)) nextTier = data.next;
     if (RAINBOW && Array.isArray(data.rainbow)) {
