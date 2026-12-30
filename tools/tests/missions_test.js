@@ -146,9 +146,9 @@ const list = p => p.evaluate(() => Missions.list().map(x => ({ text: x.text, hav
     await p.ended();
 
     // ---- another set: what cannot be done there makes room for one that can; the rest stays
-    p = await page('volcano', { storage: save([m('score', 15000, { have: 9000 }), m('make', 2, { t: 8, have: 1 }), m('fever', 2, { have: 2, done: true })]) });
+    p = await page('volcano', { storage: save([m('score', 24000, { have: 9000 }), m('make', 2, { t: 8, have: 1 }), m('fever', 2, { have: 2, done: true })]) });
     r = await p.evaluate(() => ({ l: Missions._.list, here: Missions._.HERE, fits: Missions._.list.every(x => x.done || Missions._.KINDS[x.k].fits(x)) }));
-    ok('the Volcano: a score and a gem that are out of reach there are changed, what is done stays', r.fits && r.l[0].n < 5000 && r.l[1].k === 'make' && r.l[1].t <= 6 && r.l[2].k === 'fever' && r.l[2].done, JSON.stringify(r.l));
+    ok('the Volcano: a score that is out of reach there is changed, a gem that is half made stays, and so does what is done', r.fits && r.l[0].n <= 12000 && r.l[1].k === 'make' && r.l[1].t === 8 && r.l[1].have === 1 && r.l[2].k === 'fever' && r.l[2].done, JSON.stringify(r.l));
     await p.ended();
     p = await page('atoms', { storage: save([m('combo', 40, { have: 30 }), m('make', 3, { t: 5, have: 2 }), m('empty', 6)]) });
     r = await p.evaluate(() => ({ l: Missions._.list, fits: Missions._.list.every(x => Missions._.KINDS[x.k].fits(x)) }));

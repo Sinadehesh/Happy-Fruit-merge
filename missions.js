@@ -30,7 +30,7 @@ const Missions = window.Missions = (() => {
         ocean:   { score: 20000, combo: 16, chain: 5, row: 6, empty: 7, fevers: 2 },
         royal:   { score: 28000, combo: 48, chain: 6, row: 9, empty: 11, fevers: 2 },
         cosmic:  { score: 18000, combo: 16, chain: 5, row: 5, empty: 6, fevers: 2 },
-        volcano: { score: 3000, combo: 8, chain: 3, row: 3, empty: 7, fevers: 0, make: 0.3, most: 6 },
+        volcano: { score: 12000, combo: 13, chain: 4, row: 4, empty: 6, fevers: 1, make: 0.9 },
         pixel:   { score: 16000, combo: 16, chain: 5, row: 5, empty: 5, fevers: 2 },
         odd:     { score: 17000, combo: 15, chain: 4, row: 4, empty: 6, fevers: 2 },
         cyber:   { score: 28000, combo: 24, chain: 4, row: 7, empty: 5, fevers: 2 },
@@ -40,8 +40,8 @@ const Missions = window.Missions = (() => {
     };
     const HERE = REACH[SKIN ? SKIN.id : ''] || REACH.rocks;
     // Gems made in a game on average, in every set nearly the same: 13 each of levels 4 and 5, 15 of level 6, 7 of level
-    // 7, 3 of level 8 and 1 of level 9 (in the Volcano, where games are short, about 3 in 10 of that: `make`, and
-    // nothing above level 7: `most`). By step: [level (0 is level 1), how many], one of them is picked.
+    // 7, 3 of level 8 and 1 of level 9 (a little fewer where a set says so: `make`). By step: [level (0 is level 1),
+    // how many], one of them is picked.
     const MAKE = [
         [[3, 1]], [[3, 5], [4, 4]], [[4, 7], [5, 5]], [[5, 8], [6, 3]], [[5, 11], [6, 5]], [[6, 6], [7, 2]],
         [[6, 8], [7, 3]], [[6, 9], [7, 3]], [[6, 10], [7, 4], [8, 1]], [[6, 12], [7, 5]], [[6, 13], [7, 5], [8, 2]], [[6, 14], [7, 6], [8, 2]]
@@ -64,7 +64,7 @@ const Missions = window.Missions = (() => {
             words: m => `Score ${fmt(m.n)}`, tag: m => short(m.n) },
         combo:   { most: 80, group: 0, at: () => combo, ask: s => ({ n: Math.round(climb(s, 3, HERE.combo)) }), fits: m => m.n <= HERE.combo + 3,
             words: m => `Get a ×${m.n} combo` },
-        make:    { most: 14, group: 1, ask: s => { const [t, n] = one(MAKE[s].filter(([t], i) => !i || t <= (HERE.most || 99))); return { t, n: Math.max(1, Math.round(n * (HERE.make || 1))) }; }, fits: m => m.t <= (HERE.most || TIERS.length - 1),
+        make:    { most: 14, group: 1, ask: s => { const [t, n] = one(MAKE[s]); return { t, n: Math.max(1, Math.round(n * (HERE.make || 1))) }; }, fits: m => m.t < TIERS.length,
             words: m => m.n > 1 ? `Make ${m.n} of these` : 'Make this gem', tag: m => m.n > 1 ? m.n - m.have : '' },
         chain:   { most: 9, group: 2, at: () => G.chain, ask: s => ({ n: Math.max(2, Math.round(climb(s, 1.8, HERE.chain))) }), fits: m => m.n <= HERE.chain,
             words: m => `${m.n} merges from one drop`, tag: m => m.n, more: () => 'One gem sets off the next' },

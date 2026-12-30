@@ -4,7 +4,7 @@
 //   what to change: { "fever": false, "rainbow": false, "rush": true (90 seconds, played fast), "wait": steps between two drops,
 //   "heat": { numbers of HEAT in game.js }, "blind": true (a bot that does not mind the heat of the Volcano Gems) }
 // It drops onto a gem like the one in hand if it can see one from above, or else where the pile is low, best beside a gem
-// one level up; skill is how often it looks and how well it aims. The drops are the same for the same game number, so two
+// one level up; skill is how often it looks and how well it aims. REACH=1 also prints the numbers missions.js is made with. The drops are the same for the same game number, so two
 // runs with other rules can be compared.
 const { chromium, open } = require('./tests/lib.js');
 const ALL = ['rocks', 'crystal', 'ocean', 'royal', 'cosmic', 'volcano', 'pixel', 'odd', 'cyber', 'neon', 'pets', 'atoms'];
@@ -30,7 +30,7 @@ function playGames([seeds, skill, change]) {
         newGame(); saving = false;   // (as the player starts one: the lava is low again, the beat starts anew...)
         Math.random = world;
         randomDropTier = () => Math.floor(drops() * (SWIRL ? swirlDrops() : DROPS));
-        g = { seed, merges: 0, top: 0, combo: 0, fevers: 0, hot: 0, rainbows: 0, drops: 0, since: 0, chain: 0, low: 99, made: [] };
+        g = { seed, merges: 0, top: 0, combo: 0, fevers: 0, hot: 0, rainbows: 0, drops: 0, since: 0, chain: 0, run: 0, row: 0, low: 99, made: [] };
         currentTier = randomDropTier(); nextTier = randomDropTier();
         const reach = b => FLOAT ? GAME_HEIGHT - b.bounds.max.y : b.bounds.min.y;
         const fall = (x, r, items) => {   // the first gem met by one of size r let go at x: [the gem, how high it rests]
@@ -86,9 +86,10 @@ function playGames([seeds, skill, change]) {
                 if (x === null && waited < (skill.err < 10 ? 200 : skill.err < 20 ? 110 : 30) * (free <= 1 ? 3 : 1)) { waited++; continue; }
                 dropX = clampX((x !== null ? x : SWIRL.x + (bot() - 0.5) * 200) + (bot() - 0.5) * 2 * skill.err * 1.3, currentTier);
             } else dropX = clampX(aim() + (bot() + bot() + bot() - 1.5) * 1.15 * skill.err, currentTier);
+            if (g.drops) { g.run = g.since ? g.run + 1 : 0; g.row = Math.max(g.row, g.run); }   // (drops in a row that each merged something)
             g.since = 0; dropFruit(); g.drops++; since = waited = 0; due = wait * (0.75 + bot() * 0.5);
         }
-        delete g.since;
+        delete g.since; delete g.run;
         out.push({ ...g, score, mins: step / 60 / SPEED / 60, over: isGameOver ? 1 : 0, reason: isGameOver });
     }
     return out;
@@ -118,6 +119,10 @@ const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
         console.log(s.padEnd(8), f(at(col('score'), 0.1), 12), f(at(col('score'), 0.5), 6), f(at(col('score'), 0.9), 8), '      |', mean(col('mins')).toFixed(1), f(mean(col('drops')), 5), '  ', mean(col('top')).toFixed(1).padStart(4), '  |',
             f(at(col('combo'), 0.5), 7), '/', f(at(col('combo'), 0.9), 2), '            |', mean(col('fevers')).toFixed(1).padStart(4), f(100 * mean(r.map(x => x.hot / Math.max(1, x.score))), 8) + ' %    |', mean(col('rainbows')).toFixed(1).padStart(4),
             '  |', f(at(col('chain'), 0.5), 3), '  |', f(at(col('low'), 0.5), 3), r.every(x => x.over) ? '' : ` (${r.filter(x => !x.over).length} did not end)`);
+    }
+    if (process.env.REACH) for (const s of sets) {   // what half of the games get to, as REACH in missions.js wants it, and the gems made in a game by level
+        const r = results[s], half = k => at(r.map(x => x[k]), 0.5);
+        console.log(`${s}: { score: ${Math.round(half('score') / 1000) * 1000}, combo: ${half('combo')}, chain: ${half('chain')}, row: ${half('row')}, empty: ${half('low')}, fevers: ${half('fevers')} }  made: ` + [4, 5, 6, 7, 8, 9, 10].map(l => `level ${l} ${mean(r.map(x => x.made[l - 1] | 0)).toFixed(1)}`).join(', '));
     }
     if (errs.size) console.log('errors:', [...errs].join(' | '));
 })();
