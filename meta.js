@@ -124,6 +124,7 @@
     }
 
     let pending = null;   // levels gained since the last level-up card
+    let toastUp = false;  // one of the game's messages is on the screen (game.js showToast)
     function addXP(n) {
         if (!(n > 0)) return;
         P.xp += Math.round(n * (boostOn() ? 2 : 1));
@@ -134,7 +135,7 @@
             const lucky = Math.random() < 0.25 ? 1 : 0;   // a lucky bonus Zap, now and then
             addZaps(r.zaps + lucky);
             if (r.stars) addStars(r.stars);
-            pending = pending || { zaps: 0, stars: 0, opens: [], lucky: 0 };
+            pending = pending || { from: P.level - 1, zaps: 0, stars: 0, opens: [], lucky: 0 };
             pending.to = P.level;
             pending.zaps += r.zaps;
             pending.stars += r.stars;
@@ -146,17 +147,36 @@
         saveProfile();
         updateChip();
     }
+    // One thing at a time: a level that comes in the middle of a game is counted at once, but its big words wait until those
+    // that are up have gone (Fever, a praise word, a message, the missions' card), for some seconds at most.
+    let loudUntil = 0, sayLevel = 0;
+    const loud = ms => { loudUntil = Math.max(loudUntil, performance.now() + ms); };
+    onGame('fever', on => { if (on) loud(1700); });
+    onGame('merge', (t, p, n) => { if (praiseFor(n) !== undefined) loud(1250); });
+    const quiet = () => performance.now() > loudUntil && !toastUp && !(window.Book && Book.saying) && !document.querySelector('#mission-card.mi-on');
+    let zapsSaid = 0;   // (several levels at once: said once, together)
     function levelUpNow(n, zapsGot) {
         if (n >= FEATURES.star) setStarOpen(true);
         if (n >= FEATURES.undo) setUndoOpen(true);
-        if (!menuOpen && !isGameOver) {
-            FX.banner('word_levelup');
-            Sound.play('levelUp');
-            Haptics.play('maxMerge');
-        }
-        showToast(`Level ${n}! +${zapsGot} Zap${zapsGot > 1 ? 's' : ''}`);
-        const chip = $('lvl-chip');
-        chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump');
+        wrap();
+        const no = gameNo, since = performance.now();
+        zapsSaid += zapsGot;
+        clearTimeout(sayLevel);
+        const say = () => {
+            const here = no === gameNo && !menuOpen && !isGameOver;   // (after the game, and on the menu, its card says it)
+            if (here && !quiet() && performance.now() - since < 7000) { sayLevel = setTimeout(say, 200); return; }
+            if (here) {
+                loud(2000);
+                FX.banner('word_levelup');
+                Sound.play('levelUp');
+                Haptics.play('maxMerge');
+                showToast(`Level ${n}! +${zapsSaid} Zap${zapsSaid > 1 ? 's' : ''}`);
+            }
+            zapsSaid = 0;
+            const chip = $('lvl-chip');
+            chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump');
+        };
+        sayLevel = setTimeout(say, 0);
     }
 
     function updateChip() {
@@ -167,40 +187,105 @@
         $('lvl-chip').querySelector('.xp-bar').classList.toggle('near', pct >= 80 && n < MAX_LEVEL);
     }
 
-    // the level-up card: shown after a game or on the menu, once for all the levels gained since the last one
+    // ---------- the level-up card ----------
+    // After a game or on the menu, once for all the levels gained since the last one: the star with the old number bursts into the
+    // new one, what the levels brought drops in one by one, and a tap anywhere sends it to its places and goes on. (It has all been
+    // given when the level came: a quick tap loses nothing.) The timing is in the CSS; here are its sounds and the flights.
+    const BURST = 480;
+    const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let cardTimers = [];
+    function paintRays() {      // the light behind the star, painted once
+        const c = $('lu-rays'), g = c.getContext('2d'), r = c.width / 2, light = g.createRadialGradient(r, r, r * 0.15, r, r, r);
+        if (c.dataset.painted) return;
+        c.dataset.painted = 1;
+        light.addColorStop(0, 'rgba(255, 224, 130, 0.7)');
+        light.addColorStop(1, 'rgba(255, 190, 90, 0)');
+        g.fillStyle = light;
+        for (let i = 0; i < 14; i++) { const a = i / 7 * Math.PI; g.beginPath(); g.moveTo(r, r); g.arc(r, r, r, a, a + (i % 2 ? 0.16 : 0.27)); g.fill(); }
+    }
+    // a picture flies from its place on the page to another, in a bow, and what it reaches gives a little hop
+    function flyTo(pic, to, wait) {
+        const a = pic.getBoundingClientRect(), b = to.getBoundingClientRect(), s = a.width;
+        if (!s || !b.width || calm() || !pic.animate) return;
+        const e = pic.cloneNode(true), at = (x, y, k) => `translate(${x - s / 2}px, ${y - s / 2}px) scale(${k})`;
+        const x = a.left + s / 2, y = a.top + a.height / 2, x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
+        e.classList.add('flies');
+        e.style.width = e.style.height = s + 'px';
+        document.body.append(e);
+        e.animate([{ transform: at(x, y, 1) }, { transform: at((x + x2) / 2 + (x2 < x ? 36 : -36), (y + y2) / 2, 1.15), offset: 0.45 }, { transform: at(x2, y2, 0.5) }], { duration: 430, delay: wait, easing: 'ease-in', fill: 'both' })
+            .onfinish = () => { e.remove(); to.animate([{ scale: 1 }, { scale: 1.2, offset: 0.4 }, { scale: 1 }], { duration: 210 }); };
+    }
     function showLevelCard(then) {
         if (!pending) { if (then) then(); return; }
-        const p = pending;
+        const p = pending, card = $('levelup'), num = $('lu-level'), list = $('lu-rewards'), shownAt = performance.now(), chips = [];
         pending = null;
-        $('lu-level').textContent = p.to;
-        $('lu-rank').textContent = p.title ? `New title: ${p.title}` : titleFor(p.to);
-        const list = $('lu-rewards');
-        list.innerHTML = '';
-        const chip = (icon, text) => { const s = document.createElement('span'); s.append(icon, text); list.append(s); };
-        chip(img(ICON.zap), `×${p.zaps}`);
-        if (p.stars) chip(img(ICON.star), `×${p.stars}`);
-        for (const o of p.opens) {
-            if (o.theme) { const sw = document.createElement('i'); sw.className = 'swatch'; sw.style.background = `linear-gradient(${o.theme.c[0]}, ${o.theme.c[1]})`; chip(sw, `${o.theme.name} colours`); }
-            else if (o.set) chip(img(MODES[o.set.id].sprites[11]), `New gems: ${o.set.name}`);
-            else chip(o.feature === 'rush' ? watch() : img(ICON[o.feature] || ICON.star), FEATURE_NAME[o.feature]);
+        paintRays();
+        const steps = Array.from({ length: p.to - p.from + 1 }, (_, i) => p.from + i), column = document.createElement('span');
+        for (const n of steps.length > 5 ? [p.from, ...steps.slice(-3)] : steps) { const b = document.createElement('b'); b.textContent = n; column.append(b); }
+        column.style.setProperty('--to', `${(1 - column.children.length) * 64}px`);
+        num.replaceChildren(column);
+        num.setAttribute('aria-label', `Level ${p.to}`);
+        num.classList.toggle('long', p.to > 99);
+        $('lu-star').querySelectorAll('i').forEach(i => i.remove());
+        for (let k = 0; k < 14; k++) {
+            const i = document.createElement('i'), a = (k + Math.random() * 0.7) / 14 * Math.PI * 2, r = 120 + Math.random() * 70;
+            i.style.cssText = `--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;--k:${(0.7 + Math.random() * 0.8).toFixed(2)}`;
+            $('lu-star').append(i);
         }
-        $('lu-lucky').textContent = p.lucky ? `Lucky bonus! +${p.lucky} Zap${p.lucky > 1 ? 's' : ''}` : '';
+        $('lu-rank').textContent = p.title ? `New title: ${p.title}` : titleFor(p.to);
+        $('lu-rank').classList.toggle('new', !!p.title);
+        // what it brought, and where each thing goes: the boosters beside the jar (on the menu: to Play), what opened to its place on
+        // the menu (after a game: to Home). What the menu has not shown yet is a present still, here too.
+        list.innerHTML = '';
+        const booster = id => menuOpen ? $('menu-play') : $(id), onMenu = id => menuOpen ? $(id) : $('btn-go-home');
+        const chip = (icon, text, to, cls = '') => {
+            const s = document.createElement('span');
+            s.className = cls;
+            s.style.setProperty('--i', chips.length);
+            s.append(icon, text);
+            list.append(s);
+            chips.push({ s, icon, to: [].concat(to) });
+            return s;
+        };
+        const zaps = chip(img(ICON.zap), `×${p.zaps}`, booster('btn-zap'));
+        if (p.lucky) chip(img(ICON.zap), `+${p.lucky} lucky`, booster('btn-zap'), 'lucky');
+        const stars = p.stars && chip(img(ICON.star), `×${p.stars}`, booster('btn-star'));
+        const wrapped = p.opens.filter(o => o.feature && !byTheJar(o.feature) && !P.shown.includes(o.feature)).map(o => o.feature);
+        if (wrapped.length) chip(img(ICON.gift), `×${wrapped.length}`, menuOpen ? wrapped.map(f => $(PLACE[f])) : onMenu());
+        for (const o of p.opens) {
+            if (o.theme) chip(swatch(o.theme), `${o.theme.name} colours`, onMenu('tile-gems'), 'name');
+            else if (o.set) chip(img(MODES[o.set.id].sprites[11]), `New gems: ${o.set.name}`, onMenu('tile-gems'), 'name');
+            else if (!wrapped.includes(o.feature)) chip(featureIcon(o.feature), FEATURE_NAME[o.feature].replace(' booster', ''), byTheJar(o.feature) ? booster(PLACE[o.feature]) : onMenu(PLACE[o.feature]), 'name');
+        }
         const dbl = $('lu-double');
         dbl.style.display = inApp && Ads.rewardedReady() ? '' : 'none';
         dbl.disabled = false;
         dbl.textContent = '▶ Double';
         dbl.onclick = () => Ads.showRewarded(watched => {
-            if (!watched) return;
+            if (!watched || dbl.disabled) return;
             addZaps(p.zaps);
-            if (p.stars) addStars(p.stars);
+            zaps.lastChild.textContent = `×${p.zaps * 2}`;
+            if (p.stars) { addStars(p.stars); stars.lastChild.textContent = `×${p.stars * 2}`; }
             Sound.play('claim');
             dbl.disabled = true;
             dbl.textContent = 'Doubled!';
         });
-        $('lu-collect').onclick = () => { $('levelup').classList.remove('show'); Sound.play('claim'); if (then) then(); };
-        $('levelup').classList.add('show');
-        Sound.play('levelUp');
-        Haptics.play('maxMerge');
+        card.onclick = e => {   // a tap anywhere (but not one that was meant for what was there before the card)
+            if (e.target === dbl || performance.now() - shownAt < 300 || card.classList.contains('out')) return;
+            cardTimers.forEach(clearTimeout);
+            let n = 0;
+            for (const c of chips) for (const to of c.to) if (to) flyTo(c.icon, to, n++ * 45);
+            Sound.play('claim');
+            Haptics.play('tap');
+            card.classList.add('out');
+            cardTimers = [setTimeout(() => card.classList.remove('show', 'out'), 200)];
+            if (menuOpen) { updateMenu(); wrap(); openPresents(900); }
+            if (then) then();
+        };
+        cardTimers.forEach(clearTimeout);
+        card.classList.remove('out');
+        card.classList.add('show');
+        cardTimers = [setTimeout(() => { Sound.play('levelUp'); Haptics.play('maxMerge'); }, BURST - 30), ...chips.map((c, i) => setTimeout(() => Sound.play('fill', i), 860 + i * 110))];
     }
 
     // ---------- after a game: the one goal that is nearest to done ----------
@@ -254,6 +339,7 @@
     // a new game in the same page (game.js newGame): what is counted for one game starts again
     onGame('restart', () => {
         keepGoals();
+        loudUntil = 0;
         ['go-next', 'go-stars', 'go-boost', 'go-bonus', 'more-time', 'btn-go-home'].forEach(id => { $(id).style.display = 'none'; });
         if (RUSH) rushAgain();
         if (tut) { endTutorial(true); const no = gameNo; setTimeout(() => { if (no === gameNo) maybeTutorial(); }, 300); }   // (it was in the middle of it: from the start)
@@ -396,7 +482,6 @@
         updateMenu();
         if (pending && !menuOpen) showLevelCard();
     }
-    const claimable = () => featureOpen('quests') && (ensureQuests(), Q.list.some(s => questDone(s) && !s.claimed));
 
     // ---------- Gem Rush: 90 seconds, stars for the score ----------
     const RUSH_MS = 90000;
@@ -473,13 +558,16 @@
     const SESSION = `${GAME.id}.session`, MENU_NEXT = `${GAME.id}.menuNext`;
     let menuOpen = false;
     function openedCount() { return THEMES.filter(themeOpen).length + SKINS.filter((sk, i) => skinOpen(i)).length; }
+    // one of the row under Play: its name, and how it stands in two or three words (news: it is ready now, and says so brightly)
     function tile(id, feature, sub, news) {
-        const t = $(id);
-        const locked = feature && !featureOpen(feature);
+        const t = $(id), locked = feature && !featureOpen(feature);
         t.classList.toggle('locked', !!locked);
         t.classList.toggle('has-news', !locked && !!news);
-        t.querySelector('small').textContent = locked ? `Level ${FEATURES[feature]}` : sub;
+        t.querySelector('small').textContent = locked ? `Level ${FEATURES[feature]}` : news || sub;
     }
+    const swatch = t => { const i = document.createElement('i'); i.className = 'swatch'; i.style.background = `linear-gradient(${t.c[0]}, ${t.c[1]})`; return i; };
+    const featureIcon = f => f === 'rush' ? watch() : img(ICON[f] || ICON.star);
+    const openName = o => o.feature ? FEATURE_NAME[o.feature] : o.theme ? `${o.theme.name} colours` : `${o.set.name} gems`;
     // The app stays open for days. On another day than the one the page began on it begins anew behind the menu: the Daily
     // Challenge said "Done today" all day long, and a streak was lost by believing it.
     function newDay() {
@@ -491,67 +579,99 @@
     document.addEventListener('visibilitychange', () => { if (menuOpen && !document.hidden) updateMenu(); });
     function updateMenu() {
         newDay();
-        const n = P.level, lo = xpFor(n), hi = xpFor(n + 1);
+        const n = P.level, lo = xpFor(n), hi = xpFor(n + 1), last = n >= MAX_LEVEL;
         $('menu-level').textContent = n;
         $('menu-rank-name').textContent = titleFor(n);
-        const pct = n >= MAX_LEVEL ? 100 : Math.min(100, (P.xp - lo) / (hi - lo) * 100);
+        const pct = last ? 100 : Math.min(100, (P.xp - lo) / (hi - lo) * 100);
         $('menu-xp-fill').style.width = pct + '%';
-        $('menu-xp-fill').parentNode.classList.toggle('near', pct >= 80 && n < MAX_LEVEL);
-        $('menu-xp-text').textContent = n >= MAX_LEVEL ? 'Max level' : `${fmt(P.xp - lo)} / ${fmt(hi - lo)} XP`;
+        $('menu-xp-fill').parentNode.classList.toggle('near', pct >= 80 && !last);
+        $('menu-xp-text').textContent = last ? 'Max level' : `${short(P.xp - lo)} / ${short(hi - lo)} XP`;
+        // at the end of the bar: what the next level brings
+        const next = last ? null : rewardsFor(n + 1), o = next && next.opens[0];
+        $('menu-next').style.display = next ? '' : 'none';
+        if (next) $('menu-next').replaceChildren(!o ? img(ICON.zap) : o.feature ? featureIcon(o.feature) : o.theme ? swatch(o.theme) : img(MODES[o.set.id].sprites[11]));
         let best = 0, rushBest = 0;
         try { best = parseInt(localStorage.getItem(SET_BEST), 10) || 0; rushBest = parseInt(localStorage.getItem(`${GAME.id}.best.rush`), 10) || 0; } catch (e) {}
+        $('menu-best').style.display = best ? '' : 'none';
         $('menu-best-val').textContent = fmt(best);
-        const daily = doneToday();
-        tile('tile-daily', 'daily', daily ? 'Done today ✓' : goalText(GOAL), !daily);
-        tile('tile-rush', 'rush', rushBest ? `Best ${fmt(rushBest)}` : '90 seconds', false);
-        $('tile-mine').style.display = GAME.mine ? '' : 'none';
-        if (GAME.mine) tile('tile-mine', 'mine', Mine.tileText(), Mine.hasNews());
+        $('menu-play-sub').textContent = score > 0 && !isGameOver ? `Your game: ${fmt(score)}` : '';
+        fillMenuGoal();
         ensureQuests();
-        tile('tile-quests', 'quests', `New in ${timeLeft(periodEnds(Q.period) - Date.now())}`, claimable());
-        tile('tile-gems', null, 'Gems & colours', openedCount() > P.seen);
-        // what opens next (anticipation): a feature or a jar colour, with its level
-        const nextF = Object.entries(FEATURES).filter(([, l]) => l > n).sort((a, c) => a[1] - c[1])[0];
-        const nextT = THEMES.filter(t => t.level > n).sort((a, c) => a.level - c.level)[0];
-        const nextS = SKINS.filter(sk => sk.level > n).sort((a, c) => a.level - c.level)[0];   // (a gem set that opens with a level)
-        const box = $('menu-next');
-        box.innerHTML = '';
-        if (nextS && (!nextF || nextS.level <= nextF[1]) && (!nextT || nextS.level <= nextT.level)) {
-            box.append(img(MODES[nextS.id].sprites[11]), `${nextS.name} gems at Level ${nextS.level}`);
-        } else if (nextF && (!nextT || nextF[1] <= nextT.level)) {
-            box.append(nextF[0] === 'rush' ? watch() : img(ICON[nextF[0]] || ICON.star), `${FEATURE_NAME[nextF[0]]} at Level ${nextF[1]}`);
-        } else if (nextT) {
-            const sw = document.createElement('i');
-            sw.className = 'swatch';
-            sw.style.background = `linear-gradient(${nextT.c[0]}, ${nextT.c[1]})`;
-            box.append(sw, `${nextT.name} colours at Level ${nextT.level}`);
-        }
-        box.style.display = box.childNodes.length ? '' : 'none';
+        const claims = featureOpen('quests') ? Q.list.filter(s => questDone(s) && !s.claimed).length : 0;
+        tile('tile-daily', 'daily', 'Done ✓', doneToday() ? '' : 'Ready');
+        tile('tile-rush', 'rush', rushBest ? fmt(rushBest) : '90 sec');
+        $('tile-mine').style.display = GAME.mine ? '' : 'none';
+        if (GAME.mine) tile('tile-mine', 'mine', Mine.tileText().split(' · ')[0], Mine.hasNews() ? Mine.tileText().split(' · ')[0] : '');
+        tile('tile-quests', 'quests', timeLeft(periodEnds(Q.period) - Date.now()), claims ? `${claims} to claim` : '');
+        tile('tile-gems', null, `${SKINS.filter((sk, i) => skinOpen(i)).length} of ${SKINS.length}`, openedCount() > P.seen ? 'New' : '');
         boostUI();
         if (window.Bonus) Bonus.refresh();   // the Lucky Wheel and the Daily Gift (bonus.js)
     }
-    function floaters() {
-        const box = $('menu-floaters');
-        box.innerHTML = '';
-        const spots = [[6, 12], [78, 8], [86, 30], [3, 40], [88, 47], [8, 91], [78, 93]];   // % positions, clear of the buttons
-        spots.forEach(([x, y], i) => {
-            const g = img(SPRITES[(i * 3 + 1) % SPRITES.length]);
-            const size = 34 + (i % 3) * 21;
-            g.style.cssText = `left:${x}%;top:${y}%;width:${size}px;height:${size}px;--dur:${6 + (i % 4) * 1.618}s;animation-delay:-${i * 1.3}s`;
-            box.append(g);
-        });
+    // the one next thing to do: a reward that waits, or else the goal that the end of a game shows too
+    let menuGoal = null;
+    function fillMenuGoal() {
+        const g = menuGoal = goals().find(g => g.claim) || nearestGoal(), box = $('menu-goal');
+        box.style.display = g ? '' : 'none';
+        if (!g) return;
+        $('menu-goal-icon').replaceChildren(...g.icon());
+        $('menu-goal-text').textContent = g.text;
+        $('menu-goal-left').textContent = g.claim ? 'Claim' : g.need >= 1000 ? `${count(g.need - g.have)} to go` : `${fmt(g.have)}/${fmt(g.need)}`;
+        $('menu-goal-fill').style.width = Math.min(100, g.have / g.need * 100) + '%';
+        box.classList.toggle('done', !!g.claim);
     }
+    // a tap on the level: what comes with the next one, and what opens after that
+    function nextWords() {
+        const n = P.level, r = n >= MAX_LEVEL ? null : rewardsFor(n + 1);
+        if (!r) return 'The highest level there is';
+        const now = [`+${r.zaps} Zap${r.zaps > 1 ? 's' : ''}`, r.stars ? `+${r.stars} Star` : '', ...r.opens.map(openName)].filter(Boolean).join(', ');
+        if (r.opens.length) return `Level ${n + 1}: ${now}`;
+        for (let k = n + 2; k <= MAX_LEVEL; k++) { const o = rewardsFor(k).opens[0]; if (o) return `Level ${n + 1}: ${now}. Level ${k}: ${openName(o)}`; }
+        return `Level ${n + 1}: ${now}`;
+    }
+    // The gems of the set in use: its biggest in a heap behind Play, each with its own little life, and a few that float by, near and far.
+    // (Placed once when the menu opens or the page changes its size; from there on it is CSS that moves them.)
+    function gemsOnMenu() {
+        const heap = $('menu-heap'), sky = $('menu-floaters'), w = heap.clientWidth, h = heap.clientHeight, W = sky.clientWidth, H = sky.clientHeight;
+        const put = (box, tier, x, y, size, css) => {
+            const g = document.createElement('span');
+            g.style.cssText = `left:${Math.round(x - size / 2)}px;top:${Math.round(y - size / 2)}px;width:${Math.round(size)}px;height:${Math.round(size)}px;${css}`;
+            g.append(img(SPRITES[Math.min(SPRITES.length - 1, tier)]));
+            box.append(g);
+        };
+        heap.innerHTML = sky.innerHTML = '';
+        const u = Math.min(h, w * 0.56, 240);   // (how high the heap is)
+        if (u > 54) [[9, -0.62, 0.52, 0.62], [8, 0.62, 0.54, 0.6], [10, -0.34, 0.4, 0.78], [11, 0.3, 0.38, 0.84], [7, -0.96, 0.8, 0.46], [6, 0.95, 0.82, 0.44], [5, -0.02, 0.78, 0.5]].forEach(([tier, x, y, size], i) =>
+            put(heap, tier, w / 2 + x * u, h - u + y * u + 6, size * u, `--dur:${2.4 + i * 0.37}s;--turn:${i % 2 ? 3 : -3}deg;animation-delay:${-i * 0.7}s`));
+        // [level, x, y (% of the page), size, how clear]: the far ones small and pale, the near ones big and half outside (where there is room)
+        [[2, 12, 18, 26, 0.5], [4, 89, 21, 32, 0.55], [1, 24, 36, 22, 0.45], [3, 78, 33, 26, 0.5], ...(H > 700 ? [[6, 0, 28, 84, 0.95], [9, 101, 39, 92, 0.95]] : [])].forEach(([tier, x, y, size, a], i) =>
+            put(sky, tier, x / 100 * Math.min(W, 620) + Math.max(0, W - 620) / 2, y / 100 * H, size, `opacity:${a};--dur:${5 + i * 0.9}s;animation-delay:${-i * 1.3}s`));
+    }
+    const page = document.documentElement;
+    let leaving = 0;
     function openMenu() {
         menuOpen = true;
         Runner.stop(runner);
+        clearTimeout(leaving);
+        const menu = $('menu');
+        menu.classList.remove('out', 'in');
+        menu.style.display = 'flex';
+        page.classList.add('menu-on');
+        void menu.offsetWidth;
+        menu.classList.add('in');
         updateMenu();
-        floaters();
-        $('menu').style.display = 'flex';
-        if (pending) setTimeout(() => { if (menuOpen) showLevelCard(); }, 500);
-        if (window.Bonus) Bonus.onMenuOpen();   // today's gift, if it hasn't been collected
+        wrap();
+        gemsOnMenu();
+        if (pending) setTimeout(() => { if (menuOpen) showLevelCard(); }, 400);
+        openPresents(700);
     }
     function closeMenu() {
         menuOpen = false;
-        $('menu').style.display = 'none';
+        clearTimeout(presenting);
+        const menu = $('menu');
+        menu.classList.remove('in');
+        menu.classList.add('out');
+        page.classList.remove('menu-on');
+        leaving = setTimeout(() => { menu.style.display = 'none'; menu.classList.remove('out'); }, 200);   // (the game is there at once, and takes the finger)
         Runner.run(runner, engine);
     }
     function lockedTap(feature) {
@@ -560,26 +680,84 @@
         return true;
     }
     // the board's message bubble is behind the menu; show menu messages on the menu itself
-    function showToastMenu(text) {
-        let t = $('menu-toast');
-        if (!t) { t = document.createElement('div'); t.id = 'menu-toast'; t.style.cssText = 'position:absolute;left:50%;bottom:13%;transform:translateX(-50%);z-index:2;padding:8px 18px;border-radius:18px;background:rgba(20,12,50,.85);font-weight:800;font-size:14px;white-space:nowrap;opacity:0;transition:opacity .25s'; $('menu').append(t); }
+    function showToastMenu(text, ms = 2200) {
+        const t = $('menu-toast');
         t.textContent = text;
-        t.style.opacity = 1;
+        $('menu').classList.add('says');   // (the goal makes room for it)
         clearTimeout(showToastMenu.timer);
-        showToastMenu.timer = setTimeout(() => { t.style.opacity = 0; }, 2000);
+        showToastMenu.timer = setTimeout(() => $('menu').classList.remove('says'), ms);
     }
+
+    // ---------- presents ----------
+    // What opens with a level is a present that unwraps in the place where it will be from now on: on the menu (the modes, the
+    // gift, the wheel) or beside the jar (Undo, Star). One at a time, each once: P.shown keeps which. For a player from before
+    // there were presents all that is open has been shown.
+    const PLACE = { daily: 'tile-daily', mine: 'tile-mine', gift: 'side-gift', quests: 'tile-quests', wheel: 'side-wheel', rush: 'tile-rush', undo: 'btn-undo', star: 'btn-star' };
+    const SAYS = { daily: 'a new goal every day', mine: 'dig down, stage by stage', gift: 'one is waiting every day', quests: 'small jobs, good rewards', wheel: 'one free spin a day', rush: '90 seconds, no time to think',
+        undo: 'it takes back your last drop', star: 'it lifts a gem one level' };
+    if (!Array.isArray(P.shown)) P.shown = P.tutorial || P.level > 1 ? Object.keys(FEATURES).filter(featureOpen) : [];
+    const byTheJar = f => PLACE[f].startsWith('btn');
+    const presents = jar => Object.keys(FEATURES).filter(f => featureOpen(f) && byTheJar(f) === !!jar && !P.shown.includes(f)).sort((x, y) => FEATURES[x] - FEATURES[y]);
+    let presenting = 0;
+    const wrap = () => {
+        for (const f of Object.keys(PLACE)) $(PLACE[f]).classList.toggle('wrapped', featureOpen(f) && !P.shown.includes(f));
+        $('btn-go-home').classList.toggle('has-present', !!GAME.menu && presents().length > 0);   // (the end panel's button to the menu says that some wait there)
+    };
+    const covered = () => !!document.querySelector('.overlay.show') || $('mine-map').style.display === 'flex';
+    function unwrapOne(f) {
+        const e = $(PLACE[f]);
+        P.shown.push(f);
+        saveProfile();
+        wrap();
+        e.classList.remove('unwrapped');
+        void e.offsetWidth;
+        e.classList.add('unwrapped');
+        setTimeout(() => e.classList.remove('unwrapped'), 700);
+        (byTheJar(f) ? showToast : showToastMenu)(`${FEATURE_NAME[f].replace(' booster', '')}: ${SAYS[f]}`);
+        Sound.play('claim');
+        Haptics.play('praise', 1);
+    }
+    function openPresents(ms) {      // one after the other, once no panel is up
+        clearTimeout(presenting);
+        if (presents().length) presenting = setTimeout(() => {
+            if (!menuOpen) return;
+            const f = !covered() && presents()[0];
+            if (f) unwrapOne(f);
+            openPresents(f ? 1700 : 500);
+        }, ms);
+    }
+    function wrappedTap(f) {         // a tap on a present opens it at once
+        if (!$(PLACE[f]).classList.contains('wrapped')) return false;
+        unwrapOne(f);
+        openPresents(1700);
+        return true;
+    }
+    // What the game has to say beside the jar, one thing a drop, and only when nothing else is being said (a drop may bring the
+    // Rainbow gem with its own words): the line, when the pile first comes near it; a booster that has opened.
+    onGame('drop', () => setTimeout(() => {
+        if (tut || isGameOver || menuOpen || !quiet()) return;
+        const line = P.line && !FLOAT && !SWIRL && nearLine(), present = presents(true)[0];
+        if (line || present) loud(2400);
+        if (line) teachLine();
+        else if (present) unwrapOne(present);
+    }, 300));
+
     function initMenu() {
-        $('menu-play').onclick = () => { Sound.unlock(); Sound.play('tap'); closeMenu(); maybeTutorial(); };
-        $('menu-settings').onclick = () => { Sound.play('tap'); settings.classList.add('show'); };
-        $('tile-daily').onclick = () => { Sound.play('tap'); if (lockedTap('daily')) return; saveGame(); location.href = location.pathname + '?daily'; };
-        $('tile-rush').onclick = () => { Sound.play('tap'); if (lockedTap('rush')) return; saveGame(); location.href = location.pathname + '?rush'; };
-        $('tile-mine').onclick = () => { Sound.unlock(); Sound.play('tap'); if (lockedTap('mine')) return; Mine.openMap(); };
-        $('tile-quests').onclick = () => { Sound.play('tap'); if (lockedTap('quests')) return; renderQuests(); $('quests').classList.add('show'); };
-        $('tile-gems').onclick = () => { Sound.play('tap'); openCollection(true); };
+        const on = (id, f, go) => { $(id).onclick = () => { if (f && (wrappedTap(f) || lockedTap(f))) return; go(); }; };
+        on('menu-play', '', () => { closeMenu(); maybeTutorial(); });
+        on('menu-settings', '', () => settings.classList.add('show'));
+        on('tile-daily', 'daily', () => { saveGame(); goTo(location.pathname + '?daily'); });
+        on('tile-rush', 'rush', () => { saveGame(); goTo(location.pathname + '?rush'); });
+        on('tile-mine', 'mine', () => Mine.openMap());
+        on('tile-quests', 'quests', () => { renderQuests(); $('quests').classList.add('show'); });
+        on('tile-gems', '', () => openCollection(true));
+        on('menu-goal', '', () => { if (menuGoal && menuGoal.claim) { renderQuests(); $('quests').classList.add('show'); } else if (menuGoal && /^set/.test(menuGoal.id)) openCollection(true); else { closeMenu(); maybeTutorial(); } });
+        document.querySelector('.menu-profile').onclick = () => showToastMenu(nextWords(), 3200);
         $('btn-close-quests').onclick = () => { $('quests').classList.remove('show'); updateMenu(); if (overReady()) fillGoal(true); if (!menuOpen) Runner.run(runner, engine); };
         // the settings panel opened from the menu: keep the game paused behind the menu when it closes
         $('btn-close-settings').addEventListener('click', () => { if (menuOpen) Runner.stop(runner); });
-        $('menu-boost').onclick = () => { if (!boostOn()) { Sound.play('tap'); offerBoost(); } };
+        $('menu-boost').onclick = () => { if (!boostOn()) offerBoost(); };
+        window.addEventListener('resize', () => { if (menuOpen) gemsOnMenu(); });
         setInterval(() => { if (menuOpen) updateMenu(); if ($('quests').classList.contains('show')) $('quests-timer').textContent = `New quests in ${timeLeft(periodEnds(Q.period) - Date.now())}`; }, 30000);
     }
     goHome = () => {
@@ -629,70 +807,127 @@
                 P.theme = t.id;
                 saveProfile();
                 applyTheme(t.id);
-                Sound.play('tap');
                 renderThemes();
             };
             box.append(b);
         }
     }
 
-    // ---------- first-time tutorial ----------
-    let tut = 0;
-    const ring = $('tut-ring'), bubble = $('tut-bubble');
-    function tutShow(text, at, slide) {
-        $('tut-text').textContent = text;
-        bubble.style.display = 'block';
-        ring.style.display = at ? 'block' : 'none';
-        if (at) { ring.style.left = (at.x / GAME_WIDTH * 100) + '%'; ring.style.top = (at.y / GAME_HEIGHT * 100) + '%'; }
-        ring.classList.toggle('slide', !!slide);
+    // ---------- the first game: a lesson that is played ----------
+    // A new player begins in the jar, not on the menu, with the first gem in hand. The first gems come in a row made by hand,
+    // the same for every new player: it is a lesson (nothing after it is arranged). Three alike, then always the like of what
+    // has just been made, twice over, so that a player who drops each gem on its like sees the first Fever after some twenty
+    // seconds (tried on simulated players: 9 in 10 of those). The hints are a hand, a ring on the gem to aim at and a few
+    // words. One at a time, never while one of the game's own messages is up, gone when the gem is let go, and fewer and
+    // fewer: after the first gems the ring only comes to a player who takes long.
+    // As long as the lesson lasts (`tut` > 0) the missions wait (missions.js), so nothing else asks for attention.
+    const LESSON = [1, 1, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5].map(n => n - 1), HELP = 7;   // (the ring is there at once for so many drops)
+    let tut = 0;                // 1: hold and let go, 2: two alike, 3: merges in a row, 4: the player knows it (0: no lesson)
+    let tutDrops = 0, tutNext = 0, target = null, follow = 0;
+    const words = $('lesson'), ring = $('tut-ring'), show = $('tut-show'), logo = $('tut-logo'), skip = $('tut-skip');
+    const jarGems = () => Composite.allBodies(engine.world).filter(b => b.tier !== undefined && !b.isMerging);
+    const like = () => rainbow.now ? null : jarGems().filter(b => b.tier === currentTier && !b.isDropping).sort((a, c) => a.position.y - c.position.y)[0] || null;
+    function aimAt(gem) {       // the ring, on a gem of the jar (it goes with it if it rolls)
+        target = gem;
+        clearInterval(follow);
+        ring.classList.toggle('on', !!gem);
+        if (!gem) return;
+        const at = () => {
+            if (!target || target.isMerging || target.gone) { aimAt(null); return; }
+            ring.style.left = target.position.x / GAME_WIDTH * 100 + '%';
+            ring.style.top = target.position.y / GAME_HEIGHT * 100 + '%';
+        };
+        ring.style.setProperty('--r', `${(TIERS[gem.tier] + 7) * board.clientWidth / GAME_WIDTH}px`);
+        at();
+        follow = setInterval(at, 60);
     }
-    function sameGemSpot() {
-        const g = Composite.allBodies(engine.world).filter(b => b.tier === currentTier && !b.isDropping).sort((a, c) => a.bounds.min.y - c.bounds.min.y)[0];
-        return g ? { x: g.position.x, y: Math.max(60, g.bounds.min.y - 34) } : { x: 225, y: 420 };
+    function hint(text, gem) {
+        aimAt(gem || null);
+        if (text && toastUp) text = '';
+        if (text) words.textContent = text;
+        words.classList.toggle('on', !!text);
     }
+    function showHow(on) {      // the hand: it presses, slides, lets go, to one side and then to the other
+        show.style.display = on ? '' : 'none';
+        if (!on) return;
+        const k = board.clientWidth / GAME_WIDTH, r = TIERS[currentTier], ghost = $('tut-ghost');
+        ghost.src = SPRITES[currentTier];
+        ghost.style.cssText = `width:${2 * r * k}px;margin-left:${-r * k}px;top:${(spawnY(currentTier) - r) * k}px`;
+        show.style.setProperty('--go', `${125 * k}px`);
+        show.style.setProperty('--fall', `${(GAME_HEIGHT - r - spawnY(currentTier)) * k}px`);
+        $('tut-hand').onanimationiteration = () => show.style.setProperty('--side', show.style.getPropertyValue('--side') === '-1' ? '1' : '-1');
+    }
+    function nextHint() {       // the gem that was let go has landed, and what came of it is seen
+        if (!tut || isGameOver) return;
+        const hot = fever > 0 || combo >= FEVER.every - 3;
+        if (tutDrops >= LESSON.length && (!hot || tutDrops > LESSON.length + 12)) { endTutorial(); return; }
+        const gem = like();
+        if (!gem) return;
+        if (tut === 2) hint('Two alike make a better one', gem);
+        else if (tut === 3) hint('Merges in a row pay more', gem);
+        else if (tutDrops < HELP) hint('', gem);
+        else tutNext = setTimeout(() => hint('', like()), 2400);   // (it takes a while: where would it go?)
+    }
+    const hintIn = ms => { clearTimeout(tutNext); tutNext = setTimeout(nextHint, ms); };
     function maybeTutorial() {
-        if (P.tutorial || DAILY || RUSH || MINE) return;
-        if (Composite.allBodies(engine.world).some(b => b.tier !== undefined) || score > 0) { P.tutorial = true; saveProfile(); return; }   // a returning player
+        if (P.tutorial || DAILY || RUSH || MINE || isGameOver) return;
+        if (jarGems().length || score > 0 || P.level > 1) { P.tutorial = true; saveProfile(); return; }   // somebody who knows the game
         tut = 1;
-        currentTier = 0;
-        nextTier = 1;
-        updateUI();
-        tutShow('Hold anywhere on the jar to pick up the gem', { x: 225, y: 420 });
+        tutDrops = 0;
+        if (!SET_HINT) {        // (a set with a rule of its own begins with its own hint, and its own gems)
+            [currentTier, nextTier] = LESSON;
+            dropRow = [...LESSON.slice(2), randomDropTier()];   // (and one that is drawn, so that the row is over before a Rainbow gem may come)
+            updateUI();
+        }
+        skip.style.display = '';
+        hint('Slide, then let go');
+        showHow(true);
     }
     function endTutorial(again) {   // (again: only put away, it will come again)
+        clearTimeout(tutNext);
         tut = 0;
-        if (again !== true) { P.tutorial = true; saveProfile(); }
-        ring.style.display = bubble.style.display = 'none';
-        document.querySelector('.danger-line').classList.remove('highlight');
+        dropRow = [];
+        if (again !== true) { P.tutorial = true; P.line = true; saveProfile(); }
+        hint('');
+        showHow(false);
+        logo.classList.add('off');
+        skip.style.display = 'none';
+    }
+    // The line is taught when it matters: the first time the pile comes near it (P.line: this player still has to hear it)
+    const nearLine = () => jarGems().some(b => !b.isDropping && b.position.y - b.currentRadius < DANGER_Y + 120);
+    function teachLine() {
+        P.line = false;
+        saveProfile();
+        const line = document.querySelector('.danger-line');
+        line.classList.add('highlight');
+        setTimeout(() => line.classList.remove('highlight'), 3200);
+        showToast('Keep the gems under this line');
     }
     function initTutorial() {
-        $('tut-skip').onclick = endTutorial;
-        onGame('pickup', () => { if (tut === 1) { tut = 2; tutShow('Slide to aim, then let go to drop it', { x: 225, y: 420 }, true); } });
-        onGame('drop', (tier) => {
-            if (tut === 2 || tut === 3) {
-                tut = 3;
-                // the next gem is the same kind, so it can merge with the one on the board
-                setTimeout(() => {
-                    if (tut !== 3) return;
-                    rainbow.now = false;   // (nor a Rainbow gem, which joins any)
-                    currentTier = tier;
-                    updateUI();
-                    tutShow('Two of the same gem merge into a better one. Drop it on its twin!', sameGemSpot());
-                }, 650);
-            }
+        skip.onclick = () => endTutorial();
+        // (a message of the game goes first: ours steps aside)
+        toastEl.addEventListener('animationstart', () => { toastUp = true; words.classList.remove('on'); });
+        for (const e of ['animationend', 'animationcancel']) toastEl.addEventListener(e, () => { toastUp = false; });
+        onGame('pickup', () => {
+            if (!tut) return;
+            clearTimeout(tutNext);
+            if (tut > 1) return;
+            logo.classList.add('off');
+            hint('');
+            showHow(false);
+            tutNext = setTimeout(() => { if (tut === 1 && holding !== null) hint('Now let go'); }, 1300);
         });
-        onGame('merge', () => {
-            if (tut !== 3) return;
-            tut = 4;
-            tutShow('Merges in a row make combos and big points!');
-            setTimeout(() => {
-                if (tut !== 4) return;
-                tut = 5;
-                document.querySelector('.danger-line').classList.add('highlight');
-                tutShow('Keep the gems under this line, or the jar fills up!');
-                setTimeout(() => { if (tut === 5) { endTutorial(); showToast("You're ready. Have fun!"); } }, 3800);
-            }, 3200);
+        onGame('drop', () => {
+            if (!tut) return;
+            hint('');
+            tut = Math.max(2, tut);
+            tutDrops++;
+            hintIn(1500);
         });
+        onGame('land', () => { if (tut > 1) hintIn(160); });
+        onGame('merge', () => { if (tut > 1) { hint(''); tut = Math.min(4, tut + 1); hintIn(420); } });
+        onGame('fever', on => { if (tut && !on) hintIn(900); });
+        onGame('gameOver', () => { if (tut) endTutorial(); });
     }
 
     // ---------- listening to the game ----------
@@ -727,12 +962,25 @@
         saveProfile();
     });
 
+    // ---------- every button and panel ----------
+    // Each button answers in the same way: it dips (CSS), ticks, and is felt in the finger. (The settings do that on their own, game.js.)
+    document.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('button, a.pill');
+        if (!b || b.closest('#settings')) return;
+        Sound.unlock();
+        Sound.play('tap');
+        Haptics.play('tap');
+    }, true);
+    // A tap beside a panel closes it: nothing is lost by it (the settings, the missions and a stage's card do that already)
+    for (const id of ['quests', 'wheel', 'gift', 'collection']) $(id).addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.querySelector('.btn-close').click(); });
+
     // ---------- start ----------
     if (P.seen < 0) { P.seen = openedCount(); saveProfile(); }   // a new player: nothing new to see yet
     applyTheme(themeOpen(THEMES.find(t => t.id === P.theme) || THEMES[0]) ? P.theme : 'default');
     if (levelOf(P.xp) > P.level) addXP(0.0001);   // catch up on levels from an older save
     setStarOpen(featureOpen('star'));
     setUndoOpen(featureOpen('undo'));
+    wrap();
     $('btn-go-boost').onclick = () => offerBoost();
     setInterval(boostUI, 1000);
     boostUI();
@@ -749,12 +997,12 @@
     }
     // the Collection from the settings also shows the jar colours
     $('btn-gems').addEventListener('click', () => { renderThemes(); P.seen = openedCount(); saveProfile(); });
-    $('go-next').onclick = () => { if (overReady() && $('go-next').classList.contains('done')) { Sound.play('tap'); renderQuests(); $('quests').classList.add('show'); } };
+    $('go-next').onclick = () => { if (overReady() && $('go-next').classList.contains('done')) { renderQuests(); $('quests').classList.add('show'); } };
     initTutorial();
     if (RUSH) initRush();
     else if (!DAILY && !MINE) {
         $('lvl-chip').style.display = '';
-        $('lvl-chip').onclick = () => { if (ending) return; Sound.play('tap'); goHome(); };   // (not in the finale: the panel after the game would come over the menu)
+        $('lvl-chip').onclick = () => { if (!ending) goHome(); };   // (not in the finale: the panel after the game would come over the menu)
         updateChip();
     }
     let showMenu = false;
@@ -764,12 +1012,17 @@
         sessionStorage.removeItem(MENU_NEXT);
     } catch (e) {}
     keepGoals();
-    if (showMenu) openMenu();
-    else if (!DAILY && !RUSH && !MINE) setTimeout(maybeTutorial, 300);
+    // the very first time there is nothing to choose yet: straight into the jar, with the game's name over it until the first touch
+    const brandNew = !P.tutorial && P.level === 1 && !P.xp && !bestScore && !score && !jarGems().length;
+    if (showMenu && !brandNew) { openMenu(); window.addEventListener('DOMContentLoaded', () => { if (menuOpen) updateMenu(); }); }   // (again: the missions are in a later file)
+    else {
+        maybeTutorial();
+        if (tut && brandNew) logo.style.display = '';
+    }
 
     // for tests, the console and the Gem Mine (mine.js)
     window.Meta = { P, xpFor, levelOf, addXP, openMenu, renderQuests, get quests() { ensureQuests(); return Q; }, rushStarsFor, THEMES, applyTheme,
-        refreshMenu: () => updateMenu(), featureOpen, FEATURES, ICON, showLevelCard, showToastMenu, timeLeft,
+        refreshMenu: () => { updateMenu(); wrap(); if (menuOpen) openPresents(500); }, unwrap: wrappedTap, featureOpen, FEATURES, ICON, showLevelCard, showToastMenu, timeLeft,
         boostOn, boostLeft, startBoost,
-        get tutorialStep() { return tut; }, get rushLeft() { return rushLeft; }, set rushLeft(v) { rushLeft = v; }, get menuOpen() { return menuOpen; } };
+        get tutorialStep() { return tut; }, get loud() { return performance.now() < loudUntil; }, get rushLeft() { return rushLeft; }, set rushLeft(v) { rushLeft = v; }, get menuOpen() { return menuOpen; } };
 })();

@@ -138,7 +138,6 @@
     }
     function openWheel() {
         if (!featureOpen('wheel') || anotherPanelOpen('wheel')) return;
-        Sound.play('tap');
         if (!spinning) { drawWheel(); $('wheel-result').innerHTML = ''; }
         renderWheel();
         $('wheel').classList.add('show');
@@ -151,7 +150,7 @@
     }
 
     // ---------- the Daily Gift ----------
-    const GIFT_KEY = `${GAME.id}.gift`, GIFT_SHOWN = `${GAME.id}.giftShown`;
+    const GIFT_KEY = `${GAME.id}.gift`;
     const gifts = () => {
         const star = featureOpen('star'), undo = featureOpen('undo');
         return [{ zaps: 1 }, { xp: 3000 }, { zaps: 2 }, star ? { stars: 1 } : { zaps: 2 }, { xp: 8000 },
@@ -227,27 +226,9 @@
     }
     function openGift() {
         if (!featureOpen('gift') || anotherPanelOpen('gift')) return;
-        Sound.play('tap');
         renderGift();
         $('gift').classList.add('show');
     }
-    // on the home menu: today's gift opens by itself, once a day (after the level-up card, if there is one)
-    let popTimer = 0, shown = null;
-    function onMenuOpen() {
-        clearTimeout(popTimer);
-        try { shown = sessionStorage.getItem(GIFT_SHOWN) || shown; } catch (e) {}
-        const today = localDate(0);
-        if (shown === today) return;
-        const attempt = left => {
-            if (!Meta.menuOpen || !featureOpen('gift') || giftToday().claimed) return;
-            if (document.querySelector('.overlay.show')) { if (left > 0) popTimer = setTimeout(() => attempt(left - 1), 600); return; }
-            shown = today;
-            try { sessionStorage.setItem(GIFT_SHOWN, today); } catch (e) {}
-            openGift();
-        };
-        popTimer = setTimeout(() => attempt(60), 800);
-    }
-
     // ---------- on the menu and after a game ----------
     function refresh() {
         const w = $('side-wheel'), g = $('side-gift');
@@ -275,8 +256,8 @@
         b.style.display = show ? '' : 'none';
     }
 
-    $('side-wheel').onclick = openWheel;
-    $('side-gift').onclick = openGift;
+    $('side-wheel').onclick = () => { if (!Meta.unwrap('wheel')) openWheel(); };
+    $('side-gift').onclick = () => { if (!Meta.unwrap('gift')) openGift(); };
     $('btn-spin').onclick = () => {
         if (spinning) return;
         const st = wheelState();
@@ -297,8 +278,7 @@
     }, 1500);
 
     // for meta.js, tests and the console
-    window.Bonus = { refresh, onMenuOpen, onGameOver, openWheel, openGift, wheelState, giftToday, pickSlice, wheelSlices, gifts,
+    window.Bonus = { refresh, onGameOver, openWheel, openGift, wheelState, giftToday, pickSlice, wheelSlices, gifts,
         get spinning() { return spinning; }, AD_SPINS };
     refresh();
-    if (Meta.menuOpen) onMenuOpen();
 })();

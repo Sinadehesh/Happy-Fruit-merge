@@ -492,6 +492,10 @@ const RAINBOW = GAME.rainbow && !MINE && !BLOCKS ? {
 const rainbow = { now: false, next: false };   // is the gem in hand one, and the next? (the first two gems of a game are plain)
 const rollRainbow = () => !!RAINBOW && RAINBOW.odds > 0 && dropRandom() * RAINBOW.odds < 1;
 
+// The first gems of the very first game are a lesson (meta.js THE FIRST GAME): a row of levels made by hand, the same for
+// every new player. As long as it lasts the next gem comes from it, and no Rainbow gem comes in between.
+let dropRow = [];
+
 // Game state
 let isGameOver = false;
 let currentTier = randomDropTier();
@@ -544,6 +548,7 @@ if (SWIRL) {   // (the ring, in place of the line: index.html)
 }
 
 function randomDropTier() {
+    if (dropRow.length) return dropRow.shift();
     return Math.floor(dropRandom() * (SWIRL ? swirlDrops() : DROPS));
 }
 // a swirl set starts small (THE SWIRL): how many of the lowest levels are dropped at this point of the game
@@ -2115,7 +2120,7 @@ function mergeGems(bodyA, bodyB, at) {
 // nearest one. Its `tier` is only its size.
 function comeRainbow() {   // the next gem moves up into the hand, and another comes into the tray
     rainbow.now = rainbow.next;
-    rainbow.next = rollRainbow();
+    rainbow.next = !dropRow.length && rollRainbow();
     if (rainbow.next) { nextTier = RAINBOW.size; Sound.play('rainbow'); emitGame('rainbow', 'next'); }
     if (rainbow.now) { emitGame('rainbow', 'hand'); rainbowHint(); }
 }
@@ -3050,6 +3055,7 @@ function newGame() {
     }
     // the gems to come, drawn in the same order as when the page loads (the Daily Challenge, a stage: the same ones again)
     if (DAILY) dropRandom.setState(DAY_SEED); else if (MINE) dropRandom.setState(Mine.seed);
+    dropRow = [];
     currentTier = randomDropTier();
     nextTier = randomDropTier();
     afterTier = MINE ? randomDropTier() : 0;

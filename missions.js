@@ -127,6 +127,7 @@ const Missions = window.Missions = (() => {
 
     // Look at every mission: how far it is, and whether it is done. Then new ones, if that was the last of the three.
     function check() {
+        if (lesson()) return;
         const ticked = [];
         list.forEach((m, i) => {
             if (m.done) return;
@@ -211,11 +212,16 @@ const Missions = window.Missions = (() => {
     document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
     // ---------- listening to the game ----------
+    // the first game's lesson (meta.js): nothing counts yet, and when it is over the missions begin from there
+    let taught = false;
+    const lesson = () => !!window.Meta && Meta.tutorialStep > 0;
     onGame('drop', () => {
+        if (lesson()) { taught = true; return; }
         back = { G: { ...G }, list: list.map(m => [m, m.have, m.from]) };
         fresh = true;
     });
     onGame('merge', tier => {
+        if (lesson()) return;
         landings();
         if (!G.chain++) G.row++;
         for (const m of list) {
@@ -226,7 +232,7 @@ const Missions = window.Missions = (() => {
         check();
     });
     // (a Fever that comes back with a saved game or a drop taken back is not a new one: only a new one is whole)
-    onGame('fever', on => { if (on && fever === FEVER.steps) { G.fevers++; check(); } });
+    onGame('fever', on => { if (on && fever === FEVER.steps && !lesson()) { G.fevers++; check(); } });
     onGame('rainbow', what => { if (what === 'merge') { count('rainbow'); } });
     // (hud.js sends it with how far the time over the line had run, 0 to 1: a gem that only trembles there is no save)
     onGame('saved', (k = 1) => { if (k < 0.5) return; sawSaved = true; count('saved'); });
@@ -457,9 +463,10 @@ const Missions = window.Missions = (() => {
         // a game begins once it has run for a moment, and after the first game's lesson
         function beat() {
             if (hello.go && holding !== null) hello.go();
-            if (ready || ++steps < 40 || (window.Meta && Meta.tutorialStep > 0)) return;
+            if (ready || ++steps < 40 || lesson() || (window.Meta && Meta.loud)) return;
+            if (taught) { taught = false; list.forEach(m => { if (!m.done) fromHere(m); }); }
             ready = true;
-            const waiting = jobs;   // (done during the lesson: shown after the hello)
+            const waiting = jobs;   // (done before the hello: shown after it)
             jobs = [];
             hello();
             jobs.push(...waiting);

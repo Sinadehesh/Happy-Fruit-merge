@@ -218,7 +218,7 @@ const Book = window.Book = (() => {
     }
     const covered = () => !!document.querySelector('.overlay.show') || !!(window.Meta && Meta.menuOpen);
     const toastUp = () => !!toastEl.getAnimations && toastEl.getAnimations().some(a => a.playState === 'running');
-    const hushed = () => FX.speaks() || toastUp() || !!document.querySelector('#mission-card.mi-on, .mi-fly') || $('tut-bubble').style.display === 'block';
+    const hushed = () => FX.speaks() || toastUp() || !!document.querySelector('#mission-card.mi-on, .mi-fly, #lesson.on') || $('tut-bubble').style.display === 'block';
     const inJar = b => !b.isMerging && engine.world.bodies.includes(b);
     function say() {
         const { tier, wait } = moment, body = jar().filter(b => b.tier === tier && !b.rainbow).sort((a, b) => b.id - a.id)[0];

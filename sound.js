@@ -824,7 +824,7 @@ add('heart', 0.7, false, () => { const low = drive(1.8); [[0, 88, 0.95], [0.18, 
         },
         newBest() { say({ name: 'voice_new_highscore', level: 2, rank: 6, extra: when => { glitter(7, -26, when); glitter(5, -28, when + 1.7); } }); },
 
-        tap() { sample('tap', { gain: 0.36, rate: jitter(1, 0.02) }); },
+        tap() { if (!tooSoon('tap', 0.06)) sample('tap', { gain: 0.36, rate: jitter(1, 0.02) }); },   // (once, when a button and the page both ask for it)
         // levels, quests and Gem Rush (meta.js): soft fanfares and rising runs
         levelUp() {
             const { home, chord, tune } = harmony(0.4);

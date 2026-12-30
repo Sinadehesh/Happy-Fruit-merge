@@ -365,10 +365,7 @@
         #go-new { display: none; color: #e84393; font-weight: 800; margin-top: 4px; }
 
 
-        /* ---------- metagame (meta.js): levels, menu, quests, Gem Rush, tutorial ----------
-           Proportions follow the golden ratio (phi = 1.618): the menu is split 38.2 / 61.8 between the logo and
-           the actions, the Play button is 61.8% of the width, tiles are phi wide for 1 tall, and spacing and type
-           step through the Fibonacci numbers 8, 13, 21, 34, 55. */
+        /* ---------- metagame (meta.js): levels, quests, Gem Rush (the home menu: MENU AND FIRST MINUTES, below) ---------- */
         :root { --phi: 1.618; }
         .xp-bar { position: relative; display: block; height: 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.28); overflow: hidden; }
         .xp-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; background: linear-gradient(90deg, #ffd36b, #ff9f1c); transition: width 0.45s ease; }
@@ -379,8 +376,6 @@
         .lvl-star b { position: relative; top: 2px; font-size: 12px; font-weight: 800; color: #7a3a00; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5); }
         .lvl-star.big { width: 55px; height: 55px; }
         .lvl-star.big b { font-size: 17px; }
-        .lvl-star.huge { width: 89px; height: 89px; margin: 4px auto 2px; display: flex; }
-        .lvl-star.huge b { font-size: 26px; }
         #lvl-chip { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 6px; border: none; border-radius: 19px; background: rgba(255, 255, 255, 0.15); cursor: pointer; }
         #lvl-chip .xp-bar { width: 89px; }
         #lvl-chip.bump .lvl-star { animation: crown-bounce 0.6s ease; }
@@ -407,50 +402,7 @@
         #go-xp-hint { margin-top: 4px; font-size: 12px; font-weight: 700; color: #8a5a35; }
         #go-xp-hint b { color: #d6337a; }
 
-        /* the home menu */
-        #menu {
-            position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; overflow: hidden;
-            background: radial-gradient(ellipse at 50% 30%, rgba(255, 255, 255, 0.16), transparent 61.8%), linear-gradient(var(--bg-top), var(--bg-bottom));
-            padding: 13px 21px 21px; box-sizing: border-box; color: white;
-        }
-        #menu-floaters { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-        #menu-floaters img { position: absolute; opacity: 0.32; animation: float var(--dur, 8s) ease-in-out infinite alternate; filter: blur(0.3px); }
-        @keyframes float { from { transform: translateY(-13px) rotate(-8deg); } to { transform: translateY(13px) rotate(8deg); } }
-        .menu-top { position: relative; display: flex; justify-content: space-between; align-items: center; width: min(100%, 440px); margin: 0 auto; }
-        .menu-profile { display: flex; align-items: center; gap: 8px; }
-        .menu-rank { display: flex; flex-direction: column; gap: 4px; min-width: 144px; }
-        #menu-rank-name { font-weight: 800; font-size: 15px; }
-        .menu-rank .xp-bar { width: 144px; }
-        #menu-xp-text { font-size: 11px; font-weight: 600; color: var(--gear); }
-        #menu-settings { width: 42px; height: 42px; border: none; background: none; padding: 0; cursor: pointer; }
-        #menu-settings svg { width: 100%; height: 100%; }
-        .menu-hero { position: relative; flex: 0.382; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 0; }
-        #menu-logo { width: min(80%, 340px); filter: drop-shadow(0 8px 13px rgba(0, 0, 0, 0.3)); animation: logo-bob 3.2s ease-in-out infinite; }
-        @keyframes logo-bob { 50% { transform: translateY(-5px) rotate(-1deg); } }
-        #menu-best { display: flex; align-items: center; gap: 6px; color: var(--gold); font-weight: 800; font-size: 21px; }
-        #menu-best svg { width: 34px; height: 27px; }
-        .menu-actions { position: relative; flex: 0.618; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 21px; width: min(100%, 440px); margin: 0 auto; }
-        #menu-play { width: 61.8%; max-width: 300px; font-size: 26px; animation: play-breathe 2.6s ease-in-out infinite; }
         @keyframes play-breathe { 50% { transform: scale(1.045); } }
-        .menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; width: 100%; }
-        .menu-tile {
-            position: relative; aspect-ratio: 1.618; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-            border: none; border-radius: 21px; background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15);
-            color: white; font-family: 'Poppins', sans-serif; cursor: pointer; padding: 8px;
-        }
-        .menu-tile:active { transform: scale(0.96); }
-        .menu-tile img, .menu-tile .icon-watch { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.25)); }
-        .menu-tile b { font-size: 17px; font-weight: 800; line-height: 1.1; }
-        .menu-tile small { font-size: 11px; font-weight: 600; color: var(--gear); }
-        .menu-tile .dot { position: absolute; top: 8px; right: 10px; width: 13px; height: 13px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5); display: none; }
-        .menu-tile.has-news .dot { display: block; animation: crown-bounce 1.6s ease infinite; }
-        .menu-tile.locked { background: rgba(0, 0, 0, 0.18); }
-        .menu-tile.locked img, .menu-tile.locked .icon-watch { filter: grayscale(1) opacity(0.55); }
-        .menu-tile.locked b { opacity: 0.6; }
-        #menu-next { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 21px; background: rgba(0, 0, 0, 0.18); font-size: 13px; font-weight: 700; color: var(--gear); }
-        #menu-next img, #menu-next .icon-watch { width: 26px; height: 26px; object-fit: contain; }
-        #menu-next .swatch { width: 21px; height: 21px; border-radius: 6px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3); }
-
         /* quests */
         #quests-timer { margin: -6px 0 10px; font-size: 13px; font-weight: 700; color: #8a5a35; }
         .icon-flame { flex: none; width: 26px; height: 28px; } .icon-flame svg { display: block; width: 100%; height: 100%; }
@@ -468,14 +420,6 @@
         .quest-foot .pill + .pill { margin-left: 4px; }
 
         /* level up: above the game-over panel it follows */
-        #levelup { z-index: 220; }
-        #lu-word { width: 100%; margin-top: -8px; animation: logo-bob 2.4s ease-in-out infinite; }
-        #lu-rank { font-size: 16px; font-weight: 800; color: #d6337a; min-height: 20px; }
-        #lu-rewards { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin: 10px 0 4px; font-weight: 800; font-size: 16px; }
-        #lu-rewards span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-        #lu-rewards img { width: 30px; height: 30px; object-fit: contain; }
-        #lu-rewards .swatch { width: 26px; height: 26px; border-radius: 8px; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.2); }
-        #lu-lucky { min-height: 18px; font-size: 13px; font-weight: 800; color: #4e9a1e; }
 
         /* jar colours in the Collection */
         #collection .scroll { max-height: 66vh; overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
@@ -489,20 +433,12 @@
         .theme .need-chip { display: flex; align-items: center; gap: 2px; font-weight: 800; }
         .theme .need-chip img, .theme .need-chip svg { width: 16px; height: 16px; object-fit: contain; }
 
-        /* tutorial: a pulsing ring where to touch, and a bubble with the step */
-        #tut-ring {
-            position: absolute; z-index: 15; width: 55px; height: 55px; margin: -27px 0 0 -27px; border-radius: 50%; pointer-events: none; display: none;
-            border: 4px solid rgba(255, 255, 255, 0.9); box-shadow: 0 0 21px rgba(255, 230, 109, 0.8); animation: tut-pulse 1.1s ease-out infinite;
-        }
-        #tut-ring.slide { animation: tut-pulse 1.1s ease-out infinite, tut-slide 2.2s ease-in-out infinite; }
-        @keyframes tut-pulse { 0% { transform: scale(0.7); opacity: 1; } 100% { transform: scale(1.35); opacity: 0.2; } }
-        @keyframes tut-slide { 0%, 100% { translate: -89px 0; } 50% { translate: 89px 0; } }
+        /* a stage's tip (mine.js) */
         #tut-bubble {
             position: absolute; z-index: 15; left: 50%; top: 38%; transform: translateX(-50%); width: 82%; display: none;
             padding: 13px 13px 8px; border-radius: 21px; background: rgba(255, 248, 236, 0.96); color: #6b3d1e; text-align: center;
             font-weight: 800; font-size: 16px; line-height: 1.35; box-shadow: 0 8px 21px rgba(0, 0, 0, 0.3); pointer-events: none;
         }
-        #tut-skip { display: block; margin: 8px auto 0; border: none; background: none; color: #a8805f; font: 700 12px 'Poppins', sans-serif; text-decoration: underline; cursor: pointer; pointer-events: auto; }
         .danger-line.highlight { border-top-color: #ff4d6d; box-shadow: 0 0 13px #ff4d6d; animation: urgent 0.6s ease-in-out infinite alternate; }
 
         /* Undo, a third booster: alone it sits where the Star does; with the Star, beside it, and NEXT moves over */
@@ -533,33 +469,6 @@
         }
         #go-bonus img { width: 28px; height: 28px; object-fit: contain; }
 
-        /* the Lucky Wheel and the Daily Gift on the menu (bonus.js), on either side of Play */
-        .menu-playrow { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; }
-        .menu-playrow #menu-play { flex: none; }
-        .menu-side { position: relative; flex: 1 1 0; min-width: 0; max-width: 84px; display: flex; flex-direction: column; align-items: center; border: none; background: none; padding: 0; color: white; font-family: 'Poppins', sans-serif; cursor: pointer; visibility: hidden; }
-        .menu-side.open { visibility: visible; }
-        .menu-side:active { transform: scale(0.94); }
-        .menu-side img { width: min(100%, 58px); height: auto; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.3)); }
-        .menu-side small { margin-top: -3px; padding: 1px 6px; border-radius: 9px; background: rgba(0, 0, 0, 0.3); font-size: 11px; font-weight: 800; white-space: nowrap; }
-        .menu-side .dot { position: absolute; top: 0; right: 12%; width: 13px; height: 13px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5); display: none; }
-        @media (max-width: 380px) {
-            .menu-side small { font-size: 10px; padding: 1px 4px; }
-            .menu-rank { min-width: 118px; }
-            .menu-rank .xp-bar { width: 118px; }
-            #menu-xp-text { white-space: nowrap; }
-            #menu-boost { height: 30px; padding: 0 9px; font-size: 12px; margin-right: 6px; }
-        }
-        @media (max-width: 340px) {
-            .menu-profile .lvl-star.big { width: 44px; height: 44px; }
-            .menu-rank { min-width: 100px; max-width: 100px; }
-            .menu-rank .xp-bar { width: 100px; }
-            #menu-rank-name { font-size: 13px; white-space: nowrap; }
-            #menu-xp-text { font-size: 10px; overflow: hidden; text-overflow: ellipsis; }
-            #menu-boost { padding: 0 7px; font-size: 11px; margin-right: 4px; }
-        }
-        .menu-side.has-news .dot { display: block; animation: crown-bounce 1.6s ease infinite; }
-        .menu-side.has-news img { animation: side-wiggle 2.4s ease-in-out infinite; }
-        .menu-side.has-news small { background: #ff4d6d; }
         @keyframes side-wiggle { 0%, 68%, 100% { transform: rotate(0); } 74% { transform: rotate(-12deg) scale(1.08); } 82% { transform: rotate(10deg) scale(1.08); } 90% { transform: rotate(-6deg); } }
 
         /* the Lucky Wheel: eight equal slices; the disc turns under the pin */
@@ -645,15 +554,6 @@
         #go-reward span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
         #go-reward img { width: 26px; height: 26px; object-fit: contain; }
         .swatch.copper { display: inline-block; width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(#e08a4c, #8f4a24); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.2); }
-        /* the menu tile: wide, warm, on top of the others */
-        .menu-tile.wide { grid-column: 1 / -1; aspect-ratio: auto; flex-direction: row; gap: 13px; padding: 10px 21px; justify-content: center;
-            background: linear-gradient(135deg, rgba(255, 190, 80, 0.72), rgba(255, 112, 70, 0.6)); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), inset 0 0 0 2px rgba(255, 230, 170, 0.6); text-shadow: 0 2px 0 rgba(90, 30, 0, 0.35); }
-        .menu-tile.wide img { width: 55px; height: 55px; }
-        .menu-tile.wide .tile-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-        .menu-tile.wide b { font-size: 21px; }
-        .menu-tile.wide small { font-size: 13px; color: #fff0d2; }
-        .menu-tile.wide.locked { background: rgba(0, 0, 0, 0.18); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15); }
-        .menu-grid:has(.wide) .menu-tile:not(.wide) { aspect-ratio: 2.1; }
         /* the map: sky, the mine's entrance, then down through the rock */
         #mine-map { position: fixed; inset: 0; z-index: 160; display: none; flex-direction: column; color: white; background: #120b24; }
         .map-top { position: relative; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 10px 13px 8px; background: linear-gradient(#1c1236, rgba(28, 18, 54, 0.85)); box-shadow: 0 4px 13px rgba(0, 0, 0, 0.4); }
@@ -726,13 +626,6 @@
         #sc-reward { justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-weight: 800; font-size: 14px; color: #4e9a1e; }
         #sc-reward span { display: flex; align-items: center; gap: 4px; }
         #sc-reward img { width: 24px; height: 24px; object-fit: contain; }
-        /* the home menu on shorter phones: a smaller logo and Play button, so the Gem Mine tile fits too */
-        @media (max-height: 700px) {
-            #menu-logo { width: min(56%, 250px); }
-            #menu-play { width: 56%; font-size: 23px; }
-            .menu-actions { gap: 13px; }
-            .menu-grid:has(.wide) .menu-tile:not(.wide) { aspect-ratio: 2.4; }
-        }
         /* short screens (small phones, or the app with an ad banner under it): a smaller top and tray, a bigger jar */
         @media (max-height: 620px) {
             #app { padding-top: 6px; }
@@ -747,11 +640,6 @@
             .tray { min-height: 60px; }
             #next-img, #next-mate { width: 52px; height: 52px; }
             .booster { width: 50px; height: 50px; }
-            #menu { padding-top: 8px; }
-            #menu-logo { width: min(61.8%, 280px); }
-            .menu-actions { gap: 13px; }
-            .menu-tile { aspect-ratio: 2; }
-            .menu-tile img, .menu-tile .icon-watch { width: 30px; height: 30px; }
             .panel { padding: 26px 22px 22px; }
             .panel h2 { font-size: 22px; margin-bottom: 6px; }
             #go-score { font-size: 42px; }
@@ -762,10 +650,6 @@
             #next2-img { width: 32px; height: 32px; }
             #mine-drops-n { font-size: 18px; }
             .goal-chip img { width: 21px; height: 21px; }
-            .menu-tile.wide { padding: 6px 13px; }
-            .menu-tile.wide img { width: 40px; height: 40px; }
-            .menu-tile.wide b { font-size: 18px; }
-            .menu-grid:has(.wide) .menu-tile:not(.wide) { aspect-ratio: 2.6; }
             #go-word { margin-top: -8px; }
         }
 
@@ -1204,6 +1088,215 @@
         /* ----- end GEM BOOK: the ladder, discoveries (book.js) ----- */
 
         /* ===== MENU AND FIRST MINUTES (meta.js) ===== */
+        /* The first game: one line of words where the messages of the game are too (never both), a ring on the gem to aim
+           at, and a hand that shows how. Nothing of it takes a touch, except Skip, which sits in the tray. */
+        #lesson {
+            position: absolute; left: 50%; top: 31%; z-index: 14; pointer-events: none; opacity: 0; transform: translate(-50%, -30%) scale(0.92);
+            padding: 8px 18px; border-radius: 19px; background: rgba(20, 12, 50, 0.86); color: #fff; font-weight: 800; font-size: 16px; white-space: nowrap;
+            box-shadow: 0 0 0 2px rgba(255, 214, 107, 0.75); transition: opacity 0.16s, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #lesson.on { opacity: 1; transform: translate(-50%, -50%); }
+        #tut-ring { position: absolute; z-index: 13; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity 0.16s; }
+        #tut-ring.on { opacity: 1; }
+        #tut-ring::before { content: ''; position: absolute; left: calc(var(--r, 24px) * -1); top: calc(var(--r, 24px) * -1); width: calc(var(--r, 24px) * 2); height: calc(var(--r, 24px) * 2); box-sizing: border-box; border: 3px solid #ffe06a; border-radius: 50%; }
+        #tut-ring i { position: absolute; left: -13px; top: calc(var(--r, 24px) * -1 - 26px); width: 26px; height: 20px; background: #ffe06a; clip-path: polygon(0 0, 50% 45%, 100% 0, 100% 45%, 50% 100%, 0 45%); }
+        #tut-ring.on::before { animation: ring-breathe 1s ease-in-out infinite alternate; }
+        #tut-ring.on i { animation: ring-point 0.5s ease-in-out infinite alternate; }
+        @keyframes ring-breathe { to { transform: scale(1.14); } }
+        @keyframes ring-point { to { transform: translateY(-9px); } }
+        #tut-logo { position: absolute; left: 14%; top: 39%; width: 72%; z-index: 12; pointer-events: none; animation: logo-come 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); transition: opacity 0.2s, transform 0.25s; }
+        #tut-logo.off { opacity: 0; transform: scale(1.12); }
+        @keyframes logo-come { from { transform: scale(0.6); opacity: 0; } }
+        /* the hand presses, slides to one side, lets go; a pale gem goes with it and falls (the next time to the other side: --side) */
+        #tut-show { position: absolute; inset: 0; z-index: 13; pointer-events: none; transition: opacity 0.16s; }
+        #tut-hand { position: absolute; left: 50%; top: 64%; width: 62px; height: 78px; margin-left: -26px; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.35)); animation: hand-show 3s ease-in-out infinite; }
+        #tut-ghost { position: absolute; left: 50%; animation: ghost-show 3s ease-in-out infinite; }
+        @keyframes hand-show {
+            0% { opacity: 0; transform: translate(0, 16px) scale(1.1); } 8% { opacity: 1; transform: translate(0, 0) scale(1.1); }
+            15%, 20% { transform: translate(0, 0) scale(0.92); } 50%, 56% { opacity: 1; transform: translate(calc(var(--side, 1) * var(--go, 90px)), 0) scale(0.92); }
+            63%, 78% { opacity: 1; transform: translate(calc(var(--side, 1) * var(--go, 90px)), 0) scale(1.1); } 88%, 100% { opacity: 0; transform: translate(calc(var(--side, 1) * var(--go, 90px)), 12px) scale(1.1); }
+        }
+        @keyframes ghost-show {
+            0%, 15% { opacity: 0; transform: translate(0, 0); } 20% { opacity: 0.6; transform: translate(0, 0); }
+            50%, 58% { opacity: 0.6; transform: translate(calc(var(--side, 1) * var(--go, 90px)), 0); animation-timing-function: ease-in; }
+            80% { opacity: 0.6; transform: translate(calc(var(--side, 1) * var(--go, 90px)), var(--fall, 300px)); } 88%, 100% { opacity: 0; transform: translate(calc(var(--side, 1) * var(--go, 90px)), var(--fall, 300px)); }
+        }
+        #tut-skip { position: absolute; left: 4px; top: 50%; min-width: 64px; height: 44px; margin-top: -22px; border: none; border-radius: 22px; background: rgba(20, 12, 50, 0.6); color: #fff; font: 700 14px 'Poppins', sans-serif; cursor: pointer; }
+
+        /* Every button gives way under the finger and comes back; every panel springs in, and slips away when it is closed (where the
+           browser can wait with taking it off the page; elsewhere it is simply gone). The end of a game has its own way (game.js). */
+        :where(button, a.pill) { transition: scale 0.12s; }
+        button:not(.stage-node, #btn-go-home):active, a.pill:active { scale: 0.94; }
+        .quest-foot .pill, .pill.small { position: relative; }
+        .quest-foot .pill::after, .pill.small::after { content: ''; position: absolute; inset: -5px 0; }   /* (38 px high to the eye, 48 to the finger) */
+        .overlay:not(#gameover, #levelup) { opacity: 0; pointer-events: none; transition: opacity 0.15s ease-in, display 0.15s allow-discrete; }
+        .overlay.show:not(#gameover, #levelup) { opacity: 1; pointer-events: auto; animation: menu-in 0.14s ease-out; }
+        .overlay:not(#gameover, #levelup) > .panel { transform: translateY(8px) scale(0.94); transition: transform 0.15s ease-in; }
+        .overlay.show:not(#gameover, #levelup) > .panel { transform: none; animation: panel-in 0.26s cubic-bezier(0.2, 1.35, 0.4, 1); }
+        @keyframes panel-in { from { transform: translateY(26px) scale(0.84); } }
+
+        /* The home menu: the place of the set in use (worlds.js), its biggest gems, and in front of them one big button. Under it
+           the one goal that is nearest, and a row with everything else. The game behind it goes and comes in 0.2 s. */
+        #app { transition: opacity 0.2s; }
+        :root.menu-on #app { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s 0.2s; }
+        :root.menu-on .fx-over { opacity: 0; }
+        #world.up { z-index: -1; }   /* (the game is out of sight: the place can stay where it is) */
+        #menu {
+            position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; align-items: center; overflow: hidden; box-sizing: border-box;
+            padding: 10px 12px max(12px, env(safe-area-inset-bottom)); color: #fff; background: linear-gradient(var(--bg-top), var(--bg-bottom));
+        }
+        #menu > * { position: relative; flex: none; }
+        #menu button { font-family: 'Poppins', sans-serif; color: #fff; }
+        #menu #menu-floaters { position: absolute; inset: 0; pointer-events: none; }
+        /* (what moves is always a box around a picture: the picture's shadow is drawn once, not in every frame) */
+        #menu-floaters span, #menu-heap span { position: absolute; }
+        #menu-floaters img, #menu-heap img { display: block; width: 100%; height: 100%; object-fit: contain; }
+        #menu-floaters span { animation: float var(--dur, 8s) ease-in-out infinite alternate; }
+        @keyframes float { from { transform: translate(-5px, -16px) rotate(-10deg); } to { transform: translate(5px, 16px) rotate(10deg); } }
+        .menu-top { display: flex; align-items: center; gap: 8px; width: min(100%, 440px); }
+        .menu-profile { flex: 0 1 270px; min-width: 0; display: flex; align-items: center; gap: 8px; height: 54px; margin-right: auto; padding: 0 9px 0 2px; border: none; border-radius: 27px; background: rgba(20, 12, 50, 0.55); cursor: pointer; text-align: left; }
+        .menu-rank { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+        #menu-rank-name { font-weight: 800; font-size: 14px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #menu-xp-text { font-size: 11px; line-height: 1; font-weight: 600; color: var(--gear); white-space: nowrap; }
+        #menu-next { flex: none; position: relative; width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); display: flex; align-items: center; justify-content: center; }
+        #menu-next img, #menu-next .icon-watch { width: 26px; height: 26px; object-fit: contain; }
+        #menu-next .swatch { width: 21px; height: 21px; border-radius: 7px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4); }
+        #menu-settings { flex: none; width: 46px; height: 46px; border: none; background: none; padding: 2px; cursor: pointer; }
+        #menu-settings svg { width: 100%; height: 100%; }
+        .menu-logo { width: min(80%, 340px); margin-top: clamp(4px, 2.2vh, 26px); animation: logo-bob 3.2s ease-in-out infinite; }
+        #menu-logo { display: block; width: 100%; filter: drop-shadow(0 8px 13px rgba(0, 0, 0, 0.3)); }
+        @keyframes logo-bob { 50% { transform: translateY(-5px) rotate(-1deg); } }
+        #menu-best { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--gold); font-weight: 800; font-size: 21px; line-height: 1.2; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+        #menu-best svg { width: 32px; height: 26px; }
+        #menu #menu-heap { flex: 1 1 0; min-height: 0; width: min(100%, 440px); pointer-events: none; }
+        #menu-heap img { filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.35)); }
+        #menu-heap span { animation: heap-bob var(--dur, 3s) ease-in-out infinite alternate; }
+        @keyframes heap-bob { from { transform: translateY(3px) rotate(calc(var(--turn, 2deg) * -1)); } to { transform: translateY(-4px) rotate(var(--turn, 2deg)); } }
+        .menu-playrow { display: flex; align-items: center; justify-content: center; width: min(100%, 440px); }
+        #menu-play { flex: none; position: relative; flex-direction: column; gap: 0; width: min(66%, 290px); animation: play-breathe 2.6s ease-in-out infinite; }
+        #menu-play b { font-size: 36px; line-height: 1; }
+        #menu-play small { margin-top: 3px; font-size: 13px; font-weight: 700; line-height: 1; }
+        #menu-play small:empty { display: none; }
+        #menu-play::before { content: ''; position: absolute; inset: -26% -14%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(180, 255, 130, 0.6), rgba(180, 255, 130, 0)); animation: play-glow 1.3s ease-in-out infinite alternate; }
+        @keyframes play-glow { from { opacity: 0.35; } }
+        #menu-play::before, #menu-play::after { pointer-events: none; }   /* (the light reaches over its neighbours, the button does not) */
+        #menu-play::after { content: ''; position: absolute; inset: 30% 2% -13%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0)); }
+        .menu-side { flex: 1 1 0; min-width: 0; max-width: 84px; display: flex; flex-direction: column; align-items: center; padding: 0; border: none; background: none; cursor: pointer; visibility: hidden; }
+        .menu-side.open { visibility: visible; }
+        .menu-side img { width: min(94%, 58px); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.35)); }
+        .menu-side small, .menu-tile small { padding: 1px 7px; border-radius: 9px; background: rgba(20, 12, 50, 0.6); font-size: 11px; line-height: 16px; font-weight: 700; white-space: nowrap; }
+        .menu-side small { margin-top: -4px; }
+        .menu-side.has-news img { filter: none; animation: side-wiggle 2.4s ease-in-out infinite; }
+        .menu-side.has-news small, .menu-tile.has-news small { background: #ff4d6d; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+        #menu-goal { display: flex; align-items: center; gap: 10px; width: min(100%, 340px); height: 58px; margin-top: clamp(8px, 2vh, 20px); padding: 0 14px 0 6px; border: none; border-radius: 29px; background: rgba(20, 12, 50, 0.62); box-shadow: inset 0 0 0 2px rgba(255, 214, 107, 0.4); cursor: pointer; text-align: left; }
+        #menu-goal-icon { flex: none; position: relative; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); }
+        #menu-goal-icon > * { width: 36px; height: 36px; object-fit: contain; }
+        #menu-goal-icon b { position: absolute; width: 100%; height: auto; text-align: center; font-size: 13px; color: #7a3a00; }
+        .goal-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+        #menu-goal-text { font-size: 15px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #menu-goal .xp-bar { height: 9px; background: rgba(255, 255, 255, 0.18); }
+        #menu-goal-left { flex: none; font: 800 13px 'Poppins', sans-serif; color: var(--gear); }
+        #menu-goal.done #menu-goal-left { padding: 7px 13px; border-radius: 16px; background: #5fae2e; color: #fff; box-shadow: 0 3px 0 #3d7a18; }
+        .menu-dock { display: grid; grid-template-columns: 1fr 1fr 1.24fr 1fr 1fr; align-items: end; width: min(100%, 440px); margin-top: clamp(20px, 3.4vh, 34px); padding: 0 4px 8px; box-sizing: border-box; border-radius: 26px; background: rgba(20, 12, 50, 0.62); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 8px 18px rgba(0, 0, 0, 0.25); }
+        .menu-tile { position: relative; min-width: 0; min-height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0; border: none; background: none; cursor: pointer; }
+        .menu-tile > img, .menu-tile > .icon-watch { width: 46px; height: 46px; margin-top: -12px; object-fit: contain; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.35)); }
+        .menu-tile.main > img { width: 62px; height: 62px; margin-top: -26px; }
+        .menu-tile b { margin: 1px 0 2px; font-size: 13px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+        .menu-tile.main b { font-size: 14px; }
+        .menu-tile small { max-width: 100%; box-sizing: border-box; padding: 0 5px; background: none; color: var(--gear); overflow: hidden; text-overflow: ellipsis; }
+        .menu-tile.has-news small { color: #fff; }
+        .menu-tile.has-news > img, .menu-tile.has-news > .icon-watch { filter: none; animation: side-wiggle 2.4s ease-in-out infinite; }
+        .menu-tile.locked > img, .menu-tile.locked > .icon-watch { width: 34px; height: 34px; filter: grayscale(1) opacity(0.5); }
+        .menu-tile.locked b, .menu-tile.locked small { opacity: 0.6; }
+        #menu-toast { position: absolute; left: 50%; bottom: calc(100% + 20px); z-index: 3; width: max-content; max-width: 92%; padding: 9px 18px; border-radius: 19px; background: rgba(20, 12, 50, 0.94); box-shadow: 0 0 0 2px rgba(255, 214, 107, 0.75); font-weight: 800; font-size: 14px; line-height: 1.25; text-align: center; opacity: 0; transform: translate(-50%, 6px); transition: opacity 0.18s, transform 0.18s; pointer-events: none; }
+        #menu.says #menu-toast { opacity: 1; transform: translate(-50%, 0); }
+        #menu-goal { transition: opacity 0.18s; } #menu.says #menu-goal { opacity: 0; }
+        /* it comes and it goes: the top from above, the row from below, the rest grows into its place */
+        #menu.in { animation: menu-in 0.2s ease-out backwards; }
+        #menu.in .menu-top { animation: from-above 0.26s ease-out backwards; }
+        #menu.in .menu-dock, #menu.in #menu-goal { animation: from-below 0.28s cubic-bezier(0.2, 1.2, 0.4, 1) backwards; }
+        #menu.in .menu-playrow { animation: grow-in 0.28s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+        #menu.out { opacity: 0; pointer-events: none; transition: opacity 0.18s ease-in; }
+        #menu.out .menu-playrow { transform: scale(1.1); transition: transform 0.18s ease-in; }
+        #menu.out .menu-dock { transform: translateY(40px); transition: transform 0.18s ease-in; }
+        @keyframes menu-in { from { opacity: 0; } }
+        @keyframes from-above { from { transform: translateY(-34px); } }
+        @keyframes from-below { from { transform: translateY(46px); } }
+        @keyframes grow-in { from { transform: scale(0.8); } }
+        /* The level-up card: no panel, only light on the game that has gone dark. The star comes with the old number, shakes, and at 0.48 s
+           (--burst) it bursts into the new one; then what the level brought drops in. A tap at any time sends it all to its places. */
+        #levelup { --burst: 0.48s; z-index: 220; overflow: hidden; padding: 0; align-items: center; background: radial-gradient(circle at 50% 42%, rgba(70, 36, 126, 0.95), rgba(10, 8, 34, 0.96) 80%); cursor: pointer; }
+        #levelup.show { animation: menu-in 0.16s ease-out; }
+        #levelup.out { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+        .lu-card { position: relative; display: flex; flex-direction: column; align-items: center; width: min(94vw, 430px); color: #fff; text-align: center; }
+        #lu-word { width: min(82%, 330px); animation: lu-word 0.36s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
+        @keyframes lu-word { from { transform: translateY(-40px) scale(0.5); opacity: 0; } }
+        #lu-star { position: relative; display: flex; align-items: center; justify-content: center; width: 168px; height: 160px; margin: 12px 0 6px; animation: lu-star 0.24s cubic-bezier(0.2, 1.5, 0.4, 1) backwards, lu-shake 0.2s 0.26s linear, lu-burst 0.42s var(--burst) cubic-bezier(0.2, 1.3, 0.4, 1); }
+        #lu-star > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+        @keyframes lu-star { from { transform: scale(0.3); opacity: 0; } }
+        @keyframes lu-shake { 0%, 100% { transform: none; } 20%, 60% { transform: rotate(-7deg) scale(0.95); } 40%, 80% { transform: rotate(7deg) scale(0.92); } }
+        @keyframes lu-burst { 0% { transform: scale(0.88); } 28% { transform: scale(1.3); } }
+        #lu-star::after { content: ''; position: absolute; left: 50%; top: 50%; width: 190px; height: 190px; margin: -95px 0 0 -95px; z-index: -1; background: url('assets/fx/ring.png') center/contain no-repeat; pointer-events: none; opacity: 0; animation: lu-ring 0.55s var(--burst) ease-out; }
+        @keyframes lu-ring { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.9); opacity: 0; } }
+        #lu-star i { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; background: center/contain no-repeat url('assets/fx/star.png'); pointer-events: none; opacity: 0; animation: lu-piece 0.8s var(--burst) cubic-bezier(0.15, 0.7, 0.5, 1); }
+        #lu-star i:nth-of-type(odd) { background-image: url('assets/fx/sparkle.png'); }
+        @keyframes lu-piece { from { transform: scale(0.4); opacity: 1; } 60% { opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(160deg) scale(var(--k)); opacity: 0; } }
+        #lu-rays { position: absolute; left: 50%; top: 50%; width: 600px; height: 600px; margin: -300px 0 0 -300px; pointer-events: none; animation: lu-light 0.5s var(--burst) ease-out backwards, lu-turn 30s linear infinite; }
+        @keyframes lu-light { from { opacity: 0; } }
+        @keyframes lu-turn { to { transform: rotate(360deg); } }
+        /* the number: the old one above the new one in a window as high as one of them */
+        #lu-level { position: relative; top: 5px; height: 64px; overflow: hidden; font-size: 54px; line-height: 64px; font-weight: 800; color: #7a3a00; text-shadow: 0 2px 0 rgba(255, 255, 255, 0.5); }
+        #lu-level span { display: block; animation: lu-roll 0.42s var(--burst) cubic-bezier(0.25, 1.25, 0.4, 1) backwards; transform: translateY(var(--to)); }
+        #lu-level.long { font-size: 42px; }
+        #lu-level span b { display: block; height: 64px; }
+        @keyframes lu-roll { from { transform: none; } }
+        #lu-rank { min-height: 24px; font-size: 19px; line-height: 24px; font-weight: 800; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+        #lu-rank.new { color: var(--gold); font-size: 22px; animation: lu-star 0.4s 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
+        #lu-rewards { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin: 14px 0 2px; }
+        #lu-rewards > span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; box-sizing: border-box; min-width: 82px; max-width: 122px; height: 88px; padding: 4px 9px 3px; border-radius: 22px; background: rgba(255, 255, 255, 0.15); box-shadow: inset 0 0 0 2px rgba(255, 214, 107, 0.55); font-weight: 800; font-size: 17px; line-height: 1.05; animation: lu-drop 0.34s calc(0.7s + var(--i) * 0.11s) cubic-bezier(0.25, 1.4, 0.5, 1) backwards; }
+        #lu-rewards > span.name { font-size: 13px; }
+        #lu-rewards > span.lucky { background: rgba(120, 220, 90, 0.28); box-shadow: inset 0 0 0 2px rgba(170, 255, 130, 0.75); font-size: 14px; }
+        @keyframes lu-drop { from { transform: translateY(-70px) scale(0.7); opacity: 0; } }
+        #lu-rewards img, #lu-rewards .icon-watch { width: 46px; height: 46px; object-fit: contain; }
+        #lu-rewards .swatch { width: 38px; height: 38px; border-radius: 12px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4); }
+        .lu-card .row { display: flex; gap: 12px; margin-top: 18px; animation: lu-star 0.3s 0.62s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+        .flies { position: fixed; left: 0; top: 0; z-index: 230; margin: 0; object-fit: contain; pointer-events: none; }
+        .flies.swatch { border-radius: 12px; }
+        @media (max-height: 640px) {
+            #lu-word { width: min(68%, 270px); }
+            #lu-star { width: 134px; height: 128px; margin: 4px 0; } #lu-level { font-size: 44px; } #lu-level.long { font-size: 35px; }
+            #lu-rewards { margin-top: 8px; gap: 7px; } #lu-rewards > span { height: 78px; } #lu-rewards img, #lu-rewards .icon-watch { width: 40px; height: 40px; }
+            .lu-card .row { margin-top: 12px; }
+        }
+        /* a present: what a level has opened is wrapped until it is shown, in the place where it stays */
+        .wrapped > * { visibility: hidden; }
+        .menu-tile.wrapped, .menu-side.wrapped, .booster.wrapped { visibility: visible; }
+        .wrapped::after { content: ''; visibility: visible; position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -32px 0 0 -26px; background: url('assets/ui/icon_gift.png') center/contain no-repeat; animation: side-wiggle 1.2s ease-in-out infinite; }
+        .menu-side { position: relative; }
+        .booster.wrapped { pointer-events: none; }
+        .unwrapped > * { animation: unwrap-in 0.4s cubic-bezier(0.2, 1.7, 0.4, 1) backwards !important; }
+        .unwrapped::before { content: ''; position: absolute; left: 50%; top: 42%; width: 130px; height: 130px; margin: -65px 0 0 -65px; background: url('assets/fx/ring.png') center/contain no-repeat; pointer-events: none; animation: unwrap-ring 0.55s ease-out forwards; }
+        @keyframes unwrap-in { from { transform: scale(0.2); opacity: 0; } }
+        @keyframes unwrap-ring { from { transform: scale(0.25); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+        #btn-go-home { position: relative; }
+        #btn-go-home.has-present::after { content: ''; position: absolute; right: -13px; top: -15px; width: 32px; height: 32px; background: url('assets/ui/icon_gift.png') center/contain no-repeat; animation: side-wiggle 1.4s ease-in-out infinite; }
+        @media (max-height: 700px) {
+            #menu { padding-top: 6px; }
+            .menu-logo { width: min(60%, 250px); }
+            #menu-best { margin-top: 0; font-size: 18px; } #menu-best svg { width: 26px; height: 21px; }
+            #menu-play { width: min(60%, 236px); } #menu-play b { font-size: 30px; }
+            #menu-goal { height: 50px; } #menu-goal-icon { width: 40px; height: 40px; } #menu-goal-icon > * { width: 32px; height: 32px; }
+        }
+        @media (max-width: 380px) {
+            #menu-boost { height: 30px; padding: 0 9px; font-size: 12px; }
+            .menu-tile > img, .menu-tile > .icon-watch { width: 42px; height: 42px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #menu *, #menu.in, #tut-hand, #tut-ghost, #tut-ring::before, #tut-ring i, .unwrapped > *, .wrapped::after { animation: none !important; }
+            #tut-ghost { opacity: 0; }
+            #levelup *, #lu-star::after { animation: none !important; }
+            .overlay > .panel { animation: none !important; transform: none !important; }
+        }
         /* ----- end MENU AND FIRST MINUTES (meta.js) ----- */
     </style>
     <!-- Include Matter.js for 2D Physics -->
@@ -1271,9 +1364,15 @@
 
         <div id="board" class="game-board">
             <div id="toast"></div>
-            <!-- first-time tutorial (meta.js) -->
-            <div id="tut-ring"></div>
-            <div id="tut-bubble"><span id="tut-text"></span><button id="tut-skip" class="no-drop">Skip</button></div>
+            <!-- the first game (meta.js): a few words, the gem to aim at, and a hand that shows how; the name of the game until the first touch -->
+            <div id="lesson"></div>
+            <div id="tut-ring"><i></i></div>
+            <img id="tut-logo" src="assets/fx/logo_gemjar.png" alt="Gem Jar" style="display: none">
+            <div id="tut-show" style="display: none">
+                <img id="tut-ghost" alt="">
+                <svg id="tut-hand" viewBox="0 0 64 80" aria-hidden="true"><path d="M27 7c4 0 6.5 2.8 6.5 6.8v21c1.2-1.8 3-2.8 5.2-2.8 3 0 5 1.9 5.6 4.6 1.1-1.2 2.6-1.9 4.4-1.9 3 0 5 1.9 5.5 4.7.9-.6 1.9-.9 3-.9 3.3 0 5.3 2.5 5.3 6V56c0 11.5-7.6 19-18.7 19h-5.6c-7.4 0-12.2-3-16.3-9.2L11.2 50c-2-3.2-1.4-6.6 1.2-8.4 2.7-1.9 5.9-1.3 8.1 1.5V13.8C20.5 9.8 23 7 27 7z" fill="#fff" stroke="#4b2a16" stroke-width="4.5" stroke-linejoin="round"/><path d="M33.5 35v10M44.4 38v8M54 41v6" fill="none" stroke="#4b2a16" stroke-width="3.2" stroke-linecap="round"/><path d="M24.5 14.5v22" stroke="#dfe7ff" stroke-width="3" stroke-linecap="round"/></svg>
+            </div>
+            <div id="tut-bubble"><span id="tut-text"></span></div><!-- (a stage's tip: mine.js) -->
             <div id="aim-line"></div>
             <div id="drop-guide"></div>
             <div class="danger-line"></div>
@@ -1286,6 +1385,7 @@
             <button id="btn-star" class="booster" aria-label="Make a gem better" style="display: none"><img src="assets/ui/icon_star.png" alt=""><span id="star-count" class="count">0</span></button>
             <!-- Undo (game.js): takes back the last drop -->
             <button id="btn-undo" class="booster" aria-label="Take back the last drop" style="display: none"><img src="assets/ui/icon_undo.png" alt=""><span id="undo-count" class="count">0</span></button>
+            <button id="tut-skip" class="no-drop" style="display: none">Skip</button><!-- the first game's lesson (meta.js) -->
             <span class="tray-label">NEXT</span>
             <img id="next-img" alt="">
             <img id="next2-img" alt="" style="display: none"><!-- Gem Mine: the gem after it -->
@@ -1333,41 +1433,44 @@
         </div>
     </div>
 
-    <!-- Home menu (GAME.menu, meta.js): the first screen when the game opens -->
+    <!-- Home menu (GAME.menu, meta.js): the first screen when the game opens (but for a new player, who begins in the jar) -->
     <div id="menu" style="display: none">
         <div id="menu-floaters"></div>
         <div class="menu-top">
-            <div class="menu-profile">
+            <!-- the level, how far the next one is, and what it brings (a tap says it in words) -->
+            <button class="menu-profile" aria-label="Your level">
                 <span class="lvl-star big"><img src="assets/ui/icon_star.png" alt=""><b id="menu-level">1</b></span>
-                <div class="menu-rank">
-                    <div id="menu-rank-name">Pebble Picker</div>
+                <span class="menu-rank">
+                    <b id="menu-rank-name">Pebble Picker</b>
                     <span class="xp-bar"><i id="menu-xp-fill"></i></span>
-                    <div id="menu-xp-text"></div>
-                </div>
-            </div>
+                    <small id="menu-xp-text"></small>
+                </span>
+                <span id="menu-next"></span>
+            </button>
             <!-- Android app (meta.js): a rewarded ad doubles all XP for 10 minutes; shows the time left while it runs -->
             <button id="menu-boost" style="display: none">▶ 2× XP</button>
             <button id="menu-settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path fill="currentColor" style="color: var(--gear);" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
         </div>
-        <div class="menu-hero">
-            <img id="menu-logo" src="assets/fx/logo_gemjar.png" alt="Gem Jar">
-            <div id="menu-best"><svg><use href="#crown"/></svg><span id="menu-best-val">0</span></div>
+        <div class="menu-logo"><img id="menu-logo" src="assets/fx/logo_gemjar.png" alt="Gem Jar"></div>
+        <div id="menu-best"><svg><use href="#crown"/></svg><span id="menu-best-val">0</span></div>
+        <!-- the biggest gems of the set in use, behind Play -->
+        <div id="menu-heap"></div>
+        <!-- Play, with the Lucky Wheel and the Daily Gift (bonus.js) on either side -->
+        <div class="menu-playrow">
+            <button class="menu-side" id="side-wheel"><img src="assets/ui/icon_wheel.png" alt="Lucky Wheel"><small id="side-wheel-sub">Spin</small></button>
+            <button class="pill green" id="menu-play"><b>Play</b><small id="menu-play-sub"></small></button>
+            <button class="menu-side" id="side-gift"><img src="assets/ui/icon_gift.png" alt="Daily Gift"><small id="side-gift-sub">Gift</small></button>
         </div>
-        <div class="menu-actions">
-            <!-- Play, with the Lucky Wheel and the Daily Gift (bonus.js) on either side -->
-            <div class="menu-playrow">
-                <button class="menu-side" id="side-wheel"><img src="assets/ui/icon_wheel.png" alt="Lucky Wheel"><small id="side-wheel-sub">Spin</small><i class="dot"></i></button>
-                <button class="pill green" id="menu-play">Play</button>
-                <button class="menu-side" id="side-gift"><img src="assets/ui/icon_gift.png" alt="Daily Gift"><small id="side-gift-sub">Gift</small><i class="dot"></i></button>
-            </div>
-            <div class="menu-grid">
-                <button class="menu-tile wide" id="tile-mine"><img src="assets/mine/icon_pickaxe.png" alt=""><span class="tile-text"><b>Gem Mine</b><small id="tile-mine-sub"></small></span><i class="dot"></i></button>
-                <button class="menu-tile" id="tile-daily"><img src="assets/ui/icon_coin.png" alt=""><b>Daily</b><small id="tile-daily-sub"></small><i class="dot"></i></button>
-                <button class="menu-tile" id="tile-rush"><svg class="icon-watch" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="watchG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36b"/><stop offset="1" stop-color="#ff8a2a"/></linearGradient></defs><rect x="26" y="3" width="12" height="9" rx="3" fill="#ff8a2a" stroke="#7a3410" stroke-width="3"/><circle cx="32" cy="37" r="24" fill="url(#watchG)" stroke="#7a3410" stroke-width="4"/><circle cx="32" cy="37" r="17" fill="#fff8ec" stroke="#e07a1f" stroke-width="2"/><path d="M32 37 L32 25 M32 37 L41 42" stroke="#7a3410" stroke-width="4" stroke-linecap="round"/><ellipse cx="22" cy="24" rx="6" ry="3" fill="#fff" opacity="0.8" transform="rotate(-30 22 24)"/></svg><b>Gem Rush</b><small id="tile-rush-sub"></small><i class="dot"></i></button>
-                <button class="menu-tile" id="tile-quests"><img src="assets/ui/btn_check.png" alt=""><b>Quests</b><small id="tile-quests-sub"></small><i class="dot"></i></button>
-                <button class="menu-tile" id="tile-gems"><img src="assets/ui/icon_gem.png" alt=""><b>Collection</b><small>Gems &amp; colours</small><i class="dot"></i></button>
-            </div>
-            <div id="menu-next"></div>
+        <!-- the one goal that is nearest to done -->
+        <button id="menu-goal"><span id="menu-goal-icon"></span><span class="goal-words"><b id="menu-goal-text"></b><span class="xp-bar"><i id="menu-goal-fill"></i></span></span><em id="menu-goal-left"></em></button>
+        <!-- everything else there is: a round picture, a name, and how it stands in two or three words -->
+        <div class="menu-dock">
+            <button class="menu-tile" id="tile-daily"><img src="assets/ui/icon_coin.png" alt=""><b>Daily</b><small></small></button>
+            <button class="menu-tile" id="tile-rush"><svg class="icon-watch" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="watchG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36b"/><stop offset="1" stop-color="#ff8a2a"/></linearGradient></defs><rect x="26" y="3" width="12" height="9" rx="3" fill="#ff8a2a" stroke="#7a3410" stroke-width="3"/><circle cx="32" cy="37" r="24" fill="url(#watchG)" stroke="#7a3410" stroke-width="4"/><circle cx="32" cy="37" r="17" fill="#fff8ec" stroke="#e07a1f" stroke-width="2"/><path d="M32 37 L32 25 M32 37 L41 42" stroke="#7a3410" stroke-width="4" stroke-linecap="round"/><ellipse cx="22" cy="24" rx="6" ry="3" fill="#fff" opacity="0.8" transform="rotate(-30 22 24)"/></svg><b>Rush</b><small></small></button>
+            <button class="menu-tile main" id="tile-mine"><img src="assets/mine/icon_pickaxe.png" alt=""><b>Gem Mine</b><small></small></button>
+            <button class="menu-tile" id="tile-quests"><img src="assets/ui/btn_check.png" alt=""><b>Quests</b><small></small></button>
+            <button class="menu-tile" id="tile-gems"><img src="assets/ui/icon_gem.png" alt=""><b>Gems</b><small></small></button>
+            <div id="menu-toast"></div>
         </div>
     </div>
 
@@ -1381,14 +1484,13 @@
         </div>
     </div>
 
-    <!-- Level up (meta.js): the new level, its title and rewards -->
+    <!-- Level up (meta.js): the star with the old number bursts into the new one, what it brings drops in, and a tap anywhere goes on -->
     <div id="levelup" class="overlay">
-        <div class="panel">
+        <div class="lu-card">
             <img id="lu-word" src="assets/fx/word_levelup.png" alt="Level up!">
-            <span class="lvl-star huge"><img src="assets/ui/icon_star.png" alt=""><b id="lu-level">2</b></span>
+            <div id="lu-star"><canvas id="lu-rays" width="480" height="480"></canvas><img src="assets/ui/icon_star.png" alt=""><b id="lu-level"></b></div>
             <div id="lu-rank"></div>
             <div id="lu-rewards"></div>
-            <div id="lu-lucky"></div>
             <div class="row"><button class="pill yellow" id="lu-double" style="display: none">▶ Double</button><button class="pill green" id="lu-collect">Collect</button></div>
         </div>
     </div>

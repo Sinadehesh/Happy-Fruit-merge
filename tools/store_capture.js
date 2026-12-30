@@ -17,9 +17,6 @@ async function page(b, store, session = true) {
         if (session) sessionStorage.setItem('gemJar.session', '1');
         sessionStorage.setItem('_init', '1');
       }
-      // today's Daily Gift doesn't open by itself over the menu
-      const d = new Date();
-      sessionStorage.setItem('gemJar.giftShown', `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
     } catch (e) {}
   }, [store, session]);
   const p = await ctx.newPage();
