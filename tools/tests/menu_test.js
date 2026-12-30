@@ -5,8 +5,11 @@ const ok = checker();
 const SMALL = { width: 360, height: 560 };
 
 // A page as a player finds it: with `storage` (keys without the "gemJar." in front), or with nothing at all: a new player.
-async function visit(browser, { storage = {}, size = null, query = '' } = {}) {
-    const ctx = await browser.newContext({ viewport: size || { width: 412, height: 915 }, hasTouch: true, isMobile: true });
+// `app`: in the Android app, with ads that are ready and always watched to the end; `calm`: the phone asks for less motion;
+// `off`: the browser keeps nothing
+async function visit(browser, { storage = {}, size = null, query = '', app = false, calm = false, off = false } = {}) {
+    const ctx = await browser.newContext({ viewport: size || { width: 412, height: 915 }, hasTouch: true, isMobile: true, reducedMotion: calm ? 'reduce' : 'no-preference' });
+    if (off) await ctx.addInitScript(() => { for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('off', 'SecurityError'); } }); });
     await ctx.addInitScript(storage => {
         try {
             if (localStorage.getItem('_test')) return;   // (what has been done since stays, in this page and the next)
@@ -14,6 +17,11 @@ async function visit(browser, { storage = {}, size = null, query = '' } = {}) {
             for (const k in storage) localStorage.setItem('gemJar.' + k, typeof storage[k] === 'string' ? storage[k] : JSON.stringify(storage[k]));
         } catch (e) {}
     }, storage);
+    if (app) await ctx.addInitScript(() => {
+        window.watched = 0;
+        window.AndroidApp = { isAdFree: () => false, rewardedReady: () => true, noAdsPrice: () => '', privacyOptionsRequired: () => false, buyNoAds() {}, showPrivacyOptions() {}, setBannerVisible() {},
+            showFullscreenAd: () => setTimeout(() => window.onNativeAdDone(), 20), showRewardedAd: () => { watched++; setTimeout(() => window.onRewardedDone(true), 20); } };
+    });
     const p = await ctx.newPage();
     p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
     p.go = async () => {
@@ -248,6 +256,45 @@ async function finger(p, x) {
         await tap('#side-wheel'); await p.waitForTimeout(300); await tap('#btn-spin'); await p.waitForTimeout(200);
         await p.touchscreen.tap(180, 8); await p.waitForTimeout(200);
         ok('...but not the wheel while it turns', await p.evaluate(() => Bonus.spinning && document.getElementById('wheel').classList.contains('show')));
+        await p.context().close();
+    });
+
+    // ---- in the Android app: the offers have their places, an ad comes only when the player asks for it
+    parts.push(async () => {
+        const p = await visit(browser, { app: true, size: SMALL, storage: { profile: { tutorial: true, level: 13, xp: 470000, seen: 99 }, best: '18470' } });
+        await p.waitForTimeout(600);
+        const s = await p.evaluate(() => { const r = ['menu-boost', 'menu-settings', 'menu-play', 'tile-gems'].map(id => document.getElementById(id).getBoundingClientRect()), a = document.querySelector('.menu-profile').getBoundingClientRect(); return { boost: up('menu-boost') && r[0].left >= a.right && r[0].right <= r[1].left + 1, inside: r.every(b => b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight), name: document.getElementById('menu-xp-text').scrollWidth <= document.getElementById('menu-xp-text').clientWidth + 1 }; });
+        await p.evaluate(() => { Meta.addXP(Meta.xpFor(15) - Meta.P.xp + 10); window.had = zaps; Meta.showLevelCard(); });
+        await p.waitForTimeout(900);
+        const d = await p.locator('#lu-double').boundingBox();
+        await p.touchscreen.tap(d.x + d.width / 2, d.y + d.height / 2); await p.waitForTimeout(200);
+        await p.touchscreen.tap(d.x + d.width / 2, d.y + d.height / 2); await p.waitForTimeout(200);
+        const two = await p.evaluate(() => ({ more: zaps - had, says: document.querySelector('#lu-rewards > span').textContent, watched, still: document.getElementById('levelup').classList.contains('show') && !document.getElementById('levelup').classList.contains('out') }));
+        await p.touchscreen.tap(180, 20);
+        const gone = await wait(p, () => !document.getElementById('levelup').classList.contains('show'), 600);
+        ok('in the app: 2x XP has its place at the top; Double is given once, for one ad, and a tap beside it goes on without one', s.boost && s.inside && s.name && two.more === 3 && two.says === '×6' && two.watched === 1 && two.still && gone && !p.errs.length, JSON.stringify([s, two, gone]) + p.errs.join('|'));
+        await p.context().close();
+    });
+
+    // ---- a phone that asks for less motion, and a browser that keeps nothing: the same things happen
+    for (const how of ['calm', 'off']) parts.push(async () => {
+        const p = await visit(browser, { [how]: true });
+        const s = await p.evaluate(async () => {
+            const sleep = ms => new Promise(r => setTimeout(r, ms)), start = { menu: up('menu'), step: Meta.tutorialStep, words: text('lesson') };
+            dropFruit(); document.getElementById('tut-skip').click();
+            Meta.addXP(Meta.xpFor(2) + 10); score = 5000; gameOver('full');
+            for (let i = 0; i < 60 && !document.getElementById('levelup').classList.contains('show'); i++) await sleep(100);
+            const card = up('levelup') && text('lu-level').includes('2');
+            await sleep(350);
+            document.getElementById('lu-collect').click(); await sleep(300);
+            const home = document.getElementById('btn-go-home').classList.contains('has-present');
+            newGame(); Meta.openMenu();
+            for (let i = 0; i < 80 && Meta.P.shown.length < 3; i++) await sleep(100);
+            const menu = up('menu') && up('menu-play'), said = text('menu-toast');
+            document.getElementById('menu-play').click(); await sleep(300);
+            return { start, card, home, menu, said, shown: Meta.P.shown.join(), jar: !Meta.menuOpen && !up('menu') };
+        });
+        ok(how === 'calm' ? 'less motion: all of it works' : 'with storage off: all of it works', !s.start.menu && s.start.step === 1 && s.start.words && s.card && s.home && s.menu && /^Daily Gift/.test(s.said) && s.shown === 'daily,mine,gift' && s.jar && !p.errs.length, JSON.stringify(s) + p.errs.join('|'));
         await p.context().close();
     });
 

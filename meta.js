@@ -569,7 +569,7 @@
         const pct = last ? 100 : Math.min(100, (P.xp - lo) / (hi - lo) * 100);
         $('menu-xp-fill').style.width = pct + '%';
         $('menu-xp-fill').parentNode.classList.toggle('near', pct >= 80 && !last);
-        $('menu-xp-text').textContent = last ? 'Max level' : `${count(P.xp - lo)} / ${count(hi - lo)} XP`;
+        $('menu-xp-text').textContent = last ? 'Max level' : `${short(P.xp - lo)} / ${short(hi - lo)} XP`;
         // at the end of the bar: what the next level brings
         const next = last ? null : rewardsFor(n + 1), o = next && next.opens[0];
         $('menu-next').style.display = next ? '' : 'none';
