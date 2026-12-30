@@ -563,14 +563,13 @@ function addScore(tier, times = 1) {   // (times: 2 for a merge made on the beat
     return points;
 }
 
-// Count the big score up toward the real score; the best (crown) follows once it's beaten
+// Count the big score up toward the real score, less the points still flying to it (fx.js); the best (crown) follows
+// once it's beaten
 function tickScore() {
-    if (shownScore < score) {
-        shownScore = Math.min(score, shownScore + Math.max(1, Math.ceil((score - shownScore) * 0.12)));
+    const due = shownScore < score ? score - FX.flying() : 0;
+    if (shownScore < due) {
+        shownScore = Math.min(due, shownScore + Math.max(1, Math.ceil((due - shownScore) * 0.2)));
         scoreEl.textContent = shownScore;
-        scoreEl.classList.add('bump');
-        clearTimeout(tickScore.unbump);
-        tickScore.unbump = setTimeout(() => scoreEl.classList.remove('bump'), 90);
         if (shownScore > startBest && !MINE) {   // (a stage has stars, not a best score)
             if (!tickScore.crowned) {   // first time past the old best: bounce the crown
                 tickScore.crowned = true;
@@ -583,17 +582,16 @@ function tickScore() {
     requestAnimationFrame(tickScore);
 }
 
-// "+30" rising from where the merge happened
-function showPop(x, y, points) {
-    const pop = document.createElement('div');
-    pop.className = 'pop';
-    pop.textContent = `+${points}`;
-    pop.style.left = `${(x / GAME_WIDTH) * 100}%`;
-    pop.style.top = `${(y / GAME_HEIGHT) * 100}%`;
-    pop.style.fontSize = `${18 + Math.min(points, 600) / 25}px`;
-    board.appendChild(pop);
-    setTimeout(() => pop.remove(), 950);
+// "+30" popping up where the merge happened (r: the size of the gem that was made) and flying to the score (fx.js)
+function showPop(x, y, points, r = 0) {
+    FX.points(x, y, points, r);
 }
+// The score answers when they get there: it swells for a moment, the more the more there are
+FX.scored((points, big) => {
+    if (!scoreEl.animate || Gems.calm()) return;
+    const to = `scale(${(1.07 + 0.17 * big).toFixed(3)})`;
+    scoreEl.animate([{ transform: 'scale(1)' }, { transform: to, offset: 0.3 }, { transform: 'scale(0.985)', offset: 0.75 }, { transform: 'scale(1)' }], { duration: 230 + 170 * big, easing: 'ease-out' });
+});
 
 const next2Img = document.getElementById('next2-img');
 function updateUI() {
@@ -1441,7 +1439,7 @@ function drawFrame(between, dt = 1 / 60) {
     Sharp.watch(dt);
     let slow = 1;
     if (clockOn) {
-        if (slowLeft > 0) { slow = slowFactor; slowLeft -= dt; }
+        if (slowLeft > 0) { slow = slowFactor + (1 - slowFactor) * Math.max(0, 1 - slowLeft / 150); slowLeft -= dt; }   // (back to full speed over the last 150 ms)
         owed += (dt > 250 ? STEP : dt) * SPEED * slow;   // (back from another app, or a long hitch: no racing to catch up)
         let n = 0;
         while (owed >= STEP && n++ < MAX_STEPS) {
@@ -1451,6 +1449,7 @@ function drawFrame(between, dt = 1 / 60) {
         }
         if (owed >= STEP) owed = 0;
     }
+    FX.time(slow);
     drawFrame(clockOn ? owed / STEP : 1, Math.min(dt, 50) / 1000 * slow);
 })();
 
@@ -1754,9 +1753,11 @@ function mergeGems(bodyA, bodyB, at) {
     Composite.remove(engine.world, [bodyA, bodyB]);
     const merged = spawnItem(midX, midY, mergedTier, true);
     merged.made = true;
+    FX.owe(points);
     Gems.merge(bodyA, bodyB, merged, (x, y) => {   // (the two rush into each other first; then the sparks and the points)
-        showPop(x, y, points);
-        FX.merge(x, y, TIERS[mergedTier], shown);
+        FX.merge(x, y, TIERS[mergedTier], shown, { tier: mergedTier, made: merged });
+        showPop(x, y, points, TIERS[mergedTier]);
+        if (mergedTier >= 7) slowMo(mergedTier >= 9 ? 0.24 : 0.34, mergedTier >= 9 ? 480 : 280);   // (a great one: the jar holds its breath)
     });
     if (seeded) merged.seeded = true;
     if (call && bodyA.tier === call.tier && Math.abs(midX - call.x) < TIERS[mergedTier]) merged.sitFor = { x: call.x, tier: call.tier };   // (COME HERE: made where the pets are called to)
