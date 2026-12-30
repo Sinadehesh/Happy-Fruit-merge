@@ -963,6 +963,52 @@ const Worlds = (() => {
         }
     };
 
+    // A quiet field: waves that cross each other, thin paths round the jar, and something small running along each
+    SCENES.atoms = {
+        glass: '#ccffe9', wave: '#98ffd6', dark: ['#4a947d', '#03140f', 0.12, 0.34],
+        // the paths: ellipses [x, y, half its length, half its width, how it is turned]
+        paths(p) {
+            const { w, h, bowl, jar } = p, [x, y, r] = bowl ? [bowl.x, bowl.y, bowl.r] : [jar.x + jar.w / 2, jar.y + jar.h / 2, jar.w / 2], out = [];
+            for (let i = 0; i < 6; i++) out.push([x, y, r * (1.24 + 0.2 * i), r * (0.46 + 0.05 * i), i * Math.PI / 6 + 0.32]);
+            for (const [cx, cy, s] of p.wide ? [[0.12, 0.22, 74], [0.88, 0.7, 92]] : [[0.1, 0.18, 40], [0.92, 0.86, 48]]) for (let i = 0; i < 3; i++) out.push([w * cx, h * cy, s, s * 0.36, i * Math.PI / 3 + 0.2]);
+            return out;
+        },
+        paint(p) {
+            const { w, h, g, rnd, jar, bowl } = p, F = p.floor, all = this.paths(p), [cx, cy, big] = all[0];
+            p.sky([0, '#021613'], [0.5, '#0a4a3e'], [1, '#02100d']);
+            p.light(cx, cy, Math.max(h * 0.55, big * 1.9), '#37d79c', 0.6); p.light(w * 0.08, h * 0.1, h * 0.24, '#d8ff8a', 0.16);
+            // waves from two places, and the stripes where they meet
+            const x1 = w * 0.1, y1 = h * 0.18, x2 = w * 0.92, y2 = h * 0.86, long = p.wide ? 13 : 9;
+            p.cloud(4, (x, y) => { const a = Math.hypot(x - x1, y - y1), b2 = Math.hypot(x - x2, y - y2), v = (Math.sin(a / long) / (1 + a / 500) + Math.sin(b2 / long) / (1 + b2 / 500)) * 0.5; return [150, 255, 214, 0.11 * v + 0.05]; });
+            // small crosses, a measured field
+            g.strokeStyle = 'rgba(170, 255, 220, 0.2)'; g.lineWidth = 1; g.beginPath(); const step = 58; for (let y = (h / 2) % step; y < h; y += step) for (let x = (w / 2) % step; x < w; x += step) { g.moveTo(x - 3, y); g.lineTo(x + 3, y); g.moveTo(x, y - 3); g.lineTo(x, y + 3); } g.stroke();
+            // the paths, and soft balls of glass in the distance
+            for (const [x, y, a, b2, turn] of all) for (const [lw, k] of [[4, 0.07], [1.1, 0.42]]) { g.lineWidth = lw; g.strokeStyle = `rgba(190, 255, 226, ${k})`; g.beginPath(); g.ellipse(x, y, a, b2, turn, 0, TAU); g.stroke(); }
+            const ball = (q, x, y, r, c) => { q.light(x, y, r * 2.2, c, 0.4); q.g.fillStyle = q.rad(x - r * 0.35, y - r * 0.4, r * 1.45, [0, '#ffffff'], [0.16, mix(c, '#ffffff', 0.55)], [0.55, c], [1, mix(c, '#02100d', 0.72)]); q.g.beginPath(); q.g.arc(x, y, r, 0, TAU); q.g.fill(); };
+            for (const i of [6, 9]) ball(p, all[i][0], all[i][1], all[i][2] * 0.2, i === 6 ? '#ffc85c' : '#ff8a6a');
+            p.soft(4, q => { for (const [x, y, r, c] of [[0.86, 0.13, 0.022, '#6fe0ff'], [0.06, 0.56, 0.03, '#8affc4'], [0.95, 0.42, 0.018, '#ffd36a'], [0.2, 0.93, 0.02, '#6fe0ff']]) ball(q, x * w, y * h, r * h, c); });
+            // the bowl floats over a disc of light
+            const dy = bowl ? bowl.y + bowl.r + p.foot + 10 : F, dr = jar.w * 0.3; p.light(cx, dy, dr * 1.8, '#7dffcb', 0.75, 'screen', 0.16);
+            for (const [k, a] of [[1, 0.75], [0.7, 0.4], [1.32, 0.25]]) { g.lineWidth = 1.6; g.strokeStyle = `rgba(200, 255, 230, ${a})`; g.beginPath(); g.ellipse(cx, dy, dr * k, dr * k * 0.12, 0, 0, TAU); g.stroke(); }
+            p.calm('#020f0c', 0.5, 0.42);
+        },
+        glow(p) {
+            const { w, h, g } = p, all = this.paths(p), [cx, cy, big] = all[0]; p.soft(8, q => { q.light(cx, cy, big * 1.7, '#6dffc0', 0.5, 'lighter'); q.light(cx, p.floor, Math.max(w * 0.5, 240), '#8dffd2', 0.45, 'lighter', 0.24); });
+            g.globalCompositeOperation = 'lighter'; for (const [x, y, a, b2, turn] of all) for (const [lw, k] of [[5, 0.1], [1.4, 0.6]]) { g.lineWidth = lw; g.strokeStyle = `rgba(190, 255, 226, ${k})`; g.beginPath(); g.ellipse(x, y, a, b2, turn, 0, TAU); g.stroke(); }
+        },
+        life(p) {
+            const all = this.paths(p), pics = [dot('#fff0a8', 0.24), dot('#a8ffe0', 0.24), dot('#ffb89a', 0.24)], runs = all.map((q, i) => ({ q, a: p.R() * TAU, v: (i < 6 ? p.rnd(0.24, 0.5) : p.rnd(0.9, 1.5)) * (i % 2 ? 1 : -1), pic: pics[i % 3], s: i < 6 ? 6 : 4 })), rings = [0, 0.33, 0.67];
+            return (g, t, dt, e) => {
+                // slow waves go out from the middle
+                g.strokeStyle = '#a8ffdc'; g.lineWidth = 1.4; for (const o of rings) { const k = (t * 0.07 + o) % 1; g.globalAlpha = 0.3 * (1 - k) * Math.min(1, k * 6); g.beginPath(); g.arc(all[0][0], all[0][1], all[0][2] * (0.8 + 1.9 * k), 0, TAU); g.stroke(); }
+                for (const r of runs) {
+                    r.a += r.v * dt * (1 + 2.4 * e); const [x, y, a, b2, turn] = r.q, c = Math.cos(turn), n = Math.sin(turn);
+                    for (let i = 0; i < 4; i++) { const u = r.a - Math.sign(r.v) * i * 0.055, ex = Math.cos(u) * a, ey = Math.sin(u) * b2, s = r.s * (1 - i * 0.2) * (1 + 0.4 * e); g.globalAlpha = 0.95 - i * 0.26; g.drawImage(r.pic, x + ex * c - ey * n - s, y + ex * n + ey * c - s, 2 * s, 2 * s); }
+                }
+            };
+        }
+    };
+
     // ---------- the page ----------
     const root = document.documentElement, el = (tag, cls) => { const e = document.createElement(tag); e.className = cls; e.setAttribute('aria-hidden', 'true'); return e; };
     const page = el('div', ''), still = el('canvas', 'w-still'), glow = el('canvas', 'w-glow'), gold = el('canvas', 'w-gold'), life = el('canvas', 'w-life'), dim = el('i', 'w-dim');
