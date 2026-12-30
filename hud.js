@@ -24,18 +24,11 @@ const Hud = (() => {
         const cuts = Array.from({ length: FEVER.every }, (_, i) => `<path d="M32 3v7" transform="rotate(${360 * i / FEVER.every} 32 32)"/>`).join('');
         place.innerHTML = `<div id="gauge" class="cold" role="img" aria-label="Combo">
             <svg viewBox="0 0 64 64" aria-hidden="true">
-                <defs>
-                    <linearGradient id="fire-out" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff3d2e"/><stop offset="0.5" stop-color="#ff8a1f"/><stop offset="1" stop-color="#ffd23d"/></linearGradient>
-                    <linearGradient id="fire-in" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe14d"/><stop offset="1" stop-color="#fffbe0"/></linearGradient>
-                </defs>
                 <circle class="disc" cx="32" cy="32" r="30"/>
                 <circle class="track" cx="32" cy="32" r="25.5"/>
                 <circle class="arc" cx="32" cy="32" r="25.5" pathLength="100" stroke-dasharray="0 200" transform="rotate(-90 32 32)"/>
                 <g class="cuts">${cuts}</g>
-                <g class="flame"><g class="lick">
-                    <path fill="url(#fire-out)" d="M33 11c1.500 6.500 5 9 8 13 2.600 3.400 4.500 7 4.500 11.300C45.500 43 39.600 48 32 48s-13.500-5-13.500-12.500c0-4.600 2.300-7.900 4.800-10.900.4 2.300 1.300 3.900 2.900 4.900C25.300 23.500 28 16 33 11z"/>
-                    <path fill="url(#fire-in)" d="M32.500 28c.9 3.300 6 5.600 6 11.200 0 4.300-2.900 6.800-6.500 6.800s-6.500-2.500-6.500-6.600c0-2.900 1.500-4.700 3-6.300.3 1.300.8 2 1.700 2.500-.2-2.800.6-5.500 2.300-7.600z"/>
-                </g></g>
+                <g class="flame"><use class="lick" href="#flame"/></g>
             </svg>
             <b id="worth"></b>
             <i class="puff"></i>
@@ -144,13 +137,30 @@ const Hud = (() => {
         scoreEl.classList.toggle('long', score >= 100000);
     }
 
+    // ---------- Gem Rush: the three stars, and the points the next one takes ----------
+    let goal = null, got = -1;
+    function makeGoal() {
+        if (!RUSH || !window.rushStars) return;
+        $('row-right').innerHTML = `<div id="rush-goal"><span>${'<img src="assets/ui/icon_star.png" alt="">'.repeat(3)}</span><b></b></div>`;
+        goal = $('rush-goal');
+    }
+    function stars(fresh) {
+        const n = rushStars.filter(t => score >= t).length;
+        if (n === got) return;
+        const won = n > got && !fresh;
+        got = n;
+        goal.querySelectorAll('img').forEach((im, i) => im.classList.toggle('on', i < n));
+        goal.querySelector('b').textContent = n < rushStars.length ? rushStars[n].toLocaleString('en-US') : 'All three!';
+        if (won) { replay(goal, 'won'); Sound.play('star', n - 1); Haptics.play('merge', 4 + n, 0); }
+    }
+
     // ---------- together ----------
     let steps = 0, seen = -1;
     function look() {
         steps++;
         if (gauge) fire();
         line();
-        if (score !== seen) { crown(score < seen); seen = score; }
+        if (score !== seen) { crown(score < seen); if (goal) stars(score < seen); seen = score; }
     }
     function fresh() {   // a new game, or one that was saved: nothing is announced
         alarm = alarmShown = beat = 0; near = -1; relief = -600;
@@ -161,11 +171,12 @@ const Hud = (() => {
         barAt = -1; passed = false; close = false;
         $('best-box').classList.remove('close');
         scoreEl.classList.remove('round');
-        crown(true); seen = score;
+        crown(true); got = -1; if (goal) stars(true);
+        seen = score;
     }
     window.addEventListener('DOMContentLoaded', () => {
         if (!ON) return;
-        makeGauge(); makeDanger(); makeCrown(); fresh();
+        makeGauge(); makeDanger(); makeCrown(); makeGoal(); fresh();
         Matter.Events.on(engine, 'afterUpdate', look);
         onGame('restart', fresh);
         onGame('comboBreak', n => { if (gauge && n >= 3) { replay(gauge, 'gone'); if (n >= 5) Sound.play('comboLost'); } });

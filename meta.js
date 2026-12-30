@@ -25,6 +25,7 @@
         wheel: 'assets/ui/icon_wheel.png', gift: 'assets/ui/icon_gift.png', undo: 'assets/ui/icon_undo.png' };
     const img = (src, cls) => { const i = document.createElement('img'); i.src = src; i.alt = ''; if (cls) i.className = cls; return i; };
     const watch = () => document.querySelector('#tile-rush .icon-watch').cloneNode(true);
+    const flame = () => { const i = document.createElement('span'); i.className = 'icon-flame'; i.innerHTML = '<svg viewBox="16 8 32 42"><use href="#flame"/></svg>'; return i; };
 
     // ---------- profile ----------
     const PROFILE_KEY = `${GAME.id}.profile`;
@@ -33,9 +34,9 @@
     const saveProfile = () => { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(P)); } catch (e) {} };
 
     // ---------- 200 levels ----------
-    // Total XP to reach a level, 1 XP per point scored plus bonuses. About 250,000 points are scored in an
-    // hour (measured), so Level 2 comes in the first minute or two, Level 10 after about an hour, Level 50
-    // after about 22 hours and Level 200 after about 300.
+    // Total XP to reach a level, 1 XP per point scored plus bonuses. About 330,000 points are scored in an
+    // hour (measured), so Level 2 comes in the first minute, Level 10 after about three quarters of an hour,
+    // Level 50 after about 17 hours and Level 200 after about 230.
     const MAX_LEVEL = 200;
     const xpFor = n => n <= 1 ? 0 : Math.round(250000 * Math.pow((n - 1) / 9, 1.84) / 100) * 100;
     const levelOf = xp => { let n = 1; while (n < MAX_LEVEL && xpFor(n + 1) <= xp) n++; return n; };
@@ -231,13 +232,14 @@
     const tzMs = () => new Date().getTimezoneOffset() * 60000;
     const periodNow = () => Math.floor((Date.now() - tzMs()) / (QUEST_HOURS * 3600000));
     const periodEnds = p => (p + 1) * QUEST_HOURS * 3600000 + tzMs();
-    // targets from measured play: a game scores about 12,000 (1 in 10 beats 17,000, 1 in 30 beats 21,000),
-    // the best combo in a game is about 15, and an hour makes about 131 Turquoise, 49 Gold Nuggets,
-    // 13 Rubies and 1 Opal. Easy is about 10 minutes, medium about half an hour, hard about an hour or more.
+    // targets from measured play (tools/bench.js, with Fever and the Rainbow gem): a game scores about 16,500 (1 in 4
+    // beats 19,000, 1 in 10 beats 27,000), the best combo in a game is about 16, it has 2 Fevers and 2 Rainbow gems,
+    // and an hour makes about 131 Turquoise, 49 Gold Nuggets, 13 Rubies and 1 Opal. Easy is about 10 minutes, medium
+    // about half an hour, hard about an hour or more.
     const QUEST_POOL = {
-        easy: [{ k: 'make', t: 6, n: 30 }, { k: 'make', t: 7, n: 10 }, { k: 'games', n: 4 }, { k: 'score1', n: 12000 }, { k: 'combo', n: 15 }],
-        medium: [{ k: 'make', t: 7, n: 25 }, { k: 'make', t: 8, n: 6 }, { k: 'score1', n: 17000 }, { k: 'total', n: 120000 }, { k: 'combo', n: 21 }, { k: 'rush', n: 2 }],
-        hard: [{ k: 'make', t: 8, n: 14 }, { k: 'make', t: 9, n: 1 }, { k: 'total', n: 300000 }, { k: 'score1', n: 21000 }, { k: 'combo', n: 29 }, { k: 'rush', n: 3 }, { k: 'games', n: 20 }]
+        easy: [{ k: 'make', t: 6, n: 30 }, { k: 'make', t: 7, n: 10 }, { k: 'games', n: 4 }, { k: 'score1', n: 16000 }, { k: 'combo', n: 15 }, { k: 'fever', n: 5 }],
+        medium: [{ k: 'make', t: 7, n: 25 }, { k: 'make', t: 8, n: 6 }, { k: 'score1', n: 25000 }, { k: 'total', n: 160000 }, { k: 'combo', n: 21 }, { k: 'rush', n: 2 }, { k: 'fever', n: 15 }, { k: 'rainbow', n: 12 }],
+        hard: [{ k: 'make', t: 8, n: 14 }, { k: 'make', t: 9, n: 1 }, { k: 'total', n: 400000 }, { k: 'score1', n: 30000 }, { k: 'combo', n: 29 }, { k: 'rush', n: 3 }, { k: 'games', n: 20 }]
     };
     const QUEST_REWARD = { easy: { xp: 3000, zaps: 1, stars: 0 }, medium: { xp: 8000, zaps: 2, stars: 0 }, hard: { xp: 20000, zaps: 2, stars: 1 } };
     let Q = (() => { try { return JSON.parse(localStorage.getItem(QUEST_KEY)); } catch (e) { return null; } })();
@@ -294,6 +296,8 @@
         if (q.k === 'score1') return [img(ICON.daily), `Score ${fmt(q.n)} in one game`];
         if (q.k === 'total') return [img(ICON.daily), `Score ${fmt(q.n)} in all`];
         if (q.k === 'combo') return [img(ICON.zap), `Get a ${q.n}x combo`];
+        if (q.k === 'fever') return [flame(), `Start Fever ${q.n} times`];
+        if (q.k === 'rainbow') return [RAINBOW ? img(RAINBOW.url) : img(ICON.star), `Lift ${q.n} gems with a Rainbow gem`];
         return [watch(), `Get ${q.n} stars in Gem Rush`];
     }
     function timeLeft(ms) {
@@ -362,7 +366,10 @@
 
     // ---------- Gem Rush: 90 seconds, stars for the score ----------
     const RUSH_MS = 90000;
-    const RUSH_STARS = [8000, 11500, 14000];   // measured 90-second runs: about 1 in 5 below 8,000, half above 11,000, 1 in 12 above 14,000
+    // measured 90-second runs (tools/bench.js): about 1 in 5 below 10,000, 6 in 10 above 14,000, 1 in 3 above 18,000. In a round
+    // jar the gems come together one pair at a time, and a run scores about a quarter of that.
+    const RUSH_STARS = SWIRL ? [3000, 5000, 9000] : [10000, 14000, 18000];
+    window.rushStars = RUSH_STARS;   // (hud.js shows the next one)
     const RUSH_REWARD = [{ xp: 1000 }, { xp: 3000, zaps: 1 }, { xp: 6000, zaps: 1, stars: 1 }];   // for each star reached
     let rushLeft = RUSH_MS, rushStarted = false, rushExtended = false, rushPaid = 0, lastTick = 0, last = performance.now();
     const rushStarsFor = sc => RUSH_STARS.filter(t => sc >= t).length;
@@ -654,6 +661,8 @@
             else if (q.k === 'combo') s.have = Math.max(s.have, comboNow);
         });
     });
+    onGame('fever', on => { if (on) questUpdate((q, s) => { if (q.k === 'fever') s.have++; }); });
+    onGame('rainbow', what => { if (what === 'merge') questUpdate((q, s) => { if (q.k === 'rainbow') s.have++; }); });
     onGame('discover', tier => addXP(250 * (tier + 1)));   // (game.js THE SWIRL: a level made for the first time ever)
     onGame('gameOver', (reason, sc) => {
         questUpdate((q, s) => { if (q.k === 'games') s.have++; });
