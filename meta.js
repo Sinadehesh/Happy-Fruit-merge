@@ -674,6 +674,7 @@
                 // the next gem is the same kind, so it can merge with the one on the board
                 setTimeout(() => {
                     if (tut !== 3) return;
+                    rainbow.now = false;   // (nor a Rainbow gem, which joins any)
                     currentTier = tier;
                     updateUI();
                     tutShow('Two of the same gem merge into a better one. Drop it on its twin!', sameGemSpot());
