@@ -1479,18 +1479,28 @@ function drawFrame(between) {   // between: how far the picture is from the step
 })();
 
 // --- FEVER --- (GAME.fever: Gem Jar; not in the Gem Mine, whose stages are measured without it)
-// A combo that reaches 10 starts Fever, and so does every tenth merge after it (20, 30, ...): for ten seconds of play
-// every merge is worth double. Started again while it runs, the ten seconds begin anew; a combo that ends does not end
-// it. It is counted in steps, so it stands still while the game does. The classes `fever` and `fever-last` (its last two
-// seconds) are on <body> for the looks; feverLeft() goes from 1 to 0 for a countdown.
+// Every merge of a combo fills a gauge. Ten of them fill it (twenty in a twins set, where two gems fall with every drop
+// and a combo lasts and lasts), and Fever starts: for ten seconds of play every merge is worth double. A combo that ends
+// does not end it. Merges while it runs do not count for the next one: when it is over the gauge begins again from
+// nothing, as it does when a combo ends. (Counted straight on, at 20, 30, ..., the Royal Twins were in Fever nearly from
+// the first drop to the last, and it was nothing special there any more.) It is counted in steps, so it stands still
+// while the game does. The classes `fever` and `fever-last` (its last two seconds) are on <body> for the looks;
+// feverFill() is the gauge, 0 to 1, and feverLeft() goes from 1 to 0 for a countdown.
 const FEVER = GAME.fever && !MINE ? {
-    every: 10,                               // merges in a combo
+    every: TWINS ? 20 : 10,                  // merges in a combo
     steps: Math.round(10 * 60 * SPEED),      // how long it lasts: ten seconds
     last: Math.round(2 * 60 * SPEED),        // ...the last of them, as a warning
     times: 2,                                // what the points are multiplied by
 } : null;
-let fever = 0;   // the steps that are left of it (0: it is off)
+let fever = 0;       // the steps that are left of it (0: it is off)
+let feverFrom = 0;   // the merge of the combo after which the gauge began
 const feverLeft = () => FEVER ? fever / FEVER.steps : 0;
+const feverFill = () => !FEVER ? 0 : fever > 0 ? 1 : Math.max(0, Math.min(1, (combo - (combo < feverFrom ? 0 : feverFrom)) / FEVER.every));
+function feverGrows() {   // one merge more in the combo
+    if (combo <= feverFrom) feverFrom = 0;   // (a new combo has begun)
+    if (!(fever > 0) && combo - feverFrom >= FEVER.every) startFever();
+    if (fever > 0) feverFrom = combo;
+}
 function feverLook() {
     document.body.classList.toggle('fever', fever > 0);
     document.body.classList.toggle('fever-last', fever > 0 && fever <= FEVER.last);
@@ -1521,7 +1531,7 @@ if (FEVER) {
         if (!(fever > 0) || isGameOver) return;
         if (fever === 1) stopFever(); else if (--fever === FEVER.last) feverLook();
     });
-    onGame('restart', () => stopFever(true));
+    onGame('restart', () => { stopFever(true); feverFrom = 0; });
 }
 
 const wallOptions = { isStatic: true, render: { fillStyle: '#34495e' } };
@@ -1791,7 +1801,7 @@ function mergeGems(bodyA, bodyB, at) {
     // (a swirl: the combo counts the player's own drops, an item onto its like or right beside it: THE SWIRL)
     const counts = !SWIRL || swirlDirect || !!(bodyA.meeting || bodyB.meeting);
     if (counts) combo++;
-    if (FEVER && counts && combo % FEVER.every === 0) startFever();   // (before the points: the merge that starts it is worth double as well)
+    if (FEVER && counts) feverGrows();   // (before the points: the merge that starts Fever is worth double as well)
     if (SWIRL && swirlDirect) dangerTimer = 0;   // (...and with too many in the jar, such a drop starts the countdown again; one that lands beside its like does when it lands)
     dropsWithoutMerge = 0;
     const shown = counts ? combo : 0;   // the combo this merge shows and sounds
@@ -2770,6 +2780,7 @@ function saveGame() {
     const data = { v: 1, score, current: currentTier, next: nextTier, combo, dropsWithoutMerge, revived: revives, items, float: FLOAT };
     if (DAILY) Object.assign(data, { date: TODAY, rng: dropRandom.getState(), made, maxCombo });
     if (fever > 0) data.fever = fever;                                  // (the steps left of it)
+    if (feverFrom > 0) data.feverFrom = feverFrom;                      // (and where its gauge began)
     if (rainbow.now || rainbow.next) data.rainbow = [+rainbow.now, +rainbow.next];
     if (ERUPT) data.heat = heat;   // (full: a lava bomb is in the hand, or on its way down)
     if (TWINS) { data.mate = currentMate; data.nextMate = nextMate; }   // (the other gem of the pair in hand, and of the next)
@@ -2816,6 +2827,7 @@ function loadGame() {
         if (rainbow.now) currentTier = RAINBOW.size;
         if (rainbow.next) nextTier = RAINBOW.size;
     }
+    feverFrom = Math.max(0, data.feverFrom | 0);
     if (FEVER && data.fever > 0) window.addEventListener('load', () => setFever(data.fever));   // (once everything that shows it is there)
     if (BEAT) setTune(!data.sour);
     if (LAVA && Array.isArray(data.lava)) {   // (the lava stands where it stood, with the pile on it)
@@ -3194,7 +3206,7 @@ function snapshot() {
             tier: b.tier, rainbow: !!b.rainbow, x: b.position.x, y: b.position.y, angle: b.angle,
             vx: b.velocity.x, vy: b.velocity.y, spin: b.angularVelocity, dropping: !!b.isDropping, heat: b.heat || 0 })),
         score, bestScore, isNewBest, combo, dropsWithoutMerge, current: currentTier, next: nextTier, mate: currentMate, nextMate, heat, bomb,
-        fever, rainbow: { ...rainbow },
+        fever, feverFrom, rainbow: { ...rainbow },
         swirl: [swirlMerges, swirlTop], orbits: SWIRL ? swirlKeep(jar) : null, timer: dangerTimer, tune: inTune, lava: [lavaAsk, lavaDrops, lavaY, eruptIn], lavaHigh: [lavaWant, lavaY],
         cinders: CLASH || LAVA ? cinders().map(c => ({ x: c.position.x, y: c.position.y, r: c.circleRadius, angle: c.angle, vx: c.velocity.x, vy: c.velocity.y })) : [],
         daily: DAILY ? { rng: dropRandom.getState(), made: made.slice(), maxCombo } : null
@@ -3231,6 +3243,7 @@ function undoLastDrop() {
     currentMate = s.mate;
     nextMate = s.nextMate;
     Object.assign(rainbow, s.rainbow);
+    feverFrom = s.feverFrom;
     setFever(s.fever);
     [swirlMerges, swirlTop] = s.swirl;   // (THE SWIRL: the pattern and the kinds that are dropped go back too)
     if (BEAT) setTune(s.tune);           // (THE BEAT: and whether the jar was in tune)

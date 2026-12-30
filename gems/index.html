@@ -53,11 +53,15 @@
         .best.new-best svg { animation: crown-bounce 0.6s ease; }
         #btn-settings { background: none; border: none; padding: 0; cursor: pointer; width: 42px; height: 42px; }
         #btn-settings svg { width: 100%; height: 100%; }
+        /* the score stays in the middle, whatever stands at its sides (each side: at most 92px on a phone 360px wide) */
+        #score-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin: 6px 0 14px; }
+        #row-left { justify-self: start; }
+        #row-right { justify-self: end; }
+        #score-val.long { font-size: 48px; }   /* six figures: smaller, so that the sides keep their room (hud.js) */
         #score-val {
             font-size: 62px;
             font-weight: 800;
             line-height: 1;
-            margin: 6px 0 14px;
             text-shadow: 0 3px 0 rgba(0, 0, 0, 0.15);
             transition: transform 0.08s;
         }
@@ -772,7 +776,9 @@
             .best { font-size: 22px; }
             .best svg { width: 32px; height: 26px; }
             #btn-settings { width: 34px; height: 34px; }
-            #score-val { font-size: 44px; margin: 2px 0 8px; }
+            #score-row { margin: 2px 0 8px; }
+            #score-val { font-size: 44px; }
+            #score-val.long { font-size: 36px; }
             .game-board { width: min(100%, 450px, calc((100vh - 176px) * 450 / 640)); }
             .tray { min-height: 60px; }
             #next-img, #next-mate { width: 52px; height: 52px; }
@@ -866,7 +872,12 @@
             </button>
         </div>
 
-        <div id="score-val">0</div>
+        <!-- the big score, between the combo's gauge (hud.js) and the missions (missions.js) -->
+        <div id="score-row">
+            <div id="row-left"></div>
+            <div id="score-val">0</div>
+            <div id="row-right"></div>
+        </div>
 
         <div id="board" class="game-board">
             <div id="toast"></div>
