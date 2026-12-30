@@ -688,7 +688,7 @@
             else if (q.k === 'combo') s.have = Math.max(s.have, comboNow);
         });
     });
-    onGame('fever', on => { if (on) questUpdate((q, s) => { if (q.k === 'fever') s.have++; }); });
+    onGame('fever', on => { if (on && fever === FEVER.steps) questUpdate((q, s) => { if (q.k === 'fever') s.have++; }); });   // (not one that comes back with the saved game or a drop taken back: only a new one is whole)
     onGame('rainbow', what => { if (what === 'merge') questUpdate((q, s) => { if (q.k === 'rainbow') s.have++; }); });
     onGame('discover', tier => addXP(250 * (tier + 1)));   // (game.js THE SWIRL: a level made for the first time ever)
     onGame('gameOver', (reason, sc) => {

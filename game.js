@@ -3225,7 +3225,11 @@ function loadGame() {
         if (rainbow.next) nextTier = RAINBOW.size;
     }
     feverFrom = Math.max(0, data.feverFrom | 0);
-    if (FEVER && data.fever > 0) window.addEventListener('load', () => setFever(data.fever));   // (once everything that shows it is there)
+    if (FEVER && data.fever > 0) {   // (it runs from the first moment: pictures and songs may take long to come, and it would be lost to anybody who left before that)
+        fever = Math.min(FEVER.steps, data.fever | 0);
+        feverLook();
+        window.addEventListener('load', () => { if (fever > 0) emitGame('fever', true); });   // (once everything that shows it is there)
+    }
     if (BEAT) setTune(!data.sour);
     if (LAVA && Array.isArray(data.lava)) {   // (the lava stands where it stood, with the pile on it)
         lavaAsk = Math.max(0, data.lava[0] | 0); lavaDrops = Math.max(0, data.lava[1] | 0);
