@@ -1397,32 +1397,61 @@ const FX = (() => {
     let owed = 0;   // (points of gems that are still rushing together)
     const owe = n => { owed += n; };
     const flying = () => { let n = owed; for (const f of flights) n += f.n; return n; };
-    // times: they are worth this many times as much: "+60 x2"; in gold in Fever (gold), else in ice blue (on the beat)
+    // In a chain a lot is said at once, so every text gets a place of its own: the big word is in the middle, one at a
+    // time, and a number stands where nothing is written yet, over its gem or beside it. written: what is there now,
+    // as [middle x, middle y, half its width, half its height]
+    function written() {
+        const list = [];
+        for (const e of effects) {
+            if (e.t > e.dur - 0.15) continue;
+            if (e.kind === 'word') list.push([W / 2, wordY(), Letters.width(e.text, e.size) / 2, e.size * 0.5]);
+            else if (e.kind === 'praise') { const i = img[e.name], w = Math.min(e.size, W - 30); list.push([e.x, e.y + (e.low || 0), w / 2, i && i.width ? w * i.height / i.width / 2 : 40]); }
+            else if (e.kind === 'title') list.push([W / 2, e.y, W / 2 - 40, e.tall]);
+            else if (e.kind === 'combo') list.push([e.tx, e.ty + clearOfWord(e, e.ty, 66), Letters.width(e.text, e.size, 'cool') / 2 + 6, e.size * 0.62]);
+        }
+        for (const f of flights) if (f.t < f.hold) list.push([f.x, f.y, f.half, f.size * 0.5]);
+        return list;
+    }
+    // how far a label at y has to move so that it is `need` px from the big word in the middle of the jar
+    function clearOfWord(e, y, need) {
+        const at = wordY();
+        if (Math.abs(y - at) >= need || !effects.some(p => (p.kind === 'praise' || p.kind === 'word') && p !== e)) return 0;
+        return (y < at ? at - need : at + need) - y;
+    }
+    function placeFor(x, y, r, half, tall) {
+        const list = written(), side = r + half + 2, up = y - r - tall * 0.85;
+        let best = null, least = Infinity;
+        [[x, up], [x + side, y - r * 0.35], [x - side, y - r * 0.35], [x, up - tall * 2 - 4], [x + side * 0.8, up], [x - side * 0.8, up], [x, y + r + tall]].forEach(([px, py], i) => {
+            px = Math.max(half, Math.min(W - half, px)); py = Math.max(tall + 4, Math.min(H - tall - 4, py));
+            let over = i * 60;   // (the first places are the better ones)
+            for (const [bx, by, bw, bh] of list) over += Math.max(0, half + bw - Math.abs(px - bx)) * Math.max(0, tall + bh - Math.abs(py - by));
+            over += 2 * Math.max(0, half + r * 0.7 - Math.abs(px - x)) * Math.max(0, tall + r * 0.7 - Math.abs(py - y));   // (never on the new gem itself)
+            if (over < least) { least = over; best = [px, py]; }
+        });
+        return best;
+    }
+    // times: they are worth this many times as much: "+60" and a small x2; in gold in Fever (gold), else in ice blue (on the beat)
     function points(x, y, n, r = 0, times = 1, gold = times > 1) {
         owed = Math.max(0, owed - n);
         if (n <= 0) return;
-        const big = Math.max(0, Math.min(1, (Math.log10(Math.max(1, n)) - 1.5) / 2.3)), size = 21 + 25 * big, text = times > 1 ? `+${n / times} x${times}` : `+${n}`;   // (30 points: 0, 6000: 1)
-        const half = Letters.width(text, size) / 2 + 6, over = y - r - size * 0.55 > 18;
-        let top = over ? y - r - size * 0.42 : Math.max(20, y);
-        for (const e of effects) {   // (a word that is there already stays readable: the number goes over or under it)
-            const at = e.kind === 'title' ? e.y : e.kind === 'word' || e.kind === 'praise' ? wordY() : null, tall = e.kind === 'title' ? e.tall + 40 : 56;
-            if (at !== null && Math.abs(top - at) < tall) top = top <= at && at - tall > 14 ? at - tall : at + tall;
-        }
-        // in a chain the one before makes room: it is off to the score at once
-        for (const f of flights) if (f.t < f.hold && Math.abs(f.x - x) < half + f.half && Math.abs(f.y - (y - r)) < 46) f.t = Math.max(f.t, f.hold);
-        flights.push({ text, n, half, x: Math.max(half, Math.min(W - half, x)), y: top, size, big, look: gold || n >= 1000 ? 'gold' : times > 1 ? 'cool' : n >= 300 ? 'warm' : 'white', x2: times > 1 ? text.indexOf('x') : -1,
-            t: -0.03, hold: Gems.calm() ? 0.5 : 0.34 + 0.3 * big, fly: 0.34, side: (x < W / 2 ? 1 : -1) * rand(14, 46) });
+        const big = Math.max(0, Math.min(1, (Math.log10(Math.max(1, n)) - 1.5) / 2.3)), size = 21 + 25 * big, text = times > 1 ? `+${n / times}x${times}` : `+${n}`;   // (30 points: 0, 6000: 1)
+        const half = Letters.width(text, size) / 2 + 4, hang = flights.filter(f => f.t < f.hold);
+        while (hang.length > 2) { const f = hang.shift(); f.t = f.hold; }   // (three at a time: the ones before are off to the score)
+        const [px, py] = placeFor(x, y, r, half, size * 0.5);
+        flights.push({ text, n, half, x: px, y: py, size, big, look: gold || n >= 1000 ? 'gold' : times > 1 ? 'cool' : n >= 300 ? 'warm' : 'white', x2: times > 1 ? text.indexOf('x') : -1,
+            t: -0.03, hold: Gems.calm() ? 0.5 : (hang.length ? 0.28 : 0.36) + 0.28 * big, fly: 0.34, side: (px < W / 2 ? 1 : -1) * rand(14, 46) });
         if (flights.length > 14) arrive(flights.shift());   // (never a crowd of them)
     }
     function arrive(f) {
         if (!Gems.calm()) effects.push({ kind: 'ping', x: goalX, y: goalY, r: 26 + 40 * f.big, col: f.look === 'white' ? '#ffffff' : '#ffd75e', t: 0, dur: 0.3 });
         if (onScored) onScored(f.n, f.big);
     }
-    function drawPoints(dt) {
+    // hang: those that hang by their gem, drawn over everything; the others are on their way, behind the words
+    function drawPoints(dt, hang) {
         for (let i = 0; i < flights.length; i++) {
             const f = flights[i];
             f.t += dt;
-            if (f.t < 0) continue;
+            if (f.t < 0 || f.t < f.hold !== hang) continue;
             const q = (f.t - f.hold) / f.fly;
             if (q >= 1) { flights.splice(i--, 1); arrive(f); continue; }
             let x = f.x, y = f.y - 9 * easeOut(Math.min(1, f.t / f.hold)), s = f.size * (f.t < 0.2 ? easeOutBack(Math.min(1, f.t / 0.2)) * (0.35 + 0.65 * Math.min(1, f.t / 0.1)) : 1), a = 1;
@@ -1436,7 +1465,8 @@ const FX = (() => {
             }
             ctx.globalAlpha = a;
             // (the x2 is stamped on it a moment later)
-            Letters.draw(ctx, K, f.text, x, y, s, f.look, f.x2 < 0 ? null : i => i < f.x2 ? [1, 0, 0] : [f.t < 0.1 ? 0 : 1.14 + Math.max(0, 0.9 - (f.t - 0.1) * 7), 0, 0]);
+            if (f.x2 < 0) Letters.draw(ctx, K, f.text, x, y, s, f.look);
+            else Letters.draw(ctx, K, f.text, x + s * 0.15, y, s, f.look, i => i < f.x2 ? [1, 0, 0] : [f.t < 0.1 ? 0 : 0.7 + Math.max(0, 1 - (f.t - 0.1) * 7), s * (i === f.x2 ? -0.06 : -0.22), -s * 0.17]);
         }
         ctx.globalAlpha = 1;
     }
@@ -1447,6 +1477,7 @@ const FX = (() => {
         const heat = count >= 10 ? 2 : count >= 5 ? 1 : 0, size = [17, 21, 26][heat] + Math.min(4, count * 0.3), text = `COMBO x${count}`;
         const half = Letters.width(text, size, 'cool') / 2 + 16, up = y - r - 64, tx = Math.max(half, Math.min(W - half, x)), ty = up > 26 ? up : Math.min(H - 30, y + r + 26);
         const e = effects.find(q => q.kind === 'combo');
+        for (const f of flights) if (f.t < f.hold && Math.abs(f.x - tx) < f.half + half && Math.abs(f.y - ty) < size) f.t = f.hold;   // (a number that is there is off to the score)
         if (e && e.dur - e.t > 0.12) Object.assign(e, { text, heat, size, tx, ty, hit: 0, t: Math.min(e.t, 0.4), dur: 0.95 + heat * 0.15 });
         else effects.push({ kind: 'combo', text, heat, size, x: tx, y: ty, tx, ty, hit: 0, t: -0.05, dur: 0.95 + heat * 0.15, off: 0, next: 0 });
     }
@@ -1487,6 +1518,7 @@ const FX = (() => {
     // Praise word for a long combo: 0 = the first word of the ladder (SWEET!) and up; bigger words for
     // higher steps. big = CONGRATULATIONS! for the biggest item
     function praise(level, big = false) {
+        if (!big && effects.some(e => e.kind === 'word' && e.look === 'gold' && e.dur - e.t > 0.25)) return;   // (FEVER! says it already)
         const name = big ? 'word_congratulations' : PRAISE[Math.min(level, PRAISE.length - 1)];
         effects = effects.filter(e => e.kind !== 'praise');   // one at a time
         const y = wordY();
@@ -1580,6 +1612,8 @@ const FX = (() => {
     }
     function word(text, cool = false, dur = 1.1, look = cool ? 'cool' : 'hot') {
         effects = effects.filter(e => e.kind !== 'word');   // one at a time
+        for (const e of effects) if (e.kind === 'praise' && !e.big) e.dur = Math.min(e.dur, e.t + 0.14);   // (praise that is there makes room)
+        for (const f of flights) if (f.t < f.hold && Math.abs(f.y - wordY()) < 50) f.t = f.hold;
         effects.push({ kind: 'word', text: String(text), look, size: Math.min(look === 'gold' ? 84 : 60, 60 * (W - 40) / Letters.width(String(text), 60)), t: 0, dur });
         if (own()) cheer(wordY(), 12);
     }
@@ -1619,11 +1653,8 @@ const FX = (() => {
     // How each kind of effect looks, k: 0 (it starts) to 1 (it is over). Those in SIGNS are words: they come last, over
     // all else, and one that would lie on another moves out of its way.
     const SIGNS = { praise: 1, word: 1, title: 1, combo: 1, tag: 1 };
-    function aside(e, y, need, dt) {   // where a label goes so that it is `need` px from the big word in the middle of the jar
-        const w = effects.find(p => (p.kind === 'praise' || p.kind === 'word') && p !== e);
-        let to = 0;
-        if (w) { const at = wordY(); if (Math.abs(y - at) < need) to = (y < at ? at - need : at + need) - y; }
-        e.off += (to - e.off) * Math.min(1, dt * 14);
+    function aside(e, y, need, dt) {   // (a label glides out of the way of the big word)
+        e.off += (clearOfWord(e, y, need) - e.off) * Math.min(1, dt * 14);
         return y + e.off;
     }
     const LOOK = {
@@ -1842,8 +1873,9 @@ const FX = (() => {
         if (bits.length) drawBits(dt);
         if (papers.length) drawPapers(dt);
         ctx.restore();
+        if (flights.length) drawPoints(dt, false);
         for (const e of effects) if (SIGNS[e.kind] || e.kind === 'ping') { e.t += dt; if (e.t < e.dur && (e.t >= 0 || e.kind === 'title')) LOOK[e.kind](e, Math.max(0, e.t / e.dur), dt); }
-        if (flights.length) drawPoints(dt);
+        if (flights.length) drawPoints(0, true);
         effects = effects.filter(e => e.t < e.dur);
     }
     // how fast the time of the jar runs (game.js slowMo): the sparks slow down with it
