@@ -76,7 +76,7 @@ const Missions = window.Missions = (() => {
             words: m => m.n > 1 ? `Use ${m.n} Rainbow gems` : 'Use a Rainbow gem', tag: m => m.n > 1 ? m.n - m.have : '' },
         // (n: the gems that may be left; it is done or not: 0 of 1 or 1 of 1)
         empty:   { most: 20, group: 2, at: () => G.drops, ask: s => s < 3 ? null : { n: Math.round(climb(s, HERE.empty + 4, HERE.empty)) }, fits: m => m.n >= HERE.empty,
-            words: m => `Clear the jar down to ${m.n} gems`, tag: m => m.n, more: () => 'After 20 drops', once: true, after: 20 },
+            words: m => `Clear down to ${m.n} gems`, tag: m => m.n, more: () => 'After 20 drops', once: true, after: 20 },
         saved:   { most: 1, group: 2, ask: s => sawSaved && s > 2 ? { n: 1 } : null, fits: () => true,
             words: () => 'Save a jar that is nearly full' }
     };
