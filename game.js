@@ -3360,6 +3360,16 @@ if (PULL) FX.threads(() => {
 // (3 on every 7th day in a row) and keeps the streak going. Its game and best score are kept apart
 // from the main game, and it can be replayed as often as you like.
 const DAILY_KEY = `${GAME.id}.daily`;
+// What is done once a day (this, and the Daily Gift and the Lucky Wheel, bonus.js) is read back each time it matters. Where the
+// browser takes nothing (its storage is full, or switched off) it is remembered here for as long as the page is open: without
+// that it was never done, and its reward came again and again.
+const Kept = (() => {
+    const here = {};
+    return {
+        read(key) { if (key in here) return here[key]; try { const v = JSON.parse(localStorage.getItem(key)); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } },
+        write(key, value) { delete here[key]; try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { here[key] = value; } }
+    };
+})();
 const made = new Array(TIERS.length).fill(0);   // items made in today's daily game, per level
 let maxCombo = 0;
 const tierName = t => SPRITES[t].split('/').pop().replace(/^\d+_|\.png$/g, '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -3387,9 +3397,7 @@ function goalProgress(g) {   // [have, need]
     if (g.kind === 'score') return [score, g.target];
     return [maxCombo, g.target];
 }
-function dailyState() {
-    try { return JSON.parse(localStorage.getItem(DAILY_KEY)) || {}; } catch (e) { return {}; }
-}
+const dailyState = () => Kept.read(DAILY_KEY) || {};
 const doneToday = () => dailyState().lastDone === TODAY;
 
 function dailyOnMerge(tier) {
@@ -3409,7 +3417,7 @@ function dailyCheck() {
     st.streak = st.lastDone === YESTERDAY ? (st.streak || 0) + 1 : 1;
     st.lastDone = TODAY;
     st.total = (st.total || 0) + 1;
-    try { localStorage.setItem(DAILY_KEY, JSON.stringify(st)); } catch (e) {}
+    Kept.write(DAILY_KEY, st);
     const reward = st.streak % 7 === 0 ? 3 : 1;
     addZaps(reward);
     updateGoal();
