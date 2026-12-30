@@ -1441,12 +1441,14 @@ const SPEED = GAME.speed || 1.3;        // game time for each ms of real time
 const MAX_STEPS = 5;                    // most steps in one frame: a slow phone slows the game down, it doesn't choke
 const runner = Runner.create();
 let clockOn = true, clockAt = null, owed = 0;   // owed: game time that has passed and is not stepped yet
-// Something is in front of the game: a panel or the home menu (the panel after a game is no cover: that game is over). The
-// game stands still behind it, whoever starts the clock: started there, it waits, and runs as soon as nothing is in front.
-const covered = () => !!document.querySelector('.overlay.show:not(#gameover):not(.out)') || !!(window.Meta && Meta.menuOpen);
+// Something is in front of the game: a panel, the home menu or the loading screen (#boot, gems/index.html); the panel after a
+// game is no cover: that game is over. The game stands still behind it, whoever starts the clock: started there, it waits, and
+// runs as soon as nothing is in front.
+const covered = () => !!document.querySelector('.overlay.show:not(#gameover):not(.out), #boot:not(.off)') || !!(window.Meta && Meta.menuOpen);
 let clockWaits = false;
 Runner.run = () => { clockWaits = covered(); clockOn = !clockWaits; return runner; };
 Runner.stop = () => { clockOn = clockWaits = false; };
+Runner.run(runner, engine);
 // Slow motion for a moment (a great merge, the last gem over the line): the game runs `factor` times as fast for `ms`
 // of real time. Only how fast it plays changes, never what happens. Not in Gem Rush, whose clock is real time, nor in a
 // set that keeps the beat of the music, nor for a player who asked their phone for less motion.
