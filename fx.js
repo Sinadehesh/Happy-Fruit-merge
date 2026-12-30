@@ -787,7 +787,7 @@ const FX = (() => {
         }
         effects.push({ kind: 'smoke', x, y, r: r * 0.8, t: 0, dur: 0.9 });
         effects = effects.filter(e => e.kind !== 'praise' && e.kind !== 'word');
-        effects.push({ kind: 'word', text: 'BOOM!', t: 0, dur: 1.1 });
+        effects.push({ kind: 'word', text: 'BOOM!', y: wordY(), t: 0, dur: 1.1 });
         quake(10, 0.7);
     }
     function burn(x, y, r) {
@@ -978,7 +978,7 @@ const FX = (() => {
     function calm(y) {
         for (let i = 0; i < 9; i++) effects.push({ kind: 'steam', x: W * (i + 0.5) / 9 + rand(-14, 14), y: Math.min(H - 6, y) - rand(0, 10), r: rand(16, 30), t: -rand(0, 0.25), dur: rand(0.9, 1.4) });
         effects = effects.filter(e => e.kind !== 'praise' && e.kind !== 'word');
-        effects.push({ kind: 'word', text: 'CALM', cool: true, t: 0, dur: 1.1 });
+        effects.push({ kind: 'word', text: 'CALM', y: wordY(), cool: true, t: 0, dur: 1.1 });
     }
     function erupt(y) {
         effects.push({ kind: 'flash', x: W / 2, y, r: W * 0.75, t: 0, dur: 0.5 });
@@ -988,7 +988,7 @@ const FX = (() => {
         }
         for (let i = 0; i < 4; i++) effects.push({ kind: 'smoke', x: W * (i + 0.5) / 4, y: y - 10, r: 70, t: -i * 0.05, dur: 1.1 });
         effects = effects.filter(e => e.kind !== 'praise' && e.kind !== 'word');
-        effects.push({ kind: 'word', text: 'ERUPTION!', t: 0, dur: 1.3 });
+        effects.push({ kind: 'word', text: 'ERUPTION!', y: wordY(), t: 0, dur: 1.3 });
         quake(13, 0.9);
     }
 
@@ -1413,20 +1413,41 @@ const FX = (() => {
         const list = [];
         for (const e of effects) {
             if (e.t > e.dur - 0.15 || e === but) continue;
-            if (e.kind === 'word') list.push([W / 2, wordY(), Letters.width(e.text, e.size) / 2, e.size * 0.5]);
+            if (e.kind === 'word') list.push([W / 2, e.y, Letters.width(e.text, e.size) / 2, e.size * 0.5]);
             else if (e.kind === 'praise') { const i = img[e.name], w = Math.min(e.size, W - 30); list.push([e.x, e.y + (e.low || 0), w / 2, i && i.width ? w * i.height / i.width / 2 : 40]); }
             else if (e.kind === 'title') list.push([W / 2, e.y, W / 2 - 40, e.tall + e.size * 0.5, e.half]);
             else if (e.kind === 'combo') list.push([e.tx, e.ty + clearOfWord(e, e.ty, 66), Letters.width(e.text, e.size, 'cool') / 2 + 6, e.size * 0.62]);
             else if (e.kind === 'guest') list.push(...e.boxes);
         }
         for (const f of flights) if (f.t < f.hold) list.push([f.x, f.y, f.half, f.size * 0.5]);
+        list.push(...notes());
         return list;
     }
+    // The game's own messages (game.js showToast, the first game's lesson, the card with the missions) are words over the jar
+    // as well, and points and combo keep clear of them: the places of those that are up, looked at now and then
+    let notesAt = -1e9, notesUp = [];
+    function notes() {
+        const now = performance.now();
+        if (now - notesAt < 200) return notesUp;
+        notesAt = now;
+        const up = [now < toastUntil && toastEl, ...document.querySelectorAll('#lesson.on, #mission-card.mi-on')].filter(Boolean);
+        if (!up.length) return notesUp = [];
+        const b = boardEl.getBoundingClientRect(), k = W / b.width, kk = W / boardEl.offsetWidth / 2;   // (their full size, also while they are popping up)
+        return notesUp = up.map(e => { const r = e.getBoundingClientRect(); return [(r.left + r.width / 2 - b.left) * k, (r.top + r.height / 2 - b.top) * k, e.offsetWidth * kk, e.offsetHeight * kk, e.id]; });
+    }
+    // where a big word pops up: in the middle of the jar, or beside the card with the missions as long as that lies there
+    const wordAt = () => wordY() - (notes().some(([, y, , h, id]) => id === 'mission-card' && Math.abs(y - wordY()) < h + 40) ? down * 84 : 0);
     // how far a label at y has to move so that it is `need` px from the big word in the middle of the jar
+    // (and the combo from a message as well: it goes to the other side of the big word then)
     function clearOfWord(e, y, need) {
-        const at = wordY();
-        if (Math.abs(y - at) >= need || !effects.some(p => (p.kind === 'praise' || p.kind === 'word') && p !== e)) return 0;
-        return (y < at ? at - need : at + need) - y;
+        const big = effects.find(p => p.kind === 'word' && p !== e) || effects.find(p => p.kind === 'praise' && p !== e), at = big ? big.y : 0;
+        let to = big && Math.abs(y - at) < need ? (y < at ? at - need : at + need) : y;
+        if (e.kind === 'combo') for (const [bx, by, bw, bh] of notes())
+            if (Math.abs(to - by) < bh + e.size * 0.6 && Math.abs(e.tx - bx) < bw + Letters.width(e.text, e.size, 'cool') / 2) {
+                to = by + down * (bh + e.size * 0.8);
+                if (big && Math.abs(to - at) < need) to = at + down * need;
+            }
+        return to - y;
     }
     function placeFor(x, y, r, half, tall) {
         const list = written(), side = r + half + 2, up = y - r - tall * 0.85;
@@ -1531,7 +1552,7 @@ const FX = (() => {
         if (!big && effects.some(e => e.kind === 'word' && e.look === 'gold' && e.dur - e.t > 0.25)) return;   // (FEVER! says it already)
         const name = big ? 'word_congratulations' : PRAISE[Math.min(level, PRAISE.length - 1)];
         effects = effects.filter(e => e.kind !== 'praise');   // one at a time
-        const y = wordY();
+        const y = big ? wordY() : wordAt();
         effects.push({ kind: 'praise', name, x: W / 2, y, size: big ? W - 40 : 200 + GAME.strength(level) * 45, big, t: 0, dur: big ? 2.2 : 1.35 });
         cheer(y, big ? 40 : 14 + level * 3);
         if (big) confetti(60);
@@ -1623,9 +1644,10 @@ const FX = (() => {
     function word(text, cool = false, dur = 1.1, look = cool ? 'cool' : 'hot') {
         effects = effects.filter(e => e.kind !== 'word');   // one at a time
         for (const e of effects) if (e.kind === 'praise' && !e.big) e.dur = Math.min(e.dur, e.t + 0.14);   // (praise that is there makes room)
-        for (const f of flights) if (f.t < f.hold && Math.abs(f.y - wordY()) < 50) f.t = f.hold;
-        effects.push({ kind: 'word', text: String(text), look, size: Math.min(look === 'gold' ? 84 : 60, 60 * (W - 40) / Letters.width(String(text), 60)), t: 0, dur });
-        if (own()) cheer(wordY(), 12);
+        const y = wordAt();
+        for (const f of flights) if (f.t < f.hold && Math.abs(f.y - y) < 50) f.t = f.hold;
+        effects.push({ kind: 'word', text: String(text), look, size: Math.min(look === 'gold' ? 84 : 60, 60 * (W - 40) / Letters.width(String(text), 60)), y, t: 0, dur });
+        if (own()) cheer(y, 12);
     }
     // A sign that another part of the game draws itself, over the jar and among the words, until it is over: { dur, draw(ctx,
     // K, e, k, dt), boxes: the places it takes just now, as in `written`, so that points and labels keep clear of them }.
@@ -1634,7 +1656,7 @@ const FX = (() => {
     const speaks = () => effects.some(e => (e.kind === 'praise' || e.kind === 'word') && e.t < e.dur - 0.12);
     function fevered() {   // (Fever starts: its name in gold, a wave of golden light behind it)
         word('FEVER!', false, 1.35, 'gold');
-        const y = wordY();
+        const y = wordAt();
         for (let i = 0; i < 3; i++) effects.push({ kind: 'surge', x: W / 2, y, r: 40, to: 210 + i * 70, art: waveArt('#ffc93d'), t: -i * 0.11, dur: 0.7, a: 0.75 - i * 0.18 });
     }
     // paper in the colours of the set's own gems, tumbling down (a floating set: up) through the jar
@@ -1743,8 +1765,8 @@ const FX = (() => {
             ctx.globalAlpha = 1;
         },
         word(e, k) {   // letter by letter, and away the same way
-            const n = e.text.length, y = wordY();
-            Letters.draw(ctx, K, e.text, W / 2, y, e.size, e.look, i => {
+            const n = e.text.length;
+            Letters.draw(ctx, K, e.text, W / 2, e.y, e.size, e.look, i => {
                 const q = (e.t - i * 0.22 / n) / 0.42, off = (e.t - e.dur + 0.3 - i * 0.12 / n) / 0.18;
                 return [q <= 0 ? 0 : elastic(Math.min(1, q)) * (off > 0 ? Math.max(0, 1 - off) : 1), 0, Math.sin(e.t * 5 - i * 0.55) * 2.4 - Math.max(0, off) * 14, Math.sin(e.t * 4 + i) * 0.03];
             });
