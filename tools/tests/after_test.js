@@ -40,7 +40,7 @@ const took = p => p.evaluate(() => Math.round(when('panel') - when('gameOver')))
     // 1. the jar is full: gems pop from the small to the great, no points, then the panel in its order   (alone: it is about time)
     {
         const p = await game(browser, 'rocks', { small: true, storage: { best: '18470', 'best.set.rocks': '18470', profile: { tutorial: true, level: 6, xp: 0, seen: 99 } } });
-        await p.evaluate(() => { const a = Meta.xpFor(6); Meta.P.xp = a + 100; emitGame('restart'); log.length = 0; Meta.addXP(Math.round((Meta.xpFor(7) - a) * 0.6)); });
+        await p.evaluate(() => { Missions.next = () => null; const a = Meta.xpFor(6); Meta.P.xp = a + 100; emitGame('restart'); log.length = 0; Meta.addXP(Math.round((Meta.xpFor(7) - a) * 0.6)); });
         const before = await p.evaluate(() => ({ jar: gems().length, xp: Meta.P.xp }));
         await end(p, 'full', 17230);
         const hidden = await p.evaluate(() => !shown('gameover') && document.querySelectorAll('#over-light.show').length === 1);
@@ -109,12 +109,13 @@ const took = p => p.evaluate(() => Math.round(when('panel') - when('gameOver')))
     parts.push((async () => {
         const p = await game(browser, 'rocks', { query: '?rush', app: true });
         const was = await p.evaluate(() => jar());
-        await end(p, 'time', 12040);
+        const goal = await p.evaluate(() => rushStars.map(n => n.toLocaleString()));
+        await end(p, 'time', await p.evaluate(() => rushStars[1] + 40));
         await panel(p);
         const a = await p.evaluate(() => document.querySelectorAll('#go-stars .on').length), ms = await took(p);
         await p.waitForTimeout(1500);
         const b = await p.evaluate(() => ({ stars: document.querySelectorAll('#go-stars .on').length, goal: text('go-next-text'), title: text('go-title') }));
-        ok("Gem Rush: time's up, a short finale, then the stars", ms <= 1150 && a === 0 && b.stars === 2 && b.goal === 'Star 3: 14,000' && b.title === "Time's up!", `${ms} ms, ${b.stars} stars, ${b.goal}`);
+        ok("Gem Rush: time's up, a short finale, then the stars", ms <= 1150 && a === 0 && b.stars === 2 && b.goal === `Star 3: ${goal[2]}` && b.title === "Time's up!", `${ms} ms, ${b.stars} stars, ${b.goal}`);
         const c = await p.evaluate(() => { document.getElementById('btn-more-time').click(); return { jar: jar(), over: isGameOver, left: Meta.rushLeft }; });
         ok('+15 seconds: all the gems are back', c.jar === was && !c.over && c.left > 14000 && !p.errs.length, p.errs.join('|'));
         await p.context().close();
@@ -163,10 +164,13 @@ const took = p => p.evaluate(() => Math.round(when('panel') - when('gameOver')))
         await panel(p); await p.waitForTimeout(2300);
         ok('the level card waits for the panel, and for the end of the next game if that has begun', !early && !over && await card());
         await p.evaluate(() => { document.getElementById('levelup').classList.remove('show'); document.getElementById('btn-restart').click(); fill(); log.length = 0;
-            window.Missions = { next: () => ({ text: 'Make 3 of them', icon: 'assets/ui/icon_star.png', have: 2, need: 3, done: false }) }; score = startBest = 0; score = 9000; startBest = 5200; isNewBest = true; bestScore = 9000; gameOver('full'); });
-        await panel(p); await p.waitForTimeout(1100);
-        const r = await p.evaluate(() => ({ goal: text('go-next-text'), left: text('go-next-left'), cheer: text('go-cheer'), best: text('go-best-val'), paper: document.querySelectorAll('.go-confetti').length, snd: snd.includes('newBest') }));
+            Missions.next = () => ({ text: 'Make 3 of them', icon: 'assets/ui/icon_star.png', have: 2, was: 1, need: 3, done: false }); score = startBest = 0; score = 9000; startBest = 5200; isNewBest = true; bestScore = 9000; gameOver('full'); });
+        await panel(p);
+        const from = await p.evaluate(() => Math.round(parseFloat(document.getElementById('go-next-fill').style.width)));
+        await p.waitForTimeout(1100);
+        const r = await p.evaluate(() => ({ to: Math.round(parseFloat(document.getElementById('go-next-fill').style.width)), goal: text('go-next-text'), left: text('go-next-left'), cheer: text('go-cheer'), best: text('go-best-val'), paper: document.querySelectorAll('.go-confetti').length, snd: snd.includes('newBest') }));
         ok('a mission comes before the other goals', r.goal === 'Make 3 of them' && r.left === '2/3', `${r.goal} ${r.left}`);
+        ok('...and its bar goes from where it was when the game began', from === 33 && r.to === 67, `${from} to ${r.to} %`);
         ok('a new best score is celebrated', r.cheer === 'New best!' && r.best === 'Before: 5,200' && r.paper > 10 && r.snd, `${r.cheer} ${r.best}`);
         await p.evaluate(() => { document.getElementById('btn-restart').click(); fill(); log.length = 0; score = 1200; startBest = 9000; isNewBest = false; gameOver('full'); });
         await panel(p); await p.waitForTimeout(300);

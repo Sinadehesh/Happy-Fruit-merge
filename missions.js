@@ -71,7 +71,7 @@ const Missions = window.Missions = (() => {
         row:     { most: 12, group: 2, at: () => G.row, ask: s => ({ n: Math.max(2, Math.round(climb(s, 1.8, HERE.row))) }), fits: m => m.n <= HERE.row,
             words: m => `Merge ${m.n} drops in a row`, tag: m => m.n },
         fever:   { most: 2, group: 2, at: () => G.fevers, ask: s => !FEVER || !HERE.fevers || s < 3 ? null : { n: s < 8 ? 1 : HERE.fevers }, fits: m => !!FEVER && m.n <= HERE.fevers,
-            words: m => m.n > 1 ? `Start Fever ${m.n} times in one game` : 'Start Fever', tag: m => m.n > 1 ? `${m.n}×` : '', more: () => `${FEVER.every} merges in one combo` },
+            words: m => m.n > 1 ? `${m.n} Fevers in one game` : 'Start a Fever', tag: m => m.n > 1 ? `${m.n}×` : '', more: () => `${FEVER.every} merges in one combo` },
         rainbow: { most: 3, group: 2, ask: s => !RAINBOW || s < 2 ? null : { n: s < 5 ? 1 : s < 9 ? 2 : 3 }, fits: () => !!RAINBOW,
             words: m => m.n > 1 ? `Use ${m.n} Rainbow gems` : 'Use a Rainbow gem', tag: m => m.n > 1 ? m.n - m.have : '' },
         // (n: the gems that may be left; it is done or not: 0 of 1 or 1 of 1)
@@ -197,7 +197,7 @@ const Missions = window.Missions = (() => {
         due = d.due && whole(d.due.xp, 1e5) && whole(d.due.zaps, 99) ? { xp: d.due.xp, zaps: d.due.zaps } : null;
         seen = d.seen && typeof d.seen.what === 'string' && Number.isFinite(d.seen.at) ? { what: d.seen.what, at: d.seen.at } : null;
         const old = Array.isArray(d.list) && d.list.length === 3 && d.list.every(good) && !d.list.every(m => m.done);
-        list = old ? d.list.map(m => ({ k: m.k, n: m.n, t: m.t, have: Math.max(0, m.have), from: whole(m.from, 1e9) ? m.from : 0, done: !!m.done })) : threeFor(step, []);
+        list = old ? d.list.map(m => ({ k: m.k, n: m.n, t: m.t, have: Math.max(0, m.have), was: Math.max(0, m.have), from: whole(m.from, 1e9) ? m.from : 0, done: !!m.done })) : threeFor(step, []);
         // one that cannot be done in the set that is played now makes room for one that can
         const fresh = old ? list.map((m, i) => !m.done && !KINDS[m.k].fits(m) && !!(list[i] = pick(KINDS[m.k].group, step, list))) : [true, true, true];
         // The game in progress came back with its counts: it goes on. Another game in progress (the other save), or a
@@ -251,7 +251,7 @@ const Missions = window.Missions = (() => {
     onGame('restart', () => {
         pay();
         G = nothing(); air = []; fresh = false; back = null;
-        for (const m of list) if (!m.done && KINDS[m.k].at) m.have = m.from = m.now = 0;
+        for (const m of list) { if (!m.done && KINDS[m.k].at) m.have = m.from = m.now = 0; m.was = m.have; }
         save();
         Show.restart();
     });
@@ -494,8 +494,8 @@ const Missions = window.Missions = (() => {
 
     // ---------- for the other parts ----------
     // list(): the three, [{ text, icon (a picture's address), have, need, done, part (0 to 1) }]; have is the best of this
-    // game for a mission that starts again with every game. next(): the open one that is nearest to done, or null.
-    const tell = m => ({ text: KINDS[m.k].words(m), icon: icon(m), have: m.have, need: need(m), done: m.done, part: m.done ? 1 : Math.max(part(m), m.have / need(m)) });
+    // game for a mission that starts again with every game, was what it was when this game began. next(): the open one that is nearest to done, or null.
+    const tell = m => ({ text: KINDS[m.k].words(m), icon: icon(m), have: m.have, was: m.was | 0, need: need(m), done: m.done, part: m.done ? 1 : Math.max(part(m), m.have / need(m)) });
     return {
         list: () => list.map(tell),
         next: () => list.filter(m => !m.done).map(tell).sort((a, b) => b.part - a.part)[0] || null,

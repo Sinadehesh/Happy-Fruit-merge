@@ -222,7 +222,7 @@
     // game like this would bring furthest
     function nearestGoal() {
         const mission = typeof Missions !== 'undefined' && Missions.next ? Missions.next() : null;
-        if (mission && !mission.done) return { id: `mission ${mission.text}`, icon: () => [typeof mission.icon === 'string' ? img(mission.icon) : mission.icon].filter(Boolean), text: mission.text, have: mission.have, need: mission.need };
+        if (mission && !mission.done) return { id: `mission ${mission.text}`, icon: () => [typeof mission.icon === 'string' ? img(mission.icon) : mission.icon].filter(Boolean), text: mission.text, have: mission.have, was: mission.was, need: mission.need };
         const all = goals(), far = g => { const to = g.have / g.need; return g.once ? to : to + Math.max(0, to - (goalsBefore[g.id] || 0) / g.need); };
         return all.find(g => g.claim) || all.find(g => g.first) || all.sort((a, b) => far(b) - far(a))[0] || null;
     }
@@ -230,7 +230,7 @@
         const g = nearestGoal(), box = $('go-next'), fill = $('go-next-fill');
         box.style.display = g ? '' : 'none';
         if (!g) return;
-        const part = have => Math.max(0, Math.min(100, have / g.need * 100)), from = Math.min(g.have, goalsBefore[g.id] || 0), left = g.need - g.have;
+        const part = have => Math.max(0, Math.min(100, have / g.need * 100)), from = Math.min(g.have, (g.was === undefined ? goalsBefore[g.id] : g.was) || 0), left = g.need - g.have;
         $('go-next-icon').replaceChildren(...g.icon());
         $('go-next-text').textContent = g.text;
         $('go-next-left').textContent = g.claim ? 'Claim' : g.need >= 1000 ? `${count(left)} to go` : `${fmt(g.have)}/${fmt(g.need)}`;

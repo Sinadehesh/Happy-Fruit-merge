@@ -18,11 +18,15 @@ const ok = checker(), only = process.argv[2] || '';
 
 const KEEP = {
     game: ['gameNo', 'overTimers', 'clockAt'],   // which game of the page it is, the timers of the last panel (all called off), when the last frame came
-    fx: ['last', 'sea', 'trailCanvas', 'trailCtx'], meta: ['last'],   // (last: when the last frame came; sea: its ripples carry the time they began)
+    // (what only decorates has dice of its own: where a spark flies differs from game to game; that none of the last game are left is checked below)
+    fx: ['last', 'sea', 'trailCanvas', 'trailCtx', 'dice', 'arts', 'waves', 'flashArt', 'placedAt', 'goalX', 'effects', 'bits', 'flights'], meta: ['last'],
+    hand: ['spots', 'was', 'speed', 'lean', 'hops', 'drawn'],   // (last: when the last frame came; sea: its ripples carry the time they began)
     haptics: ['busyUntil', 'busyPriority'], sound: ['ac', 'sfxBus', 'mixBus', 'desk', 'hurry'],   // (the sound is unlocked by the first tap)
     // the scenery stays from game to game: how long it has been moving, its golden picture (painted a moment after the page has come), timers;
     // and its light, which comes up again softly after the end of a game (where it goes to is compared: lightsGoal, fearGoal)
-    worlds: ['t', 'last', 'nth', 'again', 'golden', 'gildSoon', 'goldJar', 'lights', 'fear'],
+    worlds: ['t', 'last', 'nth', 'again', 'golden', 'gildSoon', 'goldJar', 'lights', 'fear', 'view'],
+    // the drawing of the gems: dice of its own, the pictures it has made so far and the canvas it draws on, its clock
+    gems: ['dice', 'game', 'kits', 'waiting', 'palettes', 'clock', 'last', 'canvas', 'ctx', 'strips', 'glintIn', 'rayArts', 'star', 'streaks'],
     page: ['lvl-num']   // (the level on the menu's chip, which these modes do not show)
 };
 // ...and those of game.js that are the player's: right after a restart too, but not to be spoilt
@@ -191,11 +195,14 @@ function helpers([NAMES, hands]) {
         out['tickScore'] = seen([!!tickScore.crowned]);
         if (DAILY || MINE) out['dropRandom'] = seen(dropRandom.getState());
         // what is on the screen: every element's classes, style and text, or that it is hidden
+        // (the missions' card and lines keep their last words while they are faded out; the hand's line and the jar's shade fade and sway)
         document.querySelectorAll('body, #app, #app *:not(canvas), #gameover, #settings, #menu').forEach(el => {
+            const faded = el.closest('#mission-card:not(.mi-on), #mission-say:not(.mi-on), #mission-prize:not(.mi-on)');
+            if ((faded && faded !== el) || el.matches('[id^="drop-guide"], .jar-shade')) return;
             const at = el.id || `${el.parentNode.id || el.parentNode.className || ''}>${el.nodeName}${[...el.parentNode.children].filter(c => c.nodeName === el.nodeName).indexOf(el)}`;
             const own = [...el.childNodes].filter(c => c.nodeType === 3).map(c => c.data.trim()).join('');
-            out[`page.${at}`] = el !== document.body && !el.offsetParent && getComputedStyle(el).position !== 'fixed' ? 'hidden'
-                : `${[...el.classList].sort().join(' ')} | ${(el.getAttribute('style') || '').replace(/\s+/g, ' ').trim()} | ${own}`;
+            out[`page.${at}`] = faded || (el !== document.body && !el.offsetParent && getComputedStyle(el).position !== 'fixed') ? 'hidden'
+                : `${[...el.classList].sort().join(' ')} | ${(el.getAttribute('style') || '').replace(/--near: 0;/, '').replace(/\s+/g, ' ').trim()} | ${own}`;
         });
         return out;
     };

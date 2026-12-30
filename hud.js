@@ -171,7 +171,7 @@ const Hud = (() => {
         barAt = -1; passed = false; close = false;
         $('best-box').classList.remove('close');
         scoreEl.classList.remove('round');
-        crown(true); got = -1; if (goal) stars(true);
+        crown(true); got = -1; if (goal) { goal.classList.remove('won'); stars(true); }
         seen = score;
     }
     window.addEventListener('DOMContentLoaded', () => {
