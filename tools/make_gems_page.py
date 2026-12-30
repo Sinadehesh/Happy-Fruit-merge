@@ -33,7 +33,7 @@ assert n >= 4, n
 html, n = re.subn(r'\s*<div id="car-styles">.*?</div>', '', html, flags=re.S)
 assert n == 1
 swap('<h2>Modes</h2>', '<h2>Settings</h2>')
-swap('<h2 id="go-title">The box is full!</h2>', '<h2 id="go-title">The jar is full!</h2>')
+swap('<div id="go-title">The box is full!</div>', '<div id="go-title">The jar is full!</div>')
 swap('    <script src="config.js"></script>', '''    <script>
         window.GAME_SETUP = {
             id: 'gemJar',
