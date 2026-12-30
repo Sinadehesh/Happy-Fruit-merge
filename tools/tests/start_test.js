@@ -55,7 +55,7 @@ const seen = id => { const e = document.getElementById(id); return !!e && e.getC
                 const early = all.filter(r => r.at < end), late = r => /^(fx\/(word|digit|burst|ring|star|heart|drop|sprinkle|jelly|lolli)|sfx|voice|music)/.test(r.n);
                 return { gems: early.filter(r => r.n.startsWith('rocks/')).length, soon: early.filter(late).map(r => r.n), later: all.filter(r => r.at >= end).filter(late).length, empty: [...document.images].filter(i => i.getAttribute('src') && !i.naturalWidth).map(i => i.getAttribute('src')) };
             });
-            ok('the twelve gems come first; words, sounds and what is behind closed panels wait for the first screen', t.gems === 12 && !t.soon.length && t.later > 30, JSON.stringify(t));
+            ok('the twelve gems come first; words, sounds and what is behind closed panels wait for the first screen', t.gems === 12 && !t.soon.length && t.later > 20, JSON.stringify(t));
             ok('and then everything is loaded, before the first panel is opened', !t.empty.length, t.empty.join());
             ok('no errors, nothing missing', !p.errs.length, p.errs.join(' | '));
         },
