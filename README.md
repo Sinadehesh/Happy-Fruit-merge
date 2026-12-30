@@ -30,10 +30,19 @@ Styled after Block Blast: your best score with a crown at the top left, the big 
 Any static server works, e.g. `python3 -m http.server` and open http://localhost:8000.
 
 ### Tests (`tools/tests/`)
-Headless-browser tests (Node with Playwright). They serve the copy of the game they are in by themselves; `BASE=<url>` tests one that is served somewhere else, such as the live one. `node tools/tests/run_all.js` runs all of them at the same time (about 35 seconds):
+Headless-browser tests (Node with Playwright). They serve the copy of the game they are in by themselves; `BASE=<url>` tests one that is served somewhere else, such as the live one. `node tools/tests/run_all.js` runs all of them at the same time (about 2 minutes):
 - `node tools/tests/smoke_test.js`: every gem set and every mode (Gem Rush, the Daily Challenge, Gem Mine stages), the menu, the Collection and the fruit game are opened and played by a simple bot: nothing may throw, no file may be missing, every item must stay a real place on the board, and a saved game must come back.
 - `node tools/tests/atoms_test.js`: the rules of the Spiral Atoms (the seats and the countdown, who circles whom, exact orbits, the laws, falling in, merging, the combo, the levels found, Undo, the saved game). `OUT=<folder>` saves pictures.
 - `node tools/tests/pets_test.js`: the hops of the called Gem Pets (in the air nothing but gravity moves them, no hop longer or higher than the pet's jump, loads, walls, merging at the finger, a real finger held down).
+- `node tools/tests/crystal_test.js`: the blast throws gems, but never out of the jar.
+- `node tools/tests/fever_test.js`: Fever and the Rainbow gem, in every set.
+- `node tools/tests/missions_test.js`: every kind of mission counts right, the reward comes once, wrong saved data does no harm.
+- `node tools/tests/hud_test.js`: the Fever gauge, the danger line, the way to the best score, on small and big screens.
+- `node tools/tests/after_test.js`: the end of a game, its panel, and what goes on from it, in every set and mode.
+- `node tools/tests/restart_test.js`: a new game in the same page is the same as one after a page load, in every set and mode (every variable is compared).
+- `node tools/tests/feel_test.js`: how the gems are drawn never changes how the game plays (the same drops give the same game as at the commit in `BEFORE`: raise it when the rules change on purpose), and it is quick enough.
+- `node tools/tests/sound_test.js`: the sounds recorded and measured (`sound_lab.js`): loudness, clipping, tuning.
+- `node tools/bench.js`: bots of different skill play whole games of a set fast-forwarded: scores, combos, Fevers, length.
 - `node tools/tests/atoms_bench.js <games> '<variants>'`: a bot plays whole games of the Spiral Atoms fast-forwarded and reports how long they last and how far they get, checking at every step that every item has a real place inside the jar and that the seats are counted right.
 
 ## Assets
@@ -88,6 +97,18 @@ The Rocks set as its own game: drop gems in the jar, merge two of a kind into a 
 - **Every gem set has a best score of its own** (`SET_BEST` in `game.js`: `gemJar.best` for Rocks & Gems, which keeps the best there was, `gemJar.best.set.<id>` for the others): their rules make them different games (in one a game hardly ends, in another it is soon over), so a best made in one says nothing in another. The crown in the game, the game-over panel and the home menu show the best of the set in use. Gem Rush, the Daily Challenge and the Gem Mine keep theirs as before.
 - `gems/index.html` is built from `index.html` by `python3 tools/make_gems_page.py`; run it again after changing `index.html`.
 
+### Fever, the Rainbow gem, missions, and how it looks and feels
+
+- **Fever** (`fever: true`, `FEVER` in `game.js`): every merge of a combo fills the gauge at the top left; at 10 (20 in Royal Treasury, where two jewels fall at once) the jar turns gold and all points count double for 10 seconds. Merges during a Fever don't count toward the next one. In every mode but the Gem Mine; not in the fruit game.
+- **Rainbow gem** (`rainbow: true`, `RAINBOW` in `game.js`): 1 drop in 50, by plain chance, the same for everyone. It takes the level of the first gem it touches and merges with it. Not in the Gem Mine nor in the fruit game.
+- **Missions** (`missions: true`, `missions.js`): three small goals in every normal game (points or combos, making gems, skill), shown at the start, at the top right and in words on a tap. One that is done is ticked off at once; all three give XP (1,500 to 4,000) and every fifth three a Zap, and three new ones come at once. What is not done stays for the next game. The ladder (`REACH`) asks at most for what about half of an average player's games reach in that set, from measured games (`tools/bench.js`); nothing looks at how a game is going.
+- **The top of the screen** (`hud.js`): the Fever gauge with the combo's multiplier and the two drops it survives without a merge; the line lights up and a heartbeat is heard as gems come near it, with a sigh of relief when a jar is saved; the best score has a bar that fills as you come near it.
+- **A place for every gem set** (`worlds.js`): a scene behind the jar, painted once by code (no pictures to load), with a little life in it (dust, bubbles, sparks, stars), a glass jar in its light, and a golden version for Fever. It keeps still for players who ask for less motion.
+- **Gems that give** (`fx.js`): the gems are drawn by the game's own code at the screen's full sharpness: they press flat when they land, shiver when something falls near, rush into each other when they merge, and the points fly up to the score.
+- **Sound** (`sound.js`): merges play notes in the key of the song or the set, climbing with the combo; every set has a sound of its own; all of it is made by code when the game opens, and a limiter keeps a storm of merges from being loud.
+- **After a game:** the gems pop from the small to the great, then a panel with the score, the best gem and one goal, the nearest to done. Play Again starts at once, in the same page (`newGame`).
+- **No gem gets lost:** `holdInside` in `game.js` keeps gems from being pushed through the wall or shot over the rim by much heavier ones.
+
 ### Levels, quests, Gem Rush, the home menu and the tutorial (`meta.js`)
 
 Switched on by `meta: true`, `menu: true` and `rush: true` in the gem page's `GAME_SETUP`.
@@ -97,7 +118,7 @@ Switched on by `meta: true`, `menu: true` and `rush: true` in the gem page's `GA
 - **Opens with levels:** Daily Challenge, Gem Mine and Daily Gift (Level 2), Quests and Lucky Wheel (3), Gem Rush (4), Undo booster (5), Star booster (6), and jar colours: Ocean 5, Mint 8, Sunset 12, Rose 16, Midnight 22, Gold 30, Aurora 40, Candy 55, Cosmos 75, Lava 100, Royal 140, Diamond 200.
 - **Opens with challenges:** Ember colours (3 stars in a Gem Rush), Frost (the Daily Challenge 7 days in a row), Lagoon (25 quests), and the gem sets (by making gems, above).
 - **Quests:** three at a time (easy, medium, hard), new ones every 8 hours with a countdown: make gems (shown as pictures), score in one game or in all, combos, games played, Gem Rush stars. Targets come from measured play (easy about 10 minutes, hard about an hour). Rewards are Zaps, Stars and XP; finished ones left unclaimed still pay out when the quests change. In the app a rewarded ad can double a reward or swap a quest once.
-- **Gem Rush:** 90 seconds from an empty jar; the clock starts with the first touch and ticks for the last 10 seconds. Stars at 8,000 / 11,500 / 14,000 points (from 300 measured runs), each with XP and boosters. In the app a rewarded ad gives 15 more seconds, once a run. Its own best score; not saved.
+- **Gem Rush:** 90 seconds from an empty jar; the clock starts with the first touch and ticks for the last 10 seconds. Stars at 10,000 / 14,000 / 18,000 points (Spiral Atoms: 3,000 / 5,000 / 9,000; from measured runs), shown at the top right with the points the next one takes, each with XP and boosters. In the app a rewarded ad gives 15 more seconds, once a run. Its own best score; not saved.
 - **Star booster** (left of NEXT): tap it, then a gem, and the gem becomes the next level. Lifted gems don't count toward gem sets or the Daily Challenge.
 - **Undo booster** (beside the Star, `game.js`): takes back the last drop. The jar, the score and the gem in hand go back to the moment before it (in the Daily Challenge the same drops come again); what the drop already earned in XP, quests and gem sets stays. You start with one; more come from the Lucky Wheel and the Daily Gift, and in the app an ad gives one when you are out. Not in Gem Rush or the Gem Mine.
 - **Daily Gift** (`bonus.js`; the gift beside Play, and it opens by itself once a day on the menu): seven days shown up front, a bigger gift each day in a row (Zaps, XP, a Star, an Undo; Day 7 is 3 Zaps, 2 Stars and 20,000 XP), then round again. Missing a day starts it at Day 1. In the app an ad doubles the gift, and after one missed day an ad keeps the place.
@@ -127,7 +148,7 @@ Switched on by `mine: true` in the gem page's `GAME_SETUP`; opens at Level 2. A 
 
 - **Google Play:** upload `gems/GemJar.aab` (App Bundle, https://sinadehesh.github.io/Happy-Fruit-merge/gems/GemJar.aab).
 - **Install directly:** `gems/GemJar.apk` (https://sinadehesh.github.io/Happy-Fruit-merge/gems/GemJar.apk).
-- The web game is ahead of the app for now: the rules on trial (the Crystal blast, Royal pairs, the volcano's heat, the Neon hops, the glitch, the round jar of the Spiral Atoms, a best score for every set) are on the web only until they are settled; the ad videos show the rules of 1.10.
+- The web game is ahead of the app for now: Fever, the Rainbow gem, missions, the scenes and the new sounds, and the rules on trial (the Crystal blast, Royal pairs, the volcano's heat, the Neon hops, the glitch, the round jar of the Spiral Atoms, a best score for every set) are on the web only until they are settled; the ad videos show the rules of 1.10.
 - The files there are version 1.10 (code 12): real AdMob ads (the app and its three ad units, a banner, an interstitial and a rewarded ad, are in `android/gemjar/admob.properties`) and the No Ads purchase (product `remove_ads`, made in Play Console after the first upload).
 - **Test build:** `gems/GemJar-test.apk` (https://sinadehesh.github.io/Happy-Fruit-merge/gems/GemJar-test.apk) is the same version with Google's test ads (marked "Test Ad"), for trying the ads on your own phone without touching real ones; it is never uploaded to Google Play.
 - Package `com.sinadehesh.gemjar`, Android 7 and up, targeting Android 16 (API 36) as Google Play requires for new apps and updates.
