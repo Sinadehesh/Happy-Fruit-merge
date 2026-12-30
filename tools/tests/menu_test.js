@@ -127,6 +127,24 @@ async function finger(p, x) {
         await q.context().close();
     });
 
+    // ---- a level that is reached while the menu is open: a quest claimed there, a mission's reward that is paid as the page opens
+    parts.push(async () => {
+        const profile = { tutorial: true, level: 8, xp: 201200, seen: 99 };   // (100 XP before level 9: meta.js xpFor)
+        const card = p => wait(p, () => document.getElementById('levelup').classList.contains('show') && Meta.menuOpen && !document.querySelector('#quests.show'), 4000);
+        const p = await visit(browser, { storage: { profile } });
+        await wait(p, () => !document.getElementById('boot'));
+        const near = await p.evaluate(() => { const s = Meta.quests.list[0]; s.have = s.q.n; return Meta.xpFor(9) - Meta.P.xp; });
+        await p.locator('#tile-quests').click();
+        await p.locator('#quest-list .pill.green').first().click();
+        const level = await p.evaluate(() => Meta.P.level);
+        await p.locator('#btn-close-quests').click();
+        ok('a quest claimed on the menu brings a level: its card comes as the quests are closed', near === 100 && level === 9 && await card(p) && !p.errs.length, `${near} XP, level ${level} ${p.errs.join('|')}`);
+        await p.context().close();
+        const q = await visit(browser, { storage: { profile, missions: { v: 1, sets: 3, step: 1, due: { xp: 900, zaps: 1 }, list: [] } } });
+        ok('a mission\'s reward paid as the page opens brings a level: its card comes on the menu', await card(q) && await q.evaluate(() => Meta.P.level) === 9 && !q.errs.length, q.errs.join('|'));
+        await q.context().close();
+    });
+
     // ---- the line is explained when the pile first comes near it, once, and only to a player who had the lesson
     parts.push(async () => {
         const out = [];

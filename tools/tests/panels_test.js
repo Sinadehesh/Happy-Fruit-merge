@@ -33,6 +33,8 @@ async function newGames(browser) {
     let r = await p.evaluate(async () => { Meta.openMenu(); $('menu-settings').click(); await wait(50); $('btn-new-game').click(); const behind = await moves(); $('menu-play').click(); return { behind, goes: await moves() }; });
     ok('Restart in the settings over the menu: the new game waits behind the menu', !r.behind, JSON.stringify(r));
     ok('...and goes on with Play', r.goes, JSON.stringify(r));
+    r = await p.evaluate(async () => { const says = () => $('menu-play-sub').textContent; score = 5000; Meta.openMenu(); const was = says(); $('menu-settings').click(); await wait(50); $('btn-new-game').click(); const now = says(); $('menu-play').click(); return { was, now }; });
+    ok('...and the menu does not speak of the old game any more', /5,000/.test(r.was) && !r.now, JSON.stringify(r));
     // the level-up card can come up while an ad is on the screen, just before the next game begins
     r = await p.evaluate(async () => { Meta.addXP(Meta.xpFor(Meta.P.level + 1) - Meta.P.xp + 1); Meta.showLevelCard(); newGame(); const behind = await moves(400); $('lu-collect').click(); await wait(700); return { behind, goes: await moves() }; });   // (the card is still there for a moment, and its rewards fly)
     ok('a new game that begins behind the level-up card waits for it, and goes on once it is collected', !r.behind && r.goes, JSON.stringify(r));
@@ -70,6 +72,43 @@ async function rushClock(browser) {
     await p.context().close();
 }
 
+// In the app: the jar is full, a level was reached, and Keep Going is tapped at once. Its ad takes longer than the level-up
+// card waits, so the card is there when the game goes on.
+async function goingOn(browser) {
+    const p = await open({ newContext: async o => { const ctx = await browser.newContext(o); await ctx.addInitScript(() => {
+        window.AndroidApp = { isAdFree: () => false, rewardedReady: () => true, noAdsPrice: () => '', privacyOptionsRequired: () => false, buyNoAds() {}, showPrivacyOptions() {}, setBannerVisible() {},
+            showFullscreenAd: () => setTimeout(() => window.onNativeAdDone(), 20), showRewardedAd: () => setTimeout(() => window.onRewardedDone(true), 2600) };
+    }); return ctx; } }, 'rocks');
+    await tools(p);
+    const r = await p.evaluate(async () => {
+        const out = {};
+        Meta.addXP(Meta.xpFor(Meta.P.level + 1) - Meta.P.xp + 1);
+        put(100, 740, 3); put(300, 740, 2); gameOver('full');
+        for (let i = 0; i < 60 && !overAt; i++) await wait(100);
+        await wait(300); $('btn-revive').click();
+        for (let i = 0; i < 60 && isGameOver; i++) await wait(100);
+        out.card = $('levelup').classList.contains('show'); out.behind = await moves();
+        await wait(300); $('levelup').click(); await wait(500);
+        out.goes = await moves(); tap(); out.drops = drops; return out;
+    });
+    ok('Keep Going with the level-up card in front: the game waits for the card and goes on once it is closed', r.card && !r.behind && r.goes && r.drops === 1, JSON.stringify(r));
+    // an ad of which the app never says that it is over: the player is not stuck
+    const lost = await p.evaluate(async () => {
+        const out = { said: [] }, clock = performance.now.bind(performance);
+        AndroidApp.showRewardedAd = AndroidApp.showFullscreenAd = () => {};
+        for (const show of [done => Ads.showRewarded(done), done => Ads.showInterstitial(done)]) {
+            performance.now = clock;
+            let said = 'nothing'; show(w => { said = w; });
+            await wait(50); tap(); await wait(2200); out.early = out.early || !Ads.isShowing();   // (a finger while the ad comes: nothing)
+            performance.now = () => clock() + 9000; tap(); await wait(2200);
+            out.said.push(String(said)); out.goes = await moves() && !Ads.isShowing();
+        }
+        performance.now = clock; const was = drops; tap(); out.drops = drops - was; return out;
+    });
+    ok('an ad that never ends: a finger on the page, and the game goes on without the reward', !lost.early && lost.goes && lost.said.join() === 'false,undefined' && lost.drops === 1, JSON.stringify(lost));
+    await p.context().close();
+}
+
 async function turned(browser) {
     const p = await open(browser, 'rocks');
     const where = () => { const c = document.querySelector('.fx-over').style; return [c.left, c.top, c.width, c.height].join(); };
@@ -85,7 +124,7 @@ async function turned(browser) {
 
 (async () => {
     const browser = await chromium.launch();
-    await Promise.all([fingers, newGames, boosters, rushClock, turned].map(job => job(browser).catch(e => ok(`${job.name} ran`, false, e.message.split('\n')[0]))));
+    await Promise.all([fingers, newGames, boosters, rushClock, goingOn, turned].map(job => job(browser).catch(e => ok(`${job.name} ran`, false, e.message.split('\n')[0]))));
     const fails = ok.done();
     await browser.close();
     process.exit(fails ? 1 : 0);

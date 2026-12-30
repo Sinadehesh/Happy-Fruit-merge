@@ -79,6 +79,19 @@ const seen = id => { const e = document.getElementById(id); return !!e && e.getC
             const card = await p.waitForFunction(() => document.getElementById('levelup').classList.contains('show'), null, { timeout: 4000 }).then(() => true, () => false);
             ok('the level-up card waits until the loading screen has gone', was[0] && !was[1] && card && await p.evaluate(() => !document.getElementById('boot')), JSON.stringify([was, card]));
         },
+        async () => {   // a game that was going on (a gem may lie over the line, Fever may run), opened again on a slow line
+            let free, held = new Promise(r => { free = r; });
+            const p = await visit(browser, { storage: PLAYER }), at = () => p.evaluate(() => [!!document.getElementById('boot'), Meta.menuOpen, engine.timing.timestamp]);
+            await p.route('**/rocks/12_diamond.webp', async r => { await held; await r.continue(); });
+            await p.reload({ waitUntil: 'domcontentloaded' });
+            await p.waitForTimeout(1200);
+            const was = await at();
+            free();
+            await p.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 4000 }).catch(() => {});
+            await p.waitForTimeout(400);
+            const then = await at();
+            ok('a game that was going on waits behind the loading screen, and goes on when it has gone', was[0] && !was[1] && !was[2] && !then[0] && then[2] > 0, JSON.stringify([was, then]));
+        },
         async () => {   // a picture that never comes
             const p = await visit(browser, { storage: PLAYER, routes: { '**/rocks/11_star_sapphire.webp': () => {} }, wait: 'domcontentloaded' }), t0 = Date.now();
             await p.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 8000 }).catch(() => {});
