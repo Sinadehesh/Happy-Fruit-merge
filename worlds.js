@@ -697,7 +697,7 @@ const Worlds = (() => {
 
     // A theatre of cut paper: sheets with a wavy hole, one behind the other, each lighter than the one in front of it
     SCENES.odd = {
-        glass: '#ffe9d2', wave: '#ffdc9a', dark: ['#a0567c', '#2a0c2a', 0.18, 0.42],
+        glass: '#ffe9d2', wave: '#ffdc9a', dark: ['#8c456a', '#230a25', 0.34, 0.52],
         // shapes to cut out, round (0, 0), about 1 big: a star, a moon, a heart, a flower, a drop
         cut: {
             star: g => { for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - Math.PI / 2, r = i % 2 ? 0.5 : 1; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); },
@@ -983,7 +983,7 @@ const Worlds = (() => {
             // small crosses, a measured field
             g.strokeStyle = 'rgba(170, 255, 220, 0.2)'; g.lineWidth = 1; g.beginPath(); const step = 58; for (let y = (h / 2) % step; y < h; y += step) for (let x = (w / 2) % step; x < w; x += step) { g.moveTo(x - 3, y); g.lineTo(x + 3, y); g.moveTo(x, y - 3); g.lineTo(x, y + 3); } g.stroke();
             // the paths, and soft balls of glass in the distance
-            for (const [x, y, a, b2, turn] of all) for (const [lw, k] of [[4, 0.07], [1.1, 0.42]]) { g.lineWidth = lw; g.strokeStyle = `rgba(190, 255, 226, ${k})`; g.beginPath(); g.ellipse(x, y, a, b2, turn, 0, TAU); g.stroke(); }
+            for (const [x, y, a, b2, turn] of all) for (const [lw, k] of [[4, 0.06], [1.1, 0.3]]) { g.lineWidth = lw; g.strokeStyle = `rgba(190, 255, 226, ${k})`; g.beginPath(); g.ellipse(x, y, a, b2, turn, 0, TAU); g.stroke(); }
             const ball = (q, x, y, r, c) => { q.light(x, y, r * 2.2, c, 0.4); q.g.fillStyle = q.rad(x - r * 0.35, y - r * 0.4, r * 1.45, [0, '#ffffff'], [0.16, mix(c, '#ffffff', 0.55)], [0.55, c], [1, mix(c, '#02100d', 0.72)]); q.g.beginPath(); q.g.arc(x, y, r, 0, TAU); q.g.fill(); };
             for (const i of [6, 9]) ball(p, all[i][0], all[i][1], all[i][2] * 0.2, i === 6 ? '#ffc85c' : '#ff8a6a');
             p.soft(4, q => { for (const [x, y, r, c] of [[0.86, 0.13, 0.022, '#6fe0ff'], [0.06, 0.56, 0.03, '#8affc4'], [0.95, 0.42, 0.018, '#ffd36a'], [0.2, 0.93, 0.02, '#6fe0ff']]) ball(q, x * w, y * h, r * h, c); });
@@ -1005,6 +1005,49 @@ const Worlds = (() => {
                     r.a += r.v * dt * (1 + 2.4 * e); const [x, y, a, b2, turn] = r.q, c = Math.cos(turn), n = Math.sin(turn);
                     for (let i = 0; i < 4; i++) { const u = r.a - Math.sign(r.v) * i * 0.055, ex = Math.cos(u) * a, ey = Math.sin(u) * b2, s = r.s * (1 - i * 0.2) * (1 + 0.4 * e); g.globalAlpha = 0.95 - i * 0.26; g.drawImage(r.pic, x + ex * c - ey * n - s, y + ex * n + ey * c - s, 2 * s, 2 * s); }
                 }
+            };
+        }
+    };
+
+    // The Gem Mine, whatever the set: a tunnel held up by timber, rails that run into the dark, lanterns, gems in the walls
+    SCENES.mine = {
+        glass: '#ffe2b4', wave: '#ffd08a', dark: ['#5f688c', '#0d1020', 0.26, 0.48],
+        view(p) { const { w, h, floor: F } = p, mid = w / 2, vy = F - h * 0.15, X = w * (p.wide ? 0.42 : 0.6), G = h - vy + 20, H = vy * 1.04; return (side, up, z) => [mid + side * X / z, vy + G * (1 - up) / z - H * up / z]; },
+        lamps(p) { const at = this.view(p); return p.wide ? [[...at(-0.62, 0.86, 1.25), 74], [...at(0.6, 0.84, 1.9), 46], [...at(-0.5, 0.86, 3), 28]] : [[...at(-0.5, 0.9, 1.75), 40], [...at(0.55, 0.88, 2.6), 27]]; },
+        paint(p) {
+            const { w, h, g, rnd } = p, F = p.floor, mid = w / 2, at = this.view(p), vy = F - h * 0.15, lamps = this.lamps(p);
+            p.sky([0, '#0c0e1c'], [0.6, '#2a2a40'], [1, '#07080f']);
+            p.light(mid, vy - h * 0.05, h * 0.36, '#ffbe6e', 0.95);
+            const slate = ['#0d1020', '#252c48', '#4c5a82', '#e8b88a'];
+            p.soft(5, q => q.rock(q.mouth(mid, vy - h * 0.09, w * 0.15 + 26, h * 0.19, 22, 0.14, vy + 14), ramp(['#3a3044', '#6a5264', '#b8845e', '#ffd493']), { light: [mid, vy - h * 0.04], reach: h * 0.2, gain: 1, base: 0.14, rings: [0, 26, 70, 150, 300] }));
+            p.soft(2, q => q.rock(q.mouth(mid, h * 0.45, w * 0.27 + 24, h * 0.33, 28, 0.12, F - 10), ramp(slate), { light: [mid, vy], reach: h * 0.36, gain: 0.9, base: 0.14, rings: [0, 26, 70, 150, 300, 620] }));
+            p.ground(F - 22, ramp(['#0a0c18', '#20243a', '#4c4a5c', '#d29a64']), { light: [mid, F - 10], reach: Math.max(w * 0.3, 180), gain: 0.55, base: 0.1 });
+            // the rails, on their sleepers
+            for (let z = 7; z > 0.9; z *= 0.86) { const a = at(-0.34, 0, z), b2 = at(0.34, 0, z), t = 17 / z; p.shape([[a[0], a[1] - t], [b2[0], b2[1] - t], [b2[0] + t, b2[1]], [a[0] - t, a[1]]], mix('#8a5f3c', '#2a1c18', clamp(1.25 - z / 5))); }
+            for (const side of [-0.22, 0.22]) { const a = at(side, 0, 8), b2 = at(side, 0, 0.9), n = at(side * 1.13, 0, 0.9); p.shape([a, b2, n], p.lin(0, a[1], 0, h, [0, '#ffd9a0'], [0.4, '#a7a2ae'], [1, '#4a4c60'])); }
+            // frames of timber, far to near: two posts and a beam, lit from the tunnel's end
+            for (const z of [5.2, 3.3, 2.15, 1.42]) {
+                const t = (p.wide ? 46 : 27) / z, near = clamp(1.3 - z / 5.4), wood = mix('#b87a48', '#3a241c', near), shine = mix('#ffcf8c', '#8a5a38', near), dark = mix('#5a3826', '#170d0d', near);
+                for (const side of [-1, 1]) { const [x, y0] = at(side * 0.98, 0, z), [, y1] = at(side, 0.93, z); p.shape([[x - t / 2, y0], [x - t / 2, y1], [x + t / 2, y1], [x + t / 2, y0]], wood); g.fillStyle = shine; g.fillRect(side < 0 ? x + t * 0.3 : x - t / 2, y1, t * 0.2, y0 - y1); g.fillStyle = dark; g.fillRect(side < 0 ? x - t / 2 : x + t * 0.28, y1, t * 0.22, y0 - y1); }
+                const [xl, y] = at(-1.1, 0.95, z), [xr] = at(1.1, 0.95, z); g.fillStyle = wood; g.fillRect(xl, y - t * 0.6, xr - xl, t * 1.1); g.fillStyle = shine; g.fillRect(xl, y + t * 0.34, xr - xl, t * 0.18); g.fillStyle = dark; g.fillRect(xl, y - t * 0.6, xr - xl, t * 0.22);
+                for (const side of [-1, 1]) { const [x, yy] = at(side * 0.98, 0.93, z), d = t * 2.2 * -side; p.shape([[x, yy + t * 2.4], [x + d, yy + t * 0.3], [x + d + t * 0.6 * -side, yy + t * 0.3], [x, yy + t * 3.2]], wood); }
+            }
+            // the near rock, with gems in it
+            p.rock(p.mouth(mid, h * 0.46, Math.max(w * 0.5, p.wide ? w * 0.4 : 0), h * 0.6, 34, 0.06, h + 60), ramp(slate), { light: [mid, vy], reach: h * 0.3, gain: 0.7, base: 0.06, rings: [0, 22, 62, 140, 300, 620] });
+            const hues = [['#0f5f7a', '#2fb4d8', '#a8f0ff', '#f0feff'], ['#7a1f5a', '#e0529a', '#ffb0d8', '#fff0f8'], ['#1f6a3a', '#46c46a', '#b8f7c0', '#f2fff2']];
+            (p.wide ? [[0.03, 0.62, 1.2, 46], [0.09, 0.95, 0.3, 58], [0.965, 0.5, -1.2, 44], [0.93, 0.97, -0.35, 62], [0.05, 0.3, 1.5, 34]] : [[0.0, 0.8, 0.7, 34], [1.0, 0.775, -0.7, 36], [0.02, 0.97, 0.4, 30], [0.99, 0.96, -0.4, 32]]).forEach(([x, y, lean, s], i) => { p.light(x * w, y * h, s * 1.5, hues[i % 3][1], 0.4); p.cluster(x * w, y * h, 4, s, lean, 0.6, hues[i % 3], lean > 0 ? 1 : -1); });
+            lamps.forEach(([x, y, s]) => { p.light(x, y + s * 0.6, s * 3.6, '#ff9d3c', 0.5); lantern(p, x, y, s, s * 0.5); });
+            p.calm('#090b16', 0.55, 0.5);
+        },
+        glow(p) { p.soft(8, q => { q.light(p.w / 2, p.floor - p.h * 0.18, p.h * 0.3, '#ffbe6a', 0.65, 'lighter'); q.light(p.w / 2, p.floor, Math.max(p.w * 0.6, 260), '#ffb45c', 0.45, 'lighter', 0.3); }); this.lamps(p).forEach(([x, y, s]) => lantern(p, x, y, s, 0, true)); },
+        life(p) {
+            const mote = dot('#ffe0b0'), star = glint('#e6fbff'), bits = [], shine = [], flame = dot('#ffc46a', 0.1), lamps = this.lamps(p);
+            for (let i = 0; i < 20; i++) bits.push({ x: p.R() * p.w, y: p.R() * p.h, s: p.rnd(1.6, 4), v: p.rnd(4, 12), a: p.R() * TAU });
+            for (let i = 0; i < 9; i++) { const x = p.rnd(0, p.wide ? 0.13 : 0.08) * p.w; shine.push({ x: i % 2 ? p.w - x : x, y: p.rnd(0.24, 0.97) * p.h, a: p.R() * TAU, v: p.rnd(0.5, 1), s: p.rnd(8, 17) }); }
+            return (g, t, dt, e) => {
+                g.globalCompositeOperation = 'lighter'; lamps.forEach(([x, y, s], i) => { const r = s * (1.5 + 0.12 * Math.sin(t * 7 + i * 2) + 0.1 * Math.sin(t * 11.7 + i) + 0.5 * e); g.globalAlpha = 0.45; g.drawImage(flame, x - r, y + s * 0.62 - r, 2 * r, 2 * r); }); g.globalCompositeOperation = 'source-over';
+                for (const b of bits) { b.y -= b.v * dt * (1 + 2.4 * e); b.x += Math.sin(t * 0.5 + b.a) * 6 * dt; if (b.y < -6) { b.y = p.h + 6; b.x = Math.random() * p.w; } g.globalAlpha = 0.2 + 0.45 * Math.max(0, Math.sin(t * 1.2 + b.a * 3)); g.drawImage(mote, b.x - b.s, b.y - b.s, 2 * b.s, 2 * b.s); }
+                for (const b of shine) { const k = Math.max(0, Math.sin(t * b.v * (1 + e) + b.a)) ** 8, r = b.s * (0.4 + 0.7 * k); if (k > 0.02) { g.globalAlpha = k; g.drawImage(star, b.x - r, b.y - r, 2 * r, 2 * r); } }
             };
         }
     };
