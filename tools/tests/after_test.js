@@ -139,6 +139,25 @@ const took = p => p.evaluate(() => Math.round(when('panel') - when('gameOver')))
         await p.context().close();
     })());
 
+    // ...and one whose goal is met while a gem lies over the line: the time of the full jar is up before the short moment after the goal
+    parts.push((async () => {
+        const p = await open(browser, 'rocks', { query: '?mine=1' });
+        const r = await p.evaluate(() => {
+            Runner.stop(runner);
+            const ends = [], t = Mine.stage.goals[0].t - 1, high = put(225, 60, 2), a = put(100, 560, t), b = put(330, 560, t);
+            const on = n => { while (n-- > 0 && !isGameOver) { Body.setPosition(high, { x: 225, y: 60 }); Body.setVelocity(high, { x: 0, y: 0 }); run(1); } };
+            onGame('gameOver', why => ends.push(why));
+            on(150);
+            Body.setPosition(b, { x: a.position.x + TIERS[t] * 1.7, y: a.position.y });
+            on(15);
+            const met = Mine.goalsMet(), full = dangerTimer;
+            on(60);
+            return { met, full, ends };
+        });
+        ok('Gem Mine: the goal is met in the last moment of a full jar: the stage is won', r.met && r.full > 150 && r.ends.join() === 'win' && !p.errs.length, JSON.stringify(r) + p.errs.join('|'));
+        await p.context().close();
+    })());
+
     // 6. less motion: the gems fade, nothing pops, the score stands there at once
     parts.push((async () => {
         const p = await game(browser, 'pets', { calm: true });

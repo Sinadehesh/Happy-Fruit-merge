@@ -1858,6 +1858,7 @@ function showOver(reason) {
 const FULL_TITLE = document.getElementById('go-title').textContent;
 function gameOver(reason) {
     if (isGameOver) return;
+    if (MINE && Mine.goalsMet()) reason = 'win';   // (the jar was full in the short moment after the last goal: a stage whose goals are met is won)
     isGameOver = true;
     stopFever(true);
     clearSave();   // the next visit starts a fresh game
