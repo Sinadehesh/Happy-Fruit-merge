@@ -1983,7 +1983,7 @@ const SET_HINT = FLOAT ? ['floatTold', 'Zero gravity: these gems float up!']
     : WATER ? ['waterTold', 'Under water: small gems float, big ones sink!']
     : ERUPT ? ['told.erupt', 'Merges heat the volcano: fill it for a lava bomb!']
     : LAVA ? ['told.lava', 'Make the stone the volcano asks for before the lava reaches the line!']
-    : HEAT ? ['told.heat', 'Small stones melt near the lava: keep them above the white line!']
+    : HEAT ? ['told.heat', 'Small stones melt near lava: keep them over the white line!']
     : CLASH ? ['told.clash', CLASH.any ? `A small stone and a big one burn each other: ${CLASH.apart + 1} levels apart or more!`
         : `Drop a stone on one ${CLASH.apart + 1}+ levels bigger: both burn to a cinder!`]
     : GLITCH ? ['told.glitch', 'Glitch: at every merge a gem jumps somewhere else!']
@@ -1992,7 +1992,7 @@ const SET_HINT = FLOAT ? ['floatTold', 'Zero gravity: these gems float up!']
     : BLOCKS ? ['told.blocks', 'Blocks: they fall straight and never roll!']
     : WIRES ? ['told.wires', 'Gems that touch are wires: a spark joins two of a kind!']
     : SWIRL ? ['told.seats', `The jar holds ${SWIRL.seats}. Merge to make room!`]
-    : BEAT ? ['told.beat', 'Let go on the beat: like gems hop together. Off the beat: apart!']
+    : BEAT ? ['told.beat', 'Drop on the beat: like gems hop together. Off beat: apart!']
     : TWINS ? ['told.twins', TWINS.same ? 'Twins: every gem falls as a mirrored pair!' : 'Two different jewels fall at once, mirrored!']
     : CALL ? ['told.call', 'The same pets hop to your finger!'] : null;
 let setHinted = false;

@@ -293,6 +293,7 @@
             box-sizing: border-box; width: max-content; max-width: 94%; text-wrap: balance;   /* (a long one takes two lines, */
             --toast-y: calc(-100% + 18px);   /* and grows away from the middle of the jar, where the big words and the missions are) */
         }
+        @media (max-width: 380px) { #toast { padding: 7px 10px; font-size: 14px; } }   /* (two lines at most, below the gem in hand) */
         #toast.show { animation: toast var(--toast-time, 2.4s) ease forwards; }
         @keyframes toast {
             0% { opacity: 0; transform: translate(-50%, calc(var(--toast-y, -50%) + 7px)) scale(0.9); }
