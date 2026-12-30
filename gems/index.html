@@ -776,6 +776,8 @@
         /* the jar is full (--k: how much of the time has run): red from both sides to the middle of the line, and a glow over the part above it.
            the line is seen better the nearer the pile is to it (--near) */
         .game-board .danger-line { opacity: calc(0.45 + 0.55 * var(--near, 0)); transition: opacity 0.3s; }
+        :root[data-world] .danger-line:not(.highlight) { border-top-color: rgba(255, 112, 112, 0.95); }
+        :root[data-world="odd"] .danger-line:not(.highlight) { border-top-color: #ffe4e0; }   /* (the pink jar: red cannot be seen on it) */
         #danger { position: absolute; left: 0; right: 0; top: 0; height: 23.4375%; z-index: 9; pointer-events: none; opacity: 0; transition: opacity 0.18s; background: linear-gradient(rgba(255, 40, 70, 0.05), rgba(255, 40, 70, 0.4)); }
         #danger.on { opacity: 1; }
         #danger i { position: absolute; bottom: -6px; width: 50%; height: 7px; background: linear-gradient(#ff8c8c, #ff2f4d); box-shadow: 0 0 0 1px rgba(90, 0, 20, 0.45); transform: scaleX(var(--k, 0)); }
