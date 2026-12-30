@@ -1,7 +1,8 @@
 // A bot plays whole games, fast-forwarded and never drawn, to see how long a game lasts, how much it scores and how
 // often Fever and the Rainbow gem come: for the numbers of the quests, of Gem Rush and of the missions.
 //   node tools/bench.js [sets, e.g. rocks,atoms or all] [games of each] [skill: low, mid or high] [json: what to change]
-//   what to change: { "fever": false, "rainbow": false, "rush": true (90 seconds, played fast), "wait": steps between two drops }
+//   what to change: { "fever": false, "rainbow": false, "rush": true (90 seconds, played fast), "wait": steps between two drops,
+//   "heat": { numbers of HEAT in game.js }, "blind": true (a bot that does not mind the heat of the Volcano Gems) }
 // It drops onto a gem like the one in hand if it can see one from above, or else where the pile is low, best beside a gem
 // one level up; skill is how often it looks and how well it aims. The drops are the same for the same game number, so two
 // runs with other rules can be compared.
@@ -17,6 +18,7 @@ function playGames([seeds, skill, change]) {
     const rng = seed => { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
     if (FEVER && change.fever === false) FEVER.times = 1;
     if (RAINBOW) RAINBOW.odds = change.rainbow === false ? 0 : 50;
+    if (HEAT && change.heat) Object.assign(HEAT, change.heat);
     if (window.FX) for (const k of Object.keys(FX)) if (typeof FX[k] === 'function' && k !== 'lava') FX[k] = () => {};   // (nothing is drawn)
     const wait = change.wait || (change.rush ? 46 : skill.wait), out = [];
     let g = null;
@@ -25,10 +27,9 @@ function playGames([seeds, skill, change]) {
     onGame('rainbow', what => { if (what === 'merge') g.rainbows++; });
     for (const seed of seeds) {
         const drops = rng(seed), bot = rng(seed * 7919 + 13), world = rng(seed * 31 + 5);
+        newGame(); saving = false;   // (as the player starts one: the lava is low again, the beat starts anew...)
         Math.random = world;
         randomDropTier = () => Math.floor(drops() * (SWIRL ? swirlDrops() : DROPS));
-        clearJar(); saving = false; score = 0; combo = 0; dropsWithoutMerge = 0; revives = 0; dangerTimer = 0;
-        if (SWIRL) { swirlMerges = 0; swirlTop = 0; }
         g = { seed, merges: 0, top: 0, combo: 0, fevers: 0, hot: 0, rainbows: 0, drops: 0, since: 0, chain: 0, low: 99, made: [] };
         currentTier = randomDropTier(); nextTier = randomDropTier();
         const reach = b => FLOAT ? GAME_HEIGHT - b.bounds.max.y : b.bounds.min.y;
@@ -54,6 +55,7 @@ function playGames([seeds, skill, change]) {
                 else if (b && b.tier === currentTier + 1) v += 50;
                 else if (b && b.tier > currentTier) v += 15;
                 else if (b) v -= 45;   // (a small one under it is buried)
+                if (HEAT && !change.blind && !rainbow.now && !(b && b.tier === currentTier) && HEAT.stands[currentTier] < 1) v -= Math.max(0, y - safeFrom(currentTier)) * 1.6;   // (it would melt there)
                 if (TWINS) { const [, x2] = twinSpots(cx, currentTier, currentMate), [c, y2] = fall(x2, TIERS[currentMate], items); v += y2 * 0.3 + (c && c.tier === currentMate ? 220 : c && c.tier < currentMate ? -30 : 0); }
                 if (v > best) { best = v; x = cx; }
             }
