@@ -486,7 +486,8 @@ const RAINBOW = GAME.rainbow && !MINE && !BLOCKS ? {
     odds: 50,        // one drop in this many
     size: 2,         // it is as big as a gem of this level (0 is level 1)
     frames: 12,      // pictures of its colours going round
-    url: '',         // its picture, for the tray and the hand
+    url: '',         // its picture
+    strip: '',       // all its pictures in a row, for the tray and the hand (updateUI)
 } : null;
 const rainbow = { now: false, next: false };   // is the gem in hand one, and the next? (the first two gems of a game are plain)
 const rollRainbow = () => !!RAINBOW && RAINBOW.odds > 0 && dropRandom() * RAINBOW.odds < 1;
@@ -581,14 +582,13 @@ function addScore(tier, times = 1) {   // (times: 2 for a merge made on the beat
     return points;
 }
 
-// Count the big score up toward the real score; the best (crown) follows once it's beaten
+// Count the big score up toward the real score, less the points still flying to it (fx.js); the best (crown) follows
+// once it's beaten
 function tickScore() {
-    if (shownScore < score) {
-        shownScore = Math.min(score, shownScore + Math.max(1, Math.ceil((score - shownScore) * 0.12)));
+    const due = shownScore < score ? score - FX.flying() : 0;
+    if (shownScore < due) {
+        shownScore = Math.min(due, shownScore + Math.max(1, Math.ceil((due - shownScore) * 0.2)));
         scoreEl.textContent = shownScore;
-        scoreEl.classList.add('bump');
-        clearTimeout(tickScore.unbump);
-        tickScore.unbump = setTimeout(() => scoreEl.classList.remove('bump'), 90);
         if (shownScore > startBest && !MINE) {   // (a stage has stars, not a best score)
             if (!tickScore.crowned) {   // first time past the old best: bounce the crown
                 tickScore.crowned = true;
@@ -601,22 +601,22 @@ function tickScore() {
     requestAnimationFrame(tickScore);
 }
 
-// "+30" rising from where the merge happened
-function showPop(x, y, points) {
-    const pop = document.createElement('div');
-    pop.className = 'pop';
-    pop.textContent = `+${points}`;
-    pop.style.left = `${(x / GAME_WIDTH) * 100}%`;
-    pop.style.top = `${(y / GAME_HEIGHT) * 100}%`;
-    pop.style.fontSize = `${18 + Math.min(points, 600) / 25}px`;
-    board.appendChild(pop);
-    setTimeout(() => pop.remove(), 950);
+// "+30" popping up where the merge happened (r: the size of the gem that was made) and flying to the score (fx.js)
+function showPop(x, y, points, r = 0, times = 1, gold = false) {   // (times: doubled on the beat or in Fever, which is gold)
+    FX.points(x, y, points, r, times, gold);
 }
+// The score answers when they get there: it swells for a moment, the more the more there are
+FX.scored((points, big) => {
+    if (!scoreEl.animate || Gems.calm()) return;
+    const to = `scale(${(1.07 + 0.17 * big).toFixed(3)})`;
+    scoreEl.animate([{ transform: 'scale(1)' }, { transform: to, offset: 0.3 }, { transform: 'scale(0.985)', offset: 0.75 }, { transform: 'scale(1)' }], { duration: 230 + 170 * big, easing: 'ease-out' });
+});
 
 const next2Img = document.getElementById('next2-img');
 function updateUI() {
-    nextImg.src = rainbow.next ? RAINBOW.url : (BLOCKS && blockUrl[nextTier]) || SPRITES[nextTier];
+    nextImg.src = rainbow.next ? RAINBOW.strip || RAINBOW.url : (BLOCKS && blockUrl[nextTier]) || SPRITES[nextTier];
     nextImg.classList.toggle('rainbow', rainbow.next);
+    nextImg.classList.toggle('turns', rainbow.next && !!RAINBOW.strip);
     if (MINE) next2Img.src = SPRITES[afterTier];
     if (nextMateImg) nextMateImg.src = SPRITES[nextMate];
 
@@ -624,8 +624,9 @@ function updateUI() {
     const scale = board.clientWidth / GAME_WIDTH;
     const inHand = bomb === 2;   // (a lava bomb, LAVA BOMB)
     const r = inHand ? ERUPT.size * BOMB_GLOW : BLOCKS ? TIERS[currentTier] * BLOCKS.side / 2 : TIERS[currentTier] * SPRITE_FIT;
-    dropGuide.style.backgroundImage = `url('${inHand ? bombUrl : rainbow.now ? RAINBOW.url : (BLOCKS && blockUrl[currentTier]) || SPRITES[currentTier]}')`;
+    dropGuide.style.backgroundImage = `url('${inHand ? bombUrl : rainbow.now ? RAINBOW.strip || RAINBOW.url : (BLOCKS && blockUrl[currentTier]) || SPRITES[currentTier]}')`;
     dropGuide.classList.toggle('rainbow', rainbow.now && !inHand);
+    dropGuide.classList.toggle('turns', rainbow.now && !inHand && !!RAINBOW.strip);
     dropGuide.style.width = `${r * 2 * scale}px`;
     dropGuide.style.top = `${((inHand ? ERUPT.size + 10 : spawnY(currentTier)) - r) * scale}px`;
     if (ERUPT) { dropGuide.classList.toggle('bomb', inHand); dropGuide.style.setProperty('--blast', ERUPT.blast / r); }
@@ -633,16 +634,13 @@ function updateUI() {
     const [x, x2] = TWINS ? twinSpots(dropX, currentTier, currentMate) : [dropX];
     dropGuide.style.left = `${x * scale}px`;
     aimLine.style.left = `${x * scale}px`;
-    // the guide line: from the gem to the far end of the jar
-    if (FLOAT) aimLine.style.height = `${Math.max(0, spawnY(currentTier) - r) * scale}px`;
-    else aimLine.style.top = `${(spawnY(currentTier) + r) * scale}px`;
+    if (SWIRL) aimLine.style.top = `${(spawnY(currentTier) + r) * scale}px`;   // (the guide line: else see THE HAND)
     if (TWINS) {   // the other gem of the pair, mirrored
         const r2 = TIERS[currentMate] * SPRITE_FIT;
         dropGuide2.style.backgroundImage = `url('${SPRITES[currentMate]}')`;
         dropGuide2.style.width = `${r2 * 2 * scale}px`;
         dropGuide2.style.top = `${(spawnY(currentMate) - r2) * scale}px`;
         dropGuide2.style.left = aimLine2.style.left = `${x2 * scale}px`;
-        aimLine2.style.top = `${(spawnY(currentMate) + r2) * scale}px`;
     }
 }
 
@@ -667,6 +665,7 @@ function dropTwins() {
     if (TWINS.same) currentMate = currentTier;
     const [x, x2] = twinSpots(dropX, currentTier, currentMate);
     const a = spawnHeld(x), b = spawnItem(x2, spawnY(currentMate), currentMate, false);
+    Hand.letGo(a); Hand.letGo(b, 1);
     if (a.rainbow || currentMate !== currentTier || Math.abs(x - x2) > 2 * TIERS[currentTier] + 1.5) return;
     // twins side by side in the middle: set edge to edge (a gem's outline is seldom as wide as its size) and
     // pressed gently together, so the two are touching when they land and merge there
@@ -1449,28 +1448,47 @@ function slowMo(factor, ms) {
     slowFactor = slowLeft > 0 ? Math.min(slowFactor, factor) : factor;
     slowLeft = Math.max(slowLeft, ms);
 }
-function drawFrame(between) {   // between: how far the picture is from the step before the last (0) to the last (1)
-    const moved = [];
-    if (between < 1) for (const b of Composite.allBodies(engine.world)) {
-        if (b.isStatic || b.wasX === undefined) continue;
-        const x = b.position.x, y = b.position.y, a = b.angle;
-        if (Math.abs(x - b.wasX) + Math.abs(y - b.wasY) > 60) continue;   // (put somewhere else by hand: no in-between)
-        moved.push(b, x, y, a);
-        b.position.x = b.wasX + (x - b.wasX) * between;
-        b.position.y = b.wasY + (y - b.wasY) * between;
-        b.angle = b.wasA + (a - b.wasA) * between;
+// --- THE PICTURE ---
+// The jar is drawn by Gems (fx.js), on Matter's canvas and with the pictures its bodies name (render.sprite), so the
+// rules that swell or change a picture work as they did. What it needs to know of the game is here. `soft` is how much
+// the gems of a set give when they land: rock and metal hardly, a pet or a rubber thing a lot.
+const SOFT = { rocks: 0.8, crystal: 0.7, ocean: 1, royal: 0.8, cosmic: 1, volcano: 0.85, pixel: 0.75, odd: 1.5, cyber: 0.75, neon: 1.05, pets: 1.3, atoms: 1.1, fruit: 1.1, animal: 1.2, sweets: 1.2 };
+const pictureWidth = tier => BLOCKS ? TIERS[tier] * BLOCKS.side : TIERS[tier] * 2 * SPRITE_FIT;   // how wide a gem's picture is in the jar
+Gems.init({
+    canvas: render.canvas, textures: render.textures, sprites: SPRITES,
+    bodies: () => Composite.allBodies(engine.world),
+    width: pictureWidth, scale: tier => pictureWidth(tier) / SPRITE_SIZE,
+    down: DOWN, afloat: !!SWIRL, soft: SOFT[SKIN ? SKIN.id : MODE], blocky: !!SKIN && SKIN.id === 'pixel', lit: !!SKIN && SKIN.id === 'neon'
+});
+// --- THE HAND --- (fx.js Hand: how the gem in the hand moves, and where its guide line ends)
+Hand.init({
+    board, down: DOWN, aims: !SWIRL, guides: [dropGuide, dropGuide2], lines: [aimLine, aimLine2], tray: () => [nextImg, nextMateImg],
+    spots() {   // [x, y, size, level] of the gem in the hand (of both, in a pairs set)
+        const [x, x2] = TWINS ? twinSpots(dropX, currentTier, currentMate) : [dropX], one = [x, spawnY(currentTier), TIERS[currentTier], currentTier];
+        return TWINS ? [one, [x2, spawnY(currentMate), TIERS[currentMate], currentMate]] : [one];
+    },
+    picture: i => i ? SPRITES[currentMate] : rainbow.now ? RAINBOW.url : (BLOCKS && blockUrl[currentTier]) || SPRITES[currentTier],
+    bodies: () => Composite.allBodies(engine.world),
+    floor: tier => WATER && !rainbow.now && underWater(tier) < 0 ? WATER.y : GAME_HEIGHT,   // (a gem that floats goes no deeper than the water's surface)
+    joins(i, b) {   // would the two become one? (the same rule as when they touch)
+        const tier = i ? currentMate : currentTier, plain = i || !rainbow.now;
+        if (b.tier === undefined || bomb === 2) return false;
+        return plain ? tier < TIERS.length - 1 && (b.rainbow || b.tier === tier) : canLift(b);
     }
-    Render.world(render);
-    for (let i = 0; i < moved.length; i += 4) { const b = moved[i]; b.position.x = moved[i + 1]; b.position.y = moved[i + 2]; b.angle = moved[i + 3]; }
+});
+// between: how far the picture is from the step before the last (0) to the last (1); dt: seconds since the last frame
+function drawFrame(between, dt = 1 / 60) {
+    Gems.draw(between, dt);
 }
 (function frame(now) {
     requestAnimationFrame(frame);
     if (now === undefined) return;
     const dt = clockAt === null ? 0 : now - clockAt;
     clockAt = now;
+    Sharp.watch(dt);
+    let slow = 1;
     if (clockOn) {
-        let slow = 1;
-        if (slowLeft > 0) { slow = slowFactor; slowLeft -= dt; }
+        if (slowLeft > 0) { slow = slowFactor + (1 - slowFactor) * Math.max(0, 1 - slowLeft / 150); slowLeft -= dt; }   // (back to full speed over the last 150 ms)
         owed += (dt > 250 ? STEP : dt) * SPEED * slow;   // (back from another app, or a long hitch: no racing to catch up)
         let n = 0;
         while (owed >= STEP && n++ < MAX_STEPS) {
@@ -1480,7 +1498,9 @@ function drawFrame(between) {   // between: how far the picture is from the step
         }
         if (owed >= STEP) owed = 0;
     }
-    drawFrame(clockOn ? owed / STEP : 1);
+    FX.time(slow);
+    Hand.step(Math.min(dt, 50) / 1000);
+    drawFrame(clockOn ? owed / STEP : 1, Math.min(dt, 50) / 1000 * slow);
 })();
 
 // --- FEVER --- (GAME.fever: Gem Jar; not in the Gem Mine, whose stages are measured without it)
@@ -1857,6 +1877,7 @@ let holding = null;   // pointer id of the finger holding the fruit
 
 function setHeld(on) {
     held = on;   // (COME HERE: the Gem Pets answer)
+    Hand.held(on);
     dropGuide.classList.toggle('held', on);
     aimLine.classList.toggle('show', on);
     if (TWINS) { dropGuide2.classList.toggle('held', on); aimLine2.classList.toggle('show', on); }
@@ -1910,6 +1931,7 @@ function dropFruit() {
     if (TWINS) dropTwins();
     else {
         const gem = spawnHeld(dropX);
+        Hand.letGo(gem);
         if (!gem.rainbow) callPets(dropX, currentTier, gem);
         if (BEAT && onTheBeat()) {   // let go on the beat: the jar is in tune, and its merge will count double
             gem.onBeat = true;
@@ -1933,6 +1955,7 @@ function dropFruit() {
     if (TWINS) { currentMate = nextMate; nextMate = mateFor(nextTier); }
     dropX = clampX(dropX, currentTier);
     updateUI();
+    Hand.hop();   // (the next one comes up from the tray)
     if (MINE) Mine.afterDrop();
     bombToHand();
 
@@ -1975,9 +1998,18 @@ function setHint() {
 function isLanded(body) {
     return body === ground || body.crate || body.jarPart || body.cinder || (body.tier !== undefined && !body.isDropping);
 }
-function landed(body, speed) {
+function landed(body, speed, pair) {
     body.isDropping = false;
+    const impact = impactOf(speed), n = pair ? pair.collision.normal : { x: 0, y: 1 };
+    Gems.hit(body, 0.3 + 0.7 * impact, n.x, n.y);   // it gives, and what it came down on feels it
+    if (!SWIRL) Gems.ripple(body.position.x, body.position.y, TIERS[body.tier], impact, body);
     thud(body, speed);
+    emitGame('land', body, Math.min(1, impact));
+}
+// two things in the jar knock together: each gem shivers, the more the heavier the other is
+function shiver(a, b, speed, n) {
+    if (speed < 1.1) return;
+    for (const [x, y] of [[a, b], [b, a]]) if (x.tier !== undefined && !x.isDropping) Gems.hit(x, impactOf(speed) * (y.isStatic ? 1 : Math.min(1, 1.5 * y.mass / (x.mass + y.mass))) * 0.8, n.x, n.y);
 }
 
 function handleCollisions(event) {
@@ -1995,10 +2027,10 @@ function handleCollisions(event) {
         }
         const speed = meetSpeed(pairs[i]);
         let fell = false;   // (one of the two has just come down on the other: FIRE AND STONE)
-        if (bodyA.isDropping && isLanded(bodyB)) { landed(bodyA, speed); fell = true; }
-        if (bodyB.isDropping && isLanded(bodyA)) { landed(bodyB, speed); fell = true; }
+        if (bodyA.isDropping && isLanded(bodyB)) { landed(bodyA, speed, pairs[i]); fell = true; }
+        if (bodyB.isDropping && isLanded(bodyA)) { landed(bodyB, speed, pairs[i]); fell = true; }
         if (bodyA.isDropping || bodyB.isDropping) continue;
-        if (event.name === 'collisionStart') knock(bodyA, bodyB, speed);
+        if (event.name === 'collisionStart') { knock(bodyA, bodyB, speed); shiver(bodyA, bodyB, speed, pairs[i].collision.normal); }
 
         if (bodyA.tier === undefined || bodyB.tier === undefined) continue;
         if (bodyA.isMerging || bodyB.isMerging) continue;
@@ -2024,7 +2056,7 @@ function mergeGems(bodyA, bodyB, at) {
     dropsWithoutMerge = 0;
     const shown = counts ? combo : 0;   // the combo this merge shows and sounds
     const beat = !!BEAT && (bodyA.onBeat || bodyB.onBeat);   // (one of them was dropped on the beat)
-    const points = addScore(mergedTier, beat ? BEAT.times : 1);
+    const points = addScore(mergedTier, beat ? BEAT.times : 1), hot = fever > 0;
     // made from a gem a Gem Mine stage started with: counts for the stage, not for gem sets or quests
     const seeded = !!(bodyA.seeded || bodyB.seeded);
     dailyOnMerge(mergedTier);
@@ -2036,9 +2068,7 @@ function mergeGems(bodyA, bodyB, at) {
     const midX = at ? at.x : (bodyA.position.x + bodyB.position.x) / 2;
     const midY = at ? at.y : (bodyA.position.y + bodyB.position.y) / 2;
     if (MINE) Mine.onMerge(midX, midY, mergedTier, bodyA, bodyB);   // goals, and the crates it touches
-    showPop(midX, midY, points);
-    if (beat) { FX.onBeat(midX, midY - TIERS[mergedTier] - 16, `×${BEAT.times}`); Sound.play('beatHit', 1); }
-    FX.merge(midX, midY, TIERS[mergedTier], shown);
+    if (beat) Sound.play('beatHit', 1);   // (its points say x2)
     Sound.play('pop', mergedTier, shown, !!bodyA.rainbow);
     if (shown >= 2) Sound.play('combo', shown - 2);
     Haptics.play('merge', mergedTier, shown);
@@ -2051,6 +2081,12 @@ function mergeGems(bodyA, bodyB, at) {
     Composite.remove(engine.world, [bodyA, bodyB]);
     const merged = spawnItem(midX, midY, mergedTier, true);
     merged.made = true;
+    FX.owe(points);
+    Gems.merge(bodyA, bodyB, merged, (x, y) => {   // (the two rush into each other first; then the sparks and the points)
+        FX.merge(x, y, TIERS[mergedTier], shown, { tier: mergedTier, made: merged });
+        showPop(x, y, points, TIERS[mergedTier], (beat ? BEAT.times : 1) * (hot ? FEVER.times : 1), hot);
+        if (mergedTier >= 7) slowMo(mergedTier >= 9 ? 0.24 : 0.34, mergedTier >= 9 ? 480 : 280);   // (a great one: the jar holds its breath)
+    });
     if (seeded) merged.seeded = true;
     if (call && bodyA.tier === call.tier && Math.abs(midX - call.x) < TIERS[mergedTier]) merged.sitFor = { x: call.x, tier: call.tier };   // (COME HERE: made where the pets are called to)
     if (WAVE) shatter(midX, midY, mergedTier, merged);
@@ -2154,6 +2190,7 @@ function rainbowArt(turn) {
 if (RAINBOW) {
     for (let i = 0; i < RAINBOW.frames; i++) render.textures[`rainbow${i}`] = rainbowArt(i / RAINBOW.frames);
     RAINBOW.url = render.textures.rainbow0.toDataURL();
+    setTimeout(() => { RAINBOW.strip = Gems.strip('rainbow', RAINBOW.frames); if (rainbow.now || rainbow.next) updateUI(); }, 1200);   // (all of them in a row, for the tray and the hand: not while the game is still opening)
     let step = 0;   // its colours go round once in a little over a second
     Events.on(engine, 'beforeUpdate', () => {
         if (++step % 7) return;
@@ -2864,6 +2901,7 @@ function spawnItem(x, y, tier, animateGrowth) {
     body.targetRadius = targetRadius;
 
     if (BLOCKS) syncSprite(body);
+    if (animateGrowth) Gems.pop(body);   // (it jumps out of a flash; its physics grows as it always did)
     Composite.add(engine.world, body);
     return body;
 }

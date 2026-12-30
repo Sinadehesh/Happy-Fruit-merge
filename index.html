@@ -804,6 +804,19 @@
         }
 
         /* ===== FEEL: gems, merges, the hand (fx.js, game.js) ===== */
+        /* the effects lie over the jar and the score above it (fx.js puts this canvas in its place) */
+        .fx-over { position: fixed; pointer-events: none; z-index: 12; }
+        /* the gem that hops from the tray into the hand (fx.js Hand), and the light round the one in the hand when it would
+           fall on its like */
+        .hop { position: fixed; left: 0; top: 0; z-index: 12; pointer-events: none; object-fit: contain; will-change: transform; }
+        #drop-guide.match, #drop-guide2.match { border-radius: 50%; box-shadow: 0 0 20px 7px rgba(255, 246, 200, 0.55); }
+        /* the Rainbow gem in the tray and in the hand: its colours go round (12 pictures in a row, game.js RAINBOW.strip) */
+        #next-img.turns, #drop-guide.turns { filter: none; border-radius: 50%; box-shadow: 0 0 14px 3px rgba(255, 255, 255, 0.45); }
+        #next-img.turns { object-fit: cover; animation: rainbow-tray 1.09s steps(12) infinite; }
+        #drop-guide.turns { background-size: auto 100%; animation: rainbow-hand 1.09s steps(12) infinite; }
+        @keyframes rainbow-tray { from { object-position: 0 0; } to { object-position: 109.0909% 0; } }
+        @keyframes rainbow-hand { from { background-position: 0 0; } to { background-position: 109.0909% 0; } }
+        @media (prefers-reduced-motion: reduce) { #next-img.turns, #drop-guide.turns { animation-duration: 5s; } }
         /* ----- end FEEL: gems, merges, the hand (fx.js, game.js) ----- */
 
         /* ===== WORLDS: the scene of each set, the glass jar (worlds.js) ===== */

@@ -44,7 +44,7 @@ async function fever(browser) {
     // a game saved in Fever goes on in it
     await p.evaluate(() => { isGameOver = false; localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, score: 500, current: 1, next: 2, combo: 11, dropsWithoutMerge: 0, revived: 0, float: false, fever: 400, rainbow: [0, 1], items: [[3, 200, 590, 0], [-1, 60, 600, 0]] })); saving = false; });
     await p.reload(); await p.waitForFunction(() => typeof engine !== 'undefined' && document.readyState === 'complete'); await p.waitForTimeout(100);
-    const back = await p.evaluate(() => ({ fever, look: document.body.classList.contains('fever'), next: rainbow.next, now: rainbow.now, gem: Composite.allBodies(engine.world).filter(b => b.rainbow).length, tray: document.getElementById('next-img').src === RAINBOW.url }));
+    const back = await p.evaluate(() => ({ fever, look: document.body.classList.contains('fever'), next: rainbow.next, now: rainbow.now, gem: Composite.allBodies(engine.world).filter(b => b.rainbow).length, tray: [RAINBOW.url, RAINBOW.strip].includes(document.getElementById('next-img').src) }));
     ok('a saved game comes back in Fever, with its Rainbow gems', back.fever > 0 && back.fever <= 400 && back.look && back.next && !back.now && back.gem === 1 && back.tray, JSON.stringify(back));
     ok('no errors', !p.errs.length, p.errs.join('|'));
     await p.context().close();
