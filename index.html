@@ -51,12 +51,12 @@
         #btn-settings { background: none; border: none; padding: 0; cursor: pointer; width: 42px; height: 42px; }
         #btn-settings svg { width: 100%; height: 100%; }
         /* the score stays in the middle, whatever stands at its sides (each side: at most 92px on a phone 360px wide) */
-        #score-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin: 6px 0 14px; }
+        #score-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 62px; margin: 6px 0 14px; }
         #row-left { justify-self: start; }
         #row-right { justify-self: end; }
-        #score-val.long { font-size: 48px; }   /* six figures: smaller, so that the sides keep their room (hud.js) */
+        #score-val.long { font-size: min(48px, 11.5vw); }   /* six figures: smaller, so that the sides keep their room (hud.js) */
         #score-val {
-            font-size: 62px;
+            font-size: min(62px, 15vw);
             font-weight: 800;
             line-height: 1;
             text-shadow: 0 3px 0 rgba(0, 0, 0, 0.15);
@@ -773,7 +773,7 @@
             .best { font-size: 22px; }
             .best svg { width: 32px; height: 26px; }
             #btn-settings { width: 34px; height: 34px; }
-            #score-row { margin: 2px 0 8px; }
+            #score-row { min-height: 44px; margin: 2px 0 8px; }
             #score-val { font-size: 44px; }
             #score-val.long { font-size: 36px; }
             .game-board { width: min(100%, 450px, calc((100vh - 176px) * 450 / 640)); }
@@ -809,6 +809,72 @@
         /* ----- end WORLDS: the scene of each set, the glass jar (worlds.js) ----- */
 
         /* ===== HUD: combo meter, danger, crown (hud.js) ===== */
+        /* the fire at the left of the score: how big it burns is --fire (0.5 to 1), the ring is the way to Fever, or the time it still has */
+        #gauge { --size: 60px; position: relative; width: var(--size); height: var(--size); }
+        #gauge svg { display: block; width: 100%; height: 100%; overflow: visible; }
+        #gauge .disc { fill: rgba(10, 14, 40, 0.42); }
+        #gauge .track { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 6; }
+        #gauge .arc { fill: none; stroke: #ff9d2b; stroke-width: 6; transition: stroke-dasharray 0.25s ease-out; }
+        #gauge .cuts path { stroke: #1b2350; stroke-width: 1.6; }
+        #gauge .flame { transform: scale(var(--fire, 0)); transform-origin: 32px 47px; transition: transform 0.3s cubic-bezier(0.3, 1.7, 0.6, 1), opacity 0.3s; }
+        #gauge .lick { transform-origin: 32px 47px; animation: lick 0.9s ease-in-out infinite alternate; }
+        @keyframes lick { 0% { transform: skewX(-3deg) scaleY(0.97); } 100% { transform: skewX(3.5deg) scaleY(1.04); } }
+        #gauge.cold .flame { transform: scale(0.62); opacity: 0.32; filter: grayscale(1); }
+        #gauge.cold .lick { animation: none; }
+        #gauge.low .flame { transform: scale(calc(var(--fire) * 0.78)); opacity: 0.85; }
+        #gauge.last .flame { transform: scale(calc(var(--fire) * 0.56)); opacity: 0.7; }
+        #gauge.last .lick { animation: gasp 0.32s ease-in-out infinite alternate; }
+        @keyframes gasp { 0% { transform: skewX(-7deg) scaleY(0.8); } 100% { transform: skewX(7deg) scaleY(1.05); } }
+        #gauge.last .arc { stroke: #a8794e; }
+        #worth {
+            position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 1px 7px 0; border-radius: 10px; font-size: 15px; line-height: 19px; font-weight: 800; white-space: nowrap;
+            color: #3a1600; background: linear-gradient(#ffe88a, #ffb52e); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+        }
+        #worth:empty { display: none; }
+        #gauge.near { animation: heat 0.5s ease-in-out infinite alternate; }
+        @keyframes heat { 100% { transform: scale(1.07); } }
+        #gauge.near .arc { stroke: #ffc02e; }
+        #gauge.fed svg { animation: fed 0.28s ease-out; }
+        @keyframes fed { 35% { transform: scale(1.14); } }
+        #gauge.fever .arc { stroke: #ffe14d; transition: none; }
+        #gauge.fever .track { stroke: rgba(255, 190, 40, 0.28); }
+        #gauge.fever .disc { fill: rgba(150, 60, 0, 0.55); }
+        #gauge.fever .cuts { display: none; }
+        #gauge.fever .lick { animation-duration: 0.34s; }
+        #gauge.fever #worth { font-size: 18px; line-height: 22px; background: linear-gradient(#fff6c9, #ffc22e); }
+        #gauge.lit { animation: lit 0.55s cubic-bezier(0.3, 1.6, 0.6, 1); }
+        @keyframes lit { 0% { transform: scale(1); } 35% { transform: scale(1.42); } 100% { transform: scale(1); } }
+        .fever-last #gauge.fever { animation: heat 0.3s ease-in-out infinite alternate; }
+        #gauge .puff { position: absolute; left: 50%; top: 46%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: radial-gradient(rgba(215, 220, 240, 0.85), rgba(215, 220, 240, 0) 70%); opacity: 0; pointer-events: none; }
+        #gauge.gone .puff { animation: puff 0.6s ease-out; }
+        @keyframes puff { 0% { opacity: 0.95; transform: scale(0.5); } 100% { opacity: 0; transform: translateY(-20px) scale(2); } }
+        /* the jar is full (--k: how much of the time has run): red from both sides to the middle of the line, and a glow over the part above it.
+           the line is seen better the nearer the pile is to it (--near) */
+        .game-board .danger-line { opacity: calc(0.45 + 0.55 * var(--near, 0)); transition: opacity 0.3s; }
+        #danger { position: absolute; left: 0; right: 0; top: 0; height: 23.4375%; z-index: 9; pointer-events: none; opacity: 0; transition: opacity 0.18s; background: linear-gradient(rgba(255, 40, 70, 0.05), rgba(255, 40, 70, 0.4)); }
+        #danger.on { opacity: 1; }
+        #danger i { position: absolute; bottom: -6px; width: 50%; height: 7px; background: linear-gradient(#ff8c8c, #ff2f4d); box-shadow: 0 0 0 1px rgba(90, 0, 20, 0.45); transform: scaleX(var(--k, 0)); }
+        #danger i:first-child { left: 0; transform-origin: 0 50%; }
+        #danger i:last-child { right: 0; transform-origin: 100% 50%; }
+        #board.float #danger { top: auto; bottom: 0; background: linear-gradient(rgba(255, 40, 70, 0.4), rgba(255, 40, 70, 0.05)); }
+        #board.float #danger i { bottom: auto; top: -6px; }
+        #danger.saved { animation: saved 0.7s ease-out; background: linear-gradient(rgba(90, 255, 190, 0.05), rgba(90, 255, 190, 0.45)); }
+        #danger.saved i { opacity: 0; }
+        @keyframes saved { 0% { opacity: 1; } 100% { opacity: 0; } }
+        /* the way to the best score, under the crown */
+        #best-box { position: relative; }
+        #best-bar { position: absolute; left: 46px; right: 0; bottom: -3px; height: 4px; border-radius: 2px; background: rgba(10, 14, 40, 0.35); overflow: hidden; }
+        #best-bar i { position: absolute; inset: 0; border-radius: 2px; background: linear-gradient(90deg, #ffb52e, #ffe88a); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.3s ease-out; }
+        #best-box.close svg { animation: heat 0.5s ease-in-out infinite alternate; }
+        #score-val.round { animation: round-number 0.7s ease-out; }
+        @keyframes round-number { 0% { color: #fff; } 25% { color: #ffe14d; transform: scale(1.22); } 100% { color: #fff; transform: scale(1); } }
+        @media (max-height: 620px) {
+            #gauge { --size: 44px; }
+            #worth { font-size: 12px; line-height: 15px; padding: 1px 5px 0; }
+            #gauge.fever #worth { font-size: 14px; line-height: 17px; }
+            #best-bar { left: 38px; }
+        }
+        @media (prefers-reduced-motion: reduce) { #gauge, #gauge *, #best-box.close svg, #score-val.round { animation: none !important; } }
         /* ----- end HUD: combo meter, danger, crown (hud.js) ----- */
 
         /* ===== MISSIONS: the three small goals of a game (missions.js) ===== */
