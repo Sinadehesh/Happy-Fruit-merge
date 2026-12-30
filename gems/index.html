@@ -802,6 +802,13 @@
         /* ===== FEEL: gems, merges, the hand (fx.js, game.js) ===== */
         /* the effects lie over the jar and the score above it (fx.js puts this canvas in its place) */
         .fx-over { position: fixed; pointer-events: none; z-index: 12; }
+        /* the Rainbow gem in the tray and in the hand: its colours go round (12 pictures in a row, game.js RAINBOW.strip) */
+        #next-img.turns, #drop-guide.turns { filter: none; border-radius: 50%; box-shadow: 0 0 14px 3px rgba(255, 255, 255, 0.45); }
+        #next-img.turns { object-fit: cover; animation: rainbow-tray 1.09s steps(12) infinite; }
+        #drop-guide.turns { background-size: auto 100%; animation: rainbow-hand 1.09s steps(12) infinite; }
+        @keyframes rainbow-tray { from { object-position: 0 0; } to { object-position: 109.0909% 0; } }
+        @keyframes rainbow-hand { from { background-position: 0 0; } to { background-position: 109.0909% 0; } }
+        @media (prefers-reduced-motion: reduce) { #next-img.turns, #drop-guide.turns { animation-duration: 5s; } }
         /* ----- end FEEL: gems, merges, the hand (fx.js, game.js) ----- */
 
         /* ===== WORLDS: the scene of each set, the glass jar (worlds.js) ===== */
@@ -809,6 +816,9 @@
 
         /* ===== HUD: combo meter, danger, crown (hud.js) ===== */
         /* ----- end HUD: combo meter, danger, crown (hud.js) ----- */
+
+        /* ===== MISSIONS: the three small goals of a game (missions.js) ===== */
+        /* ----- end MISSIONS ----- */
 
         /* ===== AFTER A GAME: the finale, the panel, starting again (game.js, meta.js) ===== */
         /* ----- end AFTER A GAME: the finale, the panel, starting again (game.js, meta.js) ----- */
@@ -1109,6 +1119,9 @@
             meta: true,
             menu: true,
             mine: true,      // the Gem Mine: stages with crates and jar shapes (mine.js)
+            fever: true,     // a combo of 10 starts Fever: ten seconds of double points
+            rainbow: true,   // one drop in 50 is a Rainbow gem, which joins any gem
+            missions: true,  // three small goals in every normal game (missions.js)
             // gem sets to pick from (Settings > Gems), in the order they open
             skins: [
                 { id: 'rocks', name: 'Rocks & Gems' },
@@ -1157,5 +1170,6 @@
     <script src="worlds.js"></script>
     <script src="hud.js"></script>
     <script src="book.js"></script>
+    <script src="missions.js"></script>
 </body>
 </html>

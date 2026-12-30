@@ -214,12 +214,14 @@ const Gems = (() => {
     // A merge: pictures of the two gems rush into each other, and when they meet the new gem jumps out of the flash.
     // `met` is called at that moment with the place (the sparks and the points start there).
     const pairs = [];
+    let last = null;   // the gem made last
     function merge(a, b, made, met) {
         const r = made.targetRadius || made.currentRadius, o = lookOf(made), far = Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y);
         const rush = calm() ? 0 : Math.min(0.12, 0.062 + 0.02 * Math.max(0, far / (a.currentRadius + b.currentRadius) - 1.1) + 0.0008 * r / 10);
         const ghost = g => { const q = lookOf(g), seen = q.x < 1e8 && q.wait <= 0; return { name: g.render.sprite.texture, w: game.width(g.tier), ox: g.render.sprite.xOffset, oy: g.render.sprite.yOffset,
             x: seen ? q.x : g.position.x, y: seen ? q.y : g.position.y, a: g.angle, f: seen ? q.f : 0.55 }; };
         o.wait = rush; o.popped = true;
+        last = made;
         pairs.push({ two: [ghost(a), ghost(b)], made, x: made.position.x, y: made.position.y, r, t: 0, dur: rush, met });
         if (!rush) step(0);
     }
@@ -271,6 +273,7 @@ const Gems = (() => {
                     if (e > 0) { toA = e * (v.x * v.x - v.y * v.y) / q; toB = e * 2 * v.x * v.y / q; }
                 }
                 if (toA || toB || o.sa || o.sb || o.va || o.vb || o.u || o.vu || o.lean || o.vl || o.dx || o.dy) { if (swing(o, dt, b.currentRadius, toA, toB)) busy = true; }
+                if (b.rainbow) busy = true;   // (its colours never stand still)
                 if (o.wait > 0) { o.wait = Math.max(0, o.wait - dt); busy = true; }
                 if (o.white > 0) { o.white = Math.max(0, o.white - dt / 0.13); busy = true; }
                 if (o.bloom > 0) { o.bloom = Math.max(0, o.bloom - dt / 0.36); busy = true; }
@@ -327,7 +330,7 @@ const Gems = (() => {
             }
             set(o.x, o.y, o.a, o.f, o.sa, o.sb);
             ctx.globalAlpha = 1;
-            put(o.kit.art, o.kit, o.w, sp.xOffset, sp.yOffset);
+            if (b.rainbow) rainbowOf(o, sp); else put(o.kit.art, o.kit, o.w, sp.xOffset, sp.yOffset);
             if (o.white > 0) { ctx.globalAlpha = o.white * o.white * (3 - 2 * o.white); put(whiteOf(o.kit), o.kit, o.w, sp.xOffset, sp.yOffset); }
             if (o.shine > 0) shineOf(b, o, sp);
         }
@@ -389,6 +392,41 @@ const Gems = (() => {
         x.fill();
         return c;
     }
+    // The Rainbow gem (game.js): its colours flow round without a step (one of its pictures melts into the next), and a
+    // soft ring of all colours turns behind it. all: a wheel of every colour, cut to a ring by `stops` (how strong it is
+    // from its middle to its edge); it is the light of its merge as well (fx.js FX rainbow)
+    const TURN = 12, wheels = new Map();
+    function wheel(key, stops) {
+        let c = wheels.get(key);
+        if (!c) {
+            c = sheet(256); wheels.set(key, c);
+            const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+            for (let i = 0; i < 72; i++) { const a = i * Math.PI / 36; x.fillStyle = `hsl(${i * 5}, 100%, 64%)`; x.beginPath(); x.moveTo(128, 128); x.arc(128, 128, 128, a, a + 0.12); x.fill(); }
+            stops.forEach(([at, q]) => g.addColorStop(at, `rgba(0, 0, 0, ${q})`));
+            x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+        }
+        return c;
+    }
+    function rainbowOf(o, sp) {
+        const at = clock * 11, i = Math.floor(at), to = kitOf(`rainbow${(i + 1) % TURN}`, o.w), from = kitOf(`rainbow${i % TURN}`, o.w), r = o.w * 0.5, s = r * (1.62 + 0.1 * Math.sin(clock * 5)), c = Math.cos(clock * 1.6) * k, n = Math.sin(clock * 1.6) * k;
+        ctx.setTransform(c, n, -n, c, k * o.x, k * o.y);
+        ctx.globalAlpha = 0.75;
+        ctx.drawImage(wheel('halo', [[0, 0.9], [0.55, 0.85], [0.75, 0.32], [1, 0]]), -s, -s, s * 2, s * 2);
+        set(o.x, o.y, o.a, o.f, o.sa, o.sb);
+        ctx.globalAlpha = 1;
+        if (from) put(from.art, from, o.w, sp.xOffset, sp.yOffset);
+        if (to) { ctx.globalAlpha = at - i; put(to.art, to, o.w, sp.xOffset, sp.yOffset); ctx.globalAlpha = 1; }
+    }
+    // all the pictures of it in a row, for the tray and the hand, where the page itself turns them (index.html .turns)
+    function strip(name, n, size = 128) {
+        const c = sheet(size * n, size), x = c.getContext('2d');
+        x.imageSmoothingQuality = 'high';
+        for (let i = 0; i < n; i++) x.drawImage(picture(`${name}${i}`), i * size, 0, size, size);
+        return c.toDataURL();
+    }
+    // (its pictures are made while it is still in the tray)
+    const expect = (name, n, tier) => { for (let i = 0; i < n; i++) waiting.push([`${name}${i}`, game.width(tier)]); };
+
     // Rays of light behind a gem that is a great one: they open as it is made, turn slowly and fade
     const rayArts = new Map();
     function rayArt(c) {
@@ -396,10 +434,12 @@ const Gems = (() => {
         if (!a) {
             if (rayArts.size > 5) rayArts.clear();
             a = sheet(400); rayArts.set(c, a);
-            const x = a.getContext('2d'), g = x.createRadialGradient(0, 0, 20, 0, 0, 200), n = 16, hue = q => c[0] === '#' ? c : c.replace('hsl(', 'hsla(').replace(')', `, ${q})`);
+            const x = a.getContext('2d'), g = x.createRadialGradient(0, 0, 20, 0, 0, 200), n = 16, hue = q => c[0] !== 'h' ? '#ffffff' : c.replace('hsl(', 'hsla(').replace(')', `, ${q})`);
             g.addColorStop(0, 'rgba(255, 255, 255, 0.95)'); g.addColorStop(0.3, hue(0.8)); g.addColorStop(0.72, hue(0.28)); g.addColorStop(1, 'rgba(0, 0, 0, 0)');
             x.fillStyle = g; x.translate(200, 200);
-            for (let i = 0; i < n; i++) { const w = [0.085, 0.04, 0.062, 0.03][i % 4], l = [200, 150, 182, 128][i % 4]; x.rotate(Math.PI * 2 / n); x.save(); x.scale(l / 200, l / 200); x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(-w) * 200, Math.sin(-w) * 200); x.lineTo(Math.cos(w) * 200, Math.sin(w) * 200); x.closePath(); x.fill(); x.restore(); }   // (each fades out at its own end)
+            for (let i = 0; i < n; i++) {
+                if (c === 'rainbow') { const q = x.createRadialGradient(0, 0, 20, 0, 0, 200), h = i * 360 / n; q.addColorStop(0, '#ffffff'); q.addColorStop(0.35, `hsla(${h}, 100%, 66%, 0.95)`); q.addColorStop(1, `hsla(${h}, 100%, 60%, 0)`); x.fillStyle = q; }   // (each ray its own colour)
+                const w = [0.085, 0.04, 0.062, 0.03][i % 4], l = [200, 150, 182, 128][i % 4]; x.rotate(Math.PI * 2 / n); x.save(); x.scale(l / 200, l / 200); x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(-w) * 200, Math.sin(-w) * 200); x.lineTo(Math.cos(w) * 200, Math.sin(w) * 200); x.closePath(); x.fill(); x.restore(); }   // (each fades out at its own end)
         }
         return a;
     }
@@ -415,7 +455,7 @@ const Gems = (() => {
         }
         ctx.globalCompositeOperation = 'source-over';
     }
-    const shineOut = (b, dur, size) => { lookOf(b).rays = { t: 0, dur, size, colour: coloursOf(b.render.sprite.texture)[0] }; };
+    const shineOut = (b, dur, size, colour) => { lookOf(b).rays = { t: 0, dur, size, colour: colour || coloursOf(b.render.sprite.texture)[0] }; };
     // the light of a merge: the gem's own shape, blurred and in its own colour, that swells behind it and is gone
     function bloomOf(o, sp) {
         const q = 1 - o.bloom;
@@ -456,7 +496,7 @@ const Gems = (() => {
         if (window.ResizeObserver) new ResizeObserver(fit).observe(canvas);
         if (typeof onGame === 'function') onGame('restart', () => { pairs.length = 0; aimed = null; stale = true; });
     }
-    return { init, draw, hit, ripple, merge, pop, lookOf, coloursOf, kitOf, shineOut, aim: b => { aimed = b; }, redraw: () => { stale = true; }, calm, clear: () => { pairs.length = 0; aimed = null; stale = true; } };
+    return { init, draw, hit, ripple, merge, pop, lookOf, coloursOf, kitOf, shineOut, wheel, expect, strip, last: () => last, aim: b => { aimed = b; }, redraw: () => { stale = true; }, calm, clear: () => { pairs.length = 0; aimed = null; stale = true; } };
 })();
 
 // --- COMBO EFFECTS ---
@@ -1064,18 +1104,22 @@ const FX = (() => {
     // zap...). What is shown grows with its level: 2 to 4 quick and light, 5 to 7 richer, 8 and 9 a small event with rays
     // of light and a kick of the jar, 10 and up the greatest thing there is, with the gem's name.
     // opt.tier: its level (counted from 0; found from its size when it is not given); opt.made: the new gem itself
+    // Fever (game.js): every merge is worth double and bursts in gold. It lasts, so it is gold, not louder: no more
+    // sparks and no bigger ones than at any other time.
+    const inFever = () => typeof feverLeft === 'function' && feverLeft() > 0;
+    const GOLD = ['hsl(43, 100%, 60%)', 'hsl(48, 100%, 86%)', 'hsl(34, 100%, 58%)', 'hsl(51, 100%, 68%)'];
     const own = () => typeof SKIN !== 'undefined' && !!SKIN;   // (the fruit game keeps its juicy splash: juice, below)
     function tierOf(r) { let t = 0; TIERS.forEach((q, i) => { if (Math.abs(q - r) < Math.abs(TIERS[t] - r)) t = i; }); return t; }
     function merge(x, y, r, combo, opt = {}) {
         if (!own()) { juice(x, y, r, combo); if (combo >= 2) comboLabel(x, y, r, combo); return; }
         const tier = opt.tier === undefined ? tierOf(r) : opt.tier, big = tier >= 9 ? 3 : tier >= 7 ? 2 : tier >= 4 ? 1 : 0;
-        const set = KINDS[SKIN.id] || KINDS.rocks, calm = Gems.calm(), now = Gems.coloursOf(SPRITES[tier]), was = Gems.coloursOf(SPRITES[Math.max(0, tier - 1)]);
+        const gold = inFever(), set = KINDS[SKIN.id] || KINDS.rocks, calm = Gems.calm(), now = gold ? GOLD : Gems.coloursOf(SPRITES[tier]), was = Gems.coloursOf(SPRITES[gold ? tier : Math.max(0, tier - 1)]);
         const free = Math.max(0.3, 1 - bits.length / MOST) * (calm ? 0.5 : 1), n = Math.round(([7, 12, 20, 32][big] + Math.min(4, combo / 2)) * free);
         const reach = [[24, 58], [34, 92], [50, 145], [70, 220]][big], life = [[0.36, 0.56], [0.45, 0.75], [0.6, 1.05], [0.8, 1.5]][big], size = [[13, 19], [14, 23], [15, 27], [16, 31]][big];
         const g = set.g * down, turned = rand(0, 6.3);
         for (let i = 0; i < n; i++) {
-            const a = turned + (i + rand(-0.35, 0.35)) * Math.PI * 2 / n, kind = set.bits[Math.floor(rand(0, set.bits.length))], from = i % 4 === 3 ? was : now;
-            const c = set.tint && i % 3 ? set.tint : i % 2 ? [from[0], from[1]] : [from[2], from[1]], d = r * rand(0.72, 0.98);
+            const a = turned + (i + rand(-0.35, 0.35)) * Math.PI * 2 / n, kind = gold && i % 2 && !set.snap ? (i % 4 === 1 ? 'glint' : 'dust') : set.bits[Math.floor(rand(0, set.bits.length))], from = i % 4 === 3 ? was : now;
+            const c = set.tint && i % 3 && !gold ? set.tint : i % 2 ? [from[0], from[1]] : [from[2], from[1]], d = r * rand(0.72, 0.98);
             const soft = kind === 'dust' || kind === 'puff' || kind === 'ember' || kind === 'dot';
             bit(artOf(kind, c[0], c[1]), x + Math.cos(a) * d, y + Math.sin(a) * d, a, rand(reach[0], reach[1]) * (set.far || 1), rand(size[0], size[1]) * (soft ? 1.35 : 1), rand(life[0], life[1]),
                 { g: g * rand(0.7, 1.2), rot: set.along || set.snap ? 0 : rand(0, 6.3), vr: set.turn ? rand(-set.turn, set.turn) : 0, along: !!set.along && !soft, snap: set.snap || 0, twinkle: kind === 'glint' });
@@ -1106,6 +1150,21 @@ const FX = (() => {
         for (let i = 0; i < 18; i++) bit(artOf(i % 3 ? 'dust' : 'glint', i % 2 ? '#ffd75e' : cols[0], '#fff6d0'), x + rand(-1.5, 1.5) * r, y - rand(0.4, 1.6) * r, rand(0, 6.3), rand(4, 16), rand(9, 16), rand(1, 1.8),
             { t: -rand(0.1, 0.6), g: 26 * down, drag: 0.8, twinkle: true, rot: rand(0.1, 3) });
         title(gemName(tier), tier, y, r);
+    }
+    // The Rainbow gem has lifted a gem: rings of light in every colour, and rays of them behind the new gem
+    function rainbow(what, tier, x, y) {
+        if (what === 'next') { if (typeof RAINBOW !== 'undefined' && RAINBOW) Gems.expect('rainbow', RAINBOW.frames, RAINBOW.size); return; }
+        if (what !== 'merge') return;
+        const r = TIERS[tier], calm = Gems.calm(), made = Gems.last(), n = calm ? 8 : 24, ring = Gems.wheel('ring', [[0, 0], [0.6, 0], [0.8, 0.35], [0.9, 1], [0.95, 0.8], [1, 0]]), turned = rand(0, 6.3);
+        effects.push({ kind: 'surge', x, y, r: r * 0.7, to: r * 1.5 + 90, art: ring, t: -0.07, dur: 0.75, a: 1, spin: 1.8 });
+        if (!calm) effects.push({ kind: 'surge', x, y, r: r * 0.7, to: r * 1.9 + 190, art: ring, t: -0.2, dur: 0.95, a: 0.75, spin: -1.4 });
+        for (let i = 0; i < n; i++) {
+            const a = turned + (i + rand(-0.3, 0.3)) * Math.PI * 2 / n, h = Math.round(i * 24 / n) * 15;
+            bit(artOf(i % 2 ? 'glint' : 'streak', `hsl(${h}, 100%, 62%)`, `hsl(${h}, 100%, 88%)`), x + Math.cos(a) * r * 0.9, y + Math.sin(a) * r * 0.9, a, rand(60, 165), rand(14, 24), rand(0.6, 1.1), { t: -0.07, along: i % 2 === 0, twinkle: i % 2 === 1, rot: i % 2 ? rand(0.1, 3) : 0, g: 40 * down });
+        }
+        if (made && !calm) Gems.shineOut(made, 1.5, 2.6, 'rainbow');
+        punch(0.4);
+        if (typeof slowMo === 'function') slowMo(0.4, 260);
     }
     // the circuit board: lines that run out from the gem, turn a corner and end in a dot (Tech and Cyber)
     function traces(x, y, r, cols, n) {
@@ -1163,7 +1222,7 @@ const FX = (() => {
         window.addEventListener('resize', place);
         Sharp.onChange(place);
         if (window.ResizeObserver) { const seen = new ResizeObserver(place); [board, scoreEl, board.parentElement].forEach(el => el && seen.observe(el)); }
-        if (typeof onGame === 'function') { onGame('pickup', () => { if (performance.now() - placedAt > 4000) place(); }); onGame('restart', clear); }
+        if (typeof onGame === 'function') { onGame('pickup', () => { if (performance.now() - placedAt > 4000) place(); }); onGame('restart', clear); onGame('rainbow', rainbow); onGame('fever', on => { if (on) fevered(); }); }
         requestAnimationFrame(loop);
     }
     let placedAt = 0;
@@ -1225,17 +1284,20 @@ const FX = (() => {
     let owed = 0;   // (points of gems that are still rushing together)
     const owe = n => { owed += n; };
     const flying = () => { let n = owed; for (const f of flights) n += f.n; return n; };
-    function points(x, y, n, r = 0) {
+    // times: they are worth this many times as much: "+60 x2"; in gold in Fever (gold), else in ice blue (on the beat)
+    function points(x, y, n, r = 0, times = 1, gold = times > 1) {
         owed = Math.max(0, owed - n);
         if (n <= 0) return;
-        const big = Math.max(0, Math.min(1, (Math.log10(Math.max(1, n)) - 1.5) / 2.3)), size = 21 + 25 * big, text = `+${n}`;   // (30 points: 0, 6000: 1)
+        const big = Math.max(0, Math.min(1, (Math.log10(Math.max(1, n)) - 1.5) / 2.3)), size = 21 + 25 * big, text = times > 1 ? `+${n / times} x${times}` : `+${n}`;   // (30 points: 0, 6000: 1)
         const half = Letters.width(text, size) / 2 + 6, over = y - r - size * 0.55 > 18;
         let top = over ? y - r - size * 0.42 : Math.max(20, y);
-        const name = effects.find(e => e.kind === 'title');
-        if (name && Math.abs(top - name.y) < 40 + name.tall) top = name.y - name.tall - 40 > 14 ? name.y - name.tall - 40 : name.y + name.tall + 40;
+        for (const e of effects) {   // (a word that is there already stays readable: the number goes over or under it)
+            const at = e.kind === 'title' ? e.y : e.kind === 'word' || e.kind === 'praise' ? wordY() : null, tall = e.kind === 'title' ? e.tall + 40 : 56;
+            if (at !== null && Math.abs(top - at) < tall) top = top <= at && at - tall > 14 ? at - tall : at + tall;
+        }
         // in a chain the one before makes room: it is off to the score at once
         for (const f of flights) if (f.t < f.hold && Math.abs(f.x - x) < half + f.half && Math.abs(f.y - (y - r)) < 46) f.t = Math.max(f.t, f.hold);
-        flights.push({ text, n, half, x: Math.max(half, Math.min(W - half, x)), y: top, size, big, look: n >= 1000 ? 'gold' : n >= 300 ? 'warm' : 'white',
+        flights.push({ text, n, half, x: Math.max(half, Math.min(W - half, x)), y: top, size, big, look: gold || n >= 1000 ? 'gold' : times > 1 ? 'cool' : n >= 300 ? 'warm' : 'white', x2: times > 1 ? text.indexOf('x') : -1,
             t: -0.03, hold: Gems.calm() ? 0.5 : 0.34 + 0.3 * big, fly: 0.34, side: (x < W / 2 ? 1 : -1) * rand(14, 46) });
         if (flights.length > 14) arrive(flights.shift());   // (never a crowd of them)
     }
@@ -1260,17 +1322,20 @@ const FX = (() => {
                 }
             }
             ctx.globalAlpha = a;
-            Letters.draw(ctx, K, f.text, x, y, s, f.look);
+            // (the x2 is stamped on it a moment later)
+            Letters.draw(ctx, K, f.text, x, y, s, f.look, f.x2 < 0 ? null : i => i < f.x2 ? [1, 0, 0] : [f.t < 0.1 ? 0 : 1.14 + Math.max(0, 0.9 - (f.t - 0.1) * 7), 0, 0]);
         }
         ctx.globalAlpha = 1;
     }
 
-    // The combo, by the gem that was made: small and cool at first, warm from 5 on, burning from 10. One at a time.
+    // The combo: one label that goes along with a chain, gliding from each merge to the next and counting up, so a fast
+    // chain never leaves a heap of them. Small and cool at first, warm from 5 on, burning from 10.
     function comboLabel(x, y, r, count) {
-        effects.forEach(e => { if (e.kind === 'combo') e.t = Math.max(e.t, e.dur - 0.08); });
-        const heat = count >= 10 ? 2 : count >= 5 ? 1 : 0, size = [17, 22, 27][heat] + Math.min(5, count * 0.4), text = `COMBO x${count}`;
-        const half = Letters.width(text, size, 'cool') / 2 + 14, up = y - r - 62;
-        effects.push({ kind: 'combo', text, heat, size, x: Math.max(half, Math.min(W - half, x)), y: up > 26 ? up : Math.min(H - 30, y + r + 24), t: -0.05, dur: 0.8 + heat * 0.15, off: 0, next: 0 });
+        const heat = count >= 10 ? 2 : count >= 5 ? 1 : 0, size = [17, 21, 26][heat] + Math.min(4, count * 0.3), text = `COMBO x${count}`;
+        const half = Letters.width(text, size, 'cool') / 2 + 16, up = y - r - 64, tx = Math.max(half, Math.min(W - half, x)), ty = up > 26 ? up : Math.min(H - 30, y + r + 26);
+        const e = effects.find(q => q.kind === 'combo');
+        if (e && e.dur - e.t > 0.12) Object.assign(e, { text, heat, size, tx, ty, hit: 0, t: Math.min(e.t, 0.4), dur: 0.95 + heat * 0.15 });
+        else effects.push({ kind: 'combo', text, heat, size, x: tx, y: ty, tx, ty, hit: 0, t: -0.05, dur: 0.95 + heat * 0.15, off: 0, next: 0 });
     }
 
     // ---------- what the game calls ----------
@@ -1402,8 +1467,13 @@ const FX = (() => {
     }
     function word(text, cool = false, dur = 1.1, look = cool ? 'cool' : 'hot') {
         effects = effects.filter(e => e.kind !== 'word');   // one at a time
-        effects.push({ kind: 'word', text: String(text), look, size: Math.min(60, 60 * (W - 40) / Letters.width(String(text), 60)), t: 0, dur });
+        effects.push({ kind: 'word', text: String(text), look, size: Math.min(look === 'gold' ? 84 : 60, 60 * (W - 40) / Letters.width(String(text), 60)), t: 0, dur });
         if (own()) cheer(wordY(), 12);
+    }
+    function fevered() {   // (Fever starts: its name in gold, a wave of golden light behind it)
+        word('FEVER!', false, 1.35, 'gold');
+        const y = wordY();
+        for (let i = 0; i < 3; i++) effects.push({ kind: 'surge', x: W / 2, y, r: 40, to: 210 + i * 70, art: waveArt('#ffc93d'), t: -i * 0.11, dur: 0.7, a: 0.75 - i * 0.18 });
     }
     // paper in the colours of the set's own gems, tumbling down (a floating set: up) through the jar
     let papers = [];
@@ -1460,7 +1530,11 @@ const FX = (() => {
             ctx.stroke();
             ctx.globalAlpha = 1;
         },
-        surge(e, k) { soft(e.art, e.x, e.y, e.r + (e.to - e.r) * easeOut(k), e.a * (1 - k) * (1 - k) * 1.3); },
+        surge(e, k) {
+            const r = e.r + (e.to - e.r) * easeOut(k), a = e.a * (1 - k) * (1 - k) * 1.3;
+            if (!e.spin) { soft(e.art, e.x, e.y, r, a); return; }
+            ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.t * e.spin); soft(e.art, 0, 0, r, a); ctx.restore();
+        },
         ping(e, k) { soft(artOf('dust', e.col, '#ffffff'), e.x, e.y, e.r * (0.6 + 0.9 * easeOut(k)), 0.75 * (1 - k)); },
         trace(e, k) {
             const p = e.pts, run = easeOut(Math.min(1, k * 1.7)), all = e.len[0] + e.len[1], at = run * all, a = k > 0.55 ? (1 - k) / 0.45 : 1;
@@ -1483,15 +1557,17 @@ const FX = (() => {
             }
         },
         combo(e, k, dt) {
-            const y = aside(e, e.y - 8 * easeOut(k), 66, dt), a = k > 0.72 ? (1 - k) / 0.28 : 1, at = e.text.indexOf('x');
+            const go = Math.min(1, dt * 13);
+            e.x += (e.tx - e.x) * go; e.y += (e.ty - e.y) * go; e.hit += dt;
+            const y = aside(e, e.y, 66, dt), a = k > 0.75 ? (1 - k) / 0.25 : 1, at = e.text.indexOf('x'), kick = 0.42 * Math.exp(-e.hit * 11);   // (kick: the number jumps when it counts)
             if (e.heat === 2) {   // (it burns: a glow behind it, embers rising from it)
-                soft(flashOf('hot'), e.x, y, e.size * 3.2, 0.34 * a * (0.8 + 0.2 * Math.sin(e.t * 31)));
-                if ((e.next -= dt) < 0 && !Gems.calm()) { e.next = 0.05; bit(artOf('ember', '#ff7a2a', '#ffe08a'), e.x + rand(-1, 1) * e.size * 2.6, y + rand(-6, 8), -Math.PI / 2, rand(8, 26), rand(9, 16), rand(0.4, 0.7), { g: -70 }); }
+                soft(flashOf('hot'), e.x, y, e.size * 3.2, 0.32 * a * (0.8 + 0.2 * Math.sin(e.t * 31)));
+                if ((e.next -= dt) < 0 && !Gems.calm()) { e.next = 0.06; bit(artOf('ember', '#ff7a2a', '#ffe08a'), e.x + rand(-1, 1) * e.size * 2.6, y + rand(-6, 8), -Math.PI / 2, rand(8, 26), rand(9, 16), rand(0.4, 0.7), { g: -70 }); }
             }
             ctx.globalAlpha = a;
-            Letters.draw(ctx, K, e.text, e.x, y, e.size, ['cool', 'warm', 'hot'][e.heat], (i, n) => {
-                const late = i >= at ? 0.08 : i * 0.012, q = (e.t - late) / 0.3, s = (i >= at ? 1.32 : 1) * (q <= 0 ? 0 : elastic(Math.min(1, q)));
-                return [s, i >= at ? e.size * 0.14 : 0, e.heat ? Math.sin(e.t * 13 + i * 1.1) * e.heat * 0.9 : 0];
+            Letters.draw(ctx, K, e.text, e.x, y, e.size, ['cool', 'warm', 'hot'][e.heat], i => {
+                const q = (e.t - i * 0.012) / 0.3, s = q <= 0 ? 0 : elastic(Math.min(1, q));
+                return [i >= at ? s * (1.3 + kick) : s, i >= at ? e.size * 0.14 : 0, e.heat && !Gems.calm() ? Math.sin(e.t * 13 + i * 1.1) * e.heat * 0.9 : 0];
             });
             ctx.globalAlpha = 1;
         },
@@ -1520,9 +1596,11 @@ const FX = (() => {
             Letters.draw(ctx, K, e.text, e.x, e.y - 26 * k, 26 * s, e.sour ? 'dull' : 'cool');
             ctx.globalAlpha = 1;
         },
-        praise(e, k) {   // (the long CONGRATULATIONS! pops with a smaller overshoot so it stays inside the board)
+        praise(e, k, dt) {   // (the long CONGRATULATIONS! pops with a smaller overshoot so it stays inside the board)
             const s = e.big ? easeOutBack(Math.min(1, e.t / 0.5)) : elastic(Math.min(1, e.t / 0.6));
-            draw(img[e.name], e.x, e.y - Math.max(0, k - 0.75) * 120, Math.min(e.size, W - 30) * s, Math.sin(e.t * 5) * 0.03, k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25);
+            const w = effects.find(p => p.kind === 'word');
+            e.low = (e.low || 0) + ((w ? 86 : 0) - (e.low || 0)) * (e.t < 0.03 ? 1 : Math.min(1, dt * 14));   // (never on a word like FEVER!)
+            draw(img[e.name], e.x, e.y + e.low - Math.max(0, k - 0.75) * 120, Math.min(e.size, W - 30) * s, Math.sin(e.t * 5) * 0.03, k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25);
         },
         bolt(e, k) {
             const a = k < 0.55 ? (Math.sin(e.t * 95) > -0.3 ? 1 : 0.45) : 1 - (k - 0.55) / 0.45;

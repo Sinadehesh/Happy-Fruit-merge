@@ -6,7 +6,7 @@
 const { execFileSync } = require('child_process'), path = require('path');
 const { chromium, open, checker } = require('./lib.js');
 const ok = checker(), ROOT = path.resolve(__dirname, '../..');
-const BEFORE = process.env.BEFORE || 'b31f689';   // (a commit whose physics this copy must play the same: raise it when a rule is changed on purpose)
+const BEFORE = process.env.BEFORE || 'fa0cc22';   // (a commit whose physics this copy must play the same: raise it when a rule is changed on purpose)
 const DROPS = +(process.env.DROPS || 40);
 const SETS = (process.env.SETS || 'rocks,crystal,ocean,royal,cosmic,volcano,pixel,odd,cyber,neon,pets,atoms').split(',');
 
