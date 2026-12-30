@@ -139,7 +139,6 @@
     }
     function openWheel() {
         if (!featureOpen('wheel') || anotherPanelOpen('wheel')) return;
-        Sound.play('tap');
         if (!spinning) { drawWheel(); $('wheel-result').innerHTML = ''; }
         renderWheel();
         $('wheel').classList.add('show');
@@ -228,7 +227,6 @@
     }
     function openGift() {
         if (!featureOpen('gift') || anotherPanelOpen('gift')) return;
-        Sound.play('tap');
         renderGift();
         $('gift').classList.add('show');
     }
@@ -259,8 +257,8 @@
         b.style.display = show ? '' : 'none';
     }
 
-    $('side-wheel').onclick = () => { Sound.unlock(); if (!Meta.unwrap('wheel')) openWheel(); };
-    $('side-gift').onclick = () => { Sound.unlock(); if (!Meta.unwrap('gift')) openGift(); };
+    $('side-wheel').onclick = () => { if (!Meta.unwrap('wheel')) openWheel(); };
+    $('side-gift').onclick = () => { if (!Meta.unwrap('gift')) openGift(); };
     $('btn-spin').onclick = () => {
         if (spinning) return;
         const st = wheelState();

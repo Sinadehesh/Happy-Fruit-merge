@@ -145,9 +145,10 @@ async function finger(p, x) {
             const shown = [...document.querySelectorAll('#menu button')].filter(b => b.offsetParent && getComputedStyle(b).visibility !== 'hidden'), box = e => e.getBoundingClientRect(), play = box(document.getElementById('menu-play'));
             const inside = shown.every(b => { const r = box(b); return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1; });
             const over = []; shown.forEach((a, i) => shown.slice(i + 1).forEach(b => { const A = box(a), B = box(b); if (Math.min(A.right, B.right) - Math.max(A.left, B.left) > 9 && Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top) > 9) over.push(a.id + ' over ' + b.id); }));   // (Play breathes, by some 6 px)
-            return { menu: up('menu'), panels: document.querySelectorAll('.overlay.show').length, over, inside, small: shown.filter(b => box(b).width < 44 || box(b).height < 44).map(b => b.id), play: play.width / innerWidth, goal: text('menu-goal-text'), presents: document.querySelectorAll('.wrapped').length, shown: Meta.P.shown.length, app: getComputedStyle(document.getElementById('app')).visibility, gift: text('side-gift-sub'), cut: [...document.querySelectorAll('.menu-tile small, .menu-side small')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent) };
+            const covered = shown.filter(b => { const r = box(b), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !e || !b.contains(e); }).map(b => b.id);
+            return { covered, menu: up('menu'), panels: document.querySelectorAll('.overlay.show').length, over, inside, small: shown.filter(b => box(b).width < 44 || box(b).height < 44).map(b => b.id), play: play.width / innerWidth, goal: text('menu-goal-text'), presents: document.querySelectorAll('.wrapped').length, shown: Meta.P.shown.length, app: getComputedStyle(document.getElementById('app')).visibility, gift: text('side-gift-sub'), cut: [...document.querySelectorAll('.menu-tile small, .menu-side small')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent) };
         });
-        ok(`${name}: the menu, no panel in front of it, everything in its place and big enough for a finger`, s.menu && !s.panels && s.inside && !s.over.length && !s.small.length && s.play > 0.5 && !s.cut.length, JSON.stringify(s));
+        ok(`${name}: the menu, no panel in front of it, everything in its place and big enough for a finger`, s.menu && !s.panels && s.inside && !s.over.length && !s.covered.length && !s.small.length && s.play > 0.5 && !s.cut.length, JSON.stringify(s));
         ok(`${name}: one next thing to do; what was open before the update is no news; the gift calls from its place`, s.goal.length > 3 && !s.presents && s.shown === 8 && s.gift === 'Day 1' && s.app === 'hidden');
         const play = await p.locator('#menu-play').boundingBox(), t = Date.now();
         await p.touchscreen.tap(play.x + play.width / 2, play.y + play.height / 2);
@@ -224,6 +225,29 @@ async function finger(p, x) {
             return { early, level, words, says: document.getElementById('toast').textContent, card: document.getElementById('levelup').classList.contains('show') };
         });
         ok('a level in the middle of a game: counted at once, its words wait for Fever\'s; two levels are one message, and no card', !r.early && r.level === 5 && r.words.join() === 'word_levelup' && /^Level 5! \+\d Zaps$/.test(r.says) && !r.card, JSON.stringify(r));
+        await p.context().close();
+    });
+
+    // ---- the panels: each comes in front of the menu, a tap beside it closes it, and every press is one tick
+    parts.push(async () => {
+        const p = await visit(browser, { size: SMALL, storage: { profile: { tutorial: true, level: 12, xp: 400000, seen: 99 }, best: '900' } });
+        await p.waitForTimeout(400);
+        await p.evaluate(() => { window.ticks = 0; const was = Haptics.play; Haptics.play = (n, ...a) => { if (n === 'tap') ticks++; return was(n, ...a); }; });
+        const tap = async sel => { const b = await p.locator(sel).boundingBox(); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
+        const out = [];
+        for (const [button, id] of [['#menu-settings', 'settings'], ['#tile-quests', 'quests'], ['#side-wheel', 'wheel'], ['#side-gift', 'gift'], ['#tile-gems', 'collection']]) {
+            await p.evaluate(() => { ticks = 0; });
+            await tap(button);
+            await p.waitForTimeout(330);
+            const s = await p.evaluate(id => { const o = document.getElementById(id), r = o.querySelector('.btn-close').getBoundingClientRect(); return { on: o.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && +getComputedStyle(o).opacity === 1, fits: o.scrollHeight <= o.clientHeight + 1, small: [...o.querySelectorAll('button, a')].filter(b => b.offsetParent && (b.offsetWidth < 44 || b.offsetHeight < 44)).length, ticks }; }, id);
+            await p.touchscreen.tap(180, 8);
+            const closed = await wait(p, id => { const o = document.getElementById(id); return !o.classList.contains('show') && getComputedStyle(o).display === 'none' && Meta.menuOpen; }, 500, id);
+            if (!(s.on && s.fits && !s.small && s.ticks === 1 && closed)) out.push(`${id} ${JSON.stringify(s)} ${closed}`);
+        }
+        ok('settings, quests, wheel, gift and collection: in front of the menu, all on a small phone, one tick a press, closed by a tap beside them', !out.length && !p.errs.length, out.join(' ') + p.errs.join('|'));
+        await tap('#side-wheel'); await p.waitForTimeout(300); await tap('#btn-spin'); await p.waitForTimeout(200);
+        await p.touchscreen.tap(180, 8); await p.waitForTimeout(200);
+        ok('...but not the wheel while it turns', await p.evaluate(() => Bonus.spinning && document.getElementById('wheel').classList.contains('show')));
         await p.context().close();
     });
 

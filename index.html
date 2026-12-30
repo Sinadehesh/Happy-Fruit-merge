@@ -1071,6 +1071,18 @@
         }
         #tut-skip { position: absolute; left: 4px; top: 50%; min-width: 64px; height: 44px; margin-top: -22px; border: none; border-radius: 22px; background: rgba(20, 12, 50, 0.6); color: #fff; font: 700 14px 'Poppins', sans-serif; cursor: pointer; }
 
+        /* Every button gives way under the finger and comes back; every panel springs in, and slips away when it is closed (where the
+           browser can wait with taking it off the page; elsewhere it is simply gone). The end of a game has its own way (game.js). */
+        :where(button, a.pill) { transition: scale 0.12s; }
+        button:not(.stage-node, #btn-go-home):active, a.pill:active { scale: 0.94; }
+        .quest-foot .pill, .pill.small { position: relative; }
+        .quest-foot .pill::after, .pill.small::after { content: ''; position: absolute; inset: -5px 0; }   /* (38 px high to the eye, 48 to the finger) */
+        .overlay:not(#gameover, #levelup) { opacity: 0; pointer-events: none; transition: opacity 0.15s ease-in, display 0.15s allow-discrete; }
+        .overlay.show:not(#gameover, #levelup) { opacity: 1; pointer-events: auto; animation: menu-in 0.14s ease-out; }
+        .overlay:not(#gameover, #levelup) > .panel { transform: translateY(8px) scale(0.94); transition: transform 0.15s ease-in; }
+        .overlay.show:not(#gameover, #levelup) > .panel { transform: none; animation: panel-in 0.26s cubic-bezier(0.2, 1.35, 0.4, 1); }
+        @keyframes panel-in { from { transform: translateY(26px) scale(0.84); } }
+
         /* The home menu: the place of the set in use (worlds.js), its biggest gems, and in front of them one big button. Under it
            the one goal that is nearest, and a row with everything else. The game behind it goes and comes in 0.2 s. */
         #app { transition: opacity 0.2s; }
@@ -1115,6 +1127,7 @@
         #menu-play small:empty { display: none; }
         #menu-play::before { content: ''; position: absolute; inset: -26% -14%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(180, 255, 130, 0.6), rgba(180, 255, 130, 0)); animation: play-glow 1.3s ease-in-out infinite alternate; }
         @keyframes play-glow { from { opacity: 0.35; } }
+        #menu-play::before, #menu-play::after { pointer-events: none; }   /* (the light reaches over its neighbours, the button does not) */
         #menu-play::after { content: ''; position: absolute; inset: 30% 2% -13%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0)); }
         .menu-side { flex: 1 1 0; min-width: 0; max-width: 84px; display: flex; flex-direction: column; align-items: center; padding: 0; border: none; background: none; cursor: pointer; visibility: hidden; }
         .menu-side.open { visibility: visible; }
@@ -1230,6 +1243,7 @@
             #menu *, #menu.in, #tut-hand, #tut-ghost, #tut-ring::before, #tut-ring i, .unwrapped > *, .wrapped::after { animation: none !important; }
             #tut-ghost { opacity: 0; }
             #levelup *, #lu-star::after { animation: none !important; }
+            .overlay > .panel { animation: none !important; transform: none !important; }
         }
         /* ----- end MENU AND FIRST MINUTES (meta.js) ----- */
     </style>

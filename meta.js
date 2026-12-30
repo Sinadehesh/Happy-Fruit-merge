@@ -724,7 +724,7 @@
     });
 
     function initMenu() {
-        const on = (id, f, go) => { $(id).onclick = () => { Sound.unlock(); Sound.play('tap'); if (f && (wrappedTap(f) || lockedTap(f))) return; go(); }; };
+        const on = (id, f, go) => { $(id).onclick = () => { if (f && (wrappedTap(f) || lockedTap(f))) return; go(); }; };
         on('menu-play', '', () => { closeMenu(); maybeTutorial(); });
         on('menu-settings', '', () => settings.classList.add('show'));
         on('tile-daily', 'daily', () => { saveGame(); goTo(location.pathname + '?daily'); });
@@ -733,11 +733,11 @@
         on('tile-quests', 'quests', () => { renderQuests(); $('quests').classList.add('show'); });
         on('tile-gems', '', () => openCollection(true));
         on('menu-goal', '', () => { if (menuGoal && menuGoal.claim) { renderQuests(); $('quests').classList.add('show'); } else if (menuGoal && /^set/.test(menuGoal.id)) openCollection(true); else { closeMenu(); maybeTutorial(); } });
-        document.querySelector('.menu-profile').onclick = () => { Sound.play('tap'); showToastMenu(nextWords(), 3200); };
+        document.querySelector('.menu-profile').onclick = () => showToastMenu(nextWords(), 3200);
         $('btn-close-quests').onclick = () => { $('quests').classList.remove('show'); updateMenu(); if (overReady()) fillGoal(true); if (!menuOpen) Runner.run(runner, engine); };
         // the settings panel opened from the menu: keep the game paused behind the menu when it closes
         $('btn-close-settings').addEventListener('click', () => { if (menuOpen) Runner.stop(runner); });
-        $('menu-boost').onclick = () => { if (!boostOn()) { Sound.play('tap'); offerBoost(); } };
+        $('menu-boost').onclick = () => { if (!boostOn()) offerBoost(); };
         window.addEventListener('resize', () => { if (menuOpen) gemsOnMenu(); });
         setInterval(() => { if (menuOpen) updateMenu(); if ($('quests').classList.contains('show')) $('quests-timer').textContent = `New quests in ${timeLeft(periodEnds(Q.period) - Date.now())}`; }, 30000);
     }
@@ -788,7 +788,6 @@
                 P.theme = t.id;
                 saveProfile();
                 applyTheme(t.id);
-                Sound.play('tap');
                 renderThemes();
             };
             box.append(b);
@@ -887,7 +886,7 @@
         showToast('Keep the gems under this line');
     }
     function initTutorial() {
-        skip.onclick = () => { Sound.play('tap'); endTutorial(); };
+        skip.onclick = () => endTutorial();
         // (a message of the game goes first: ours steps aside)
         toastEl.addEventListener('animationstart', () => { toastUp = true; words.classList.remove('on'); });
         for (const e of ['animationend', 'animationcancel']) toastEl.addEventListener(e, () => { toastUp = false; });
@@ -946,6 +945,18 @@
         saveProfile();
     });
 
+    // ---------- every button and panel ----------
+    // Each button answers in the same way: it dips (CSS), ticks, and is felt in the finger. (The settings do that on their own, game.js.)
+    document.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('button, a.pill');
+        if (!b || b.closest('#settings')) return;
+        Sound.unlock();
+        Sound.play('tap');
+        Haptics.play('tap');
+    }, true);
+    // A tap beside a panel closes it: nothing is lost by it (the settings, the missions and a stage's card do that already)
+    for (const id of ['quests', 'wheel', 'gift', 'collection']) $(id).addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.querySelector('.btn-close').click(); });
+
     // ---------- start ----------
     if (P.seen < 0) { P.seen = openedCount(); saveProfile(); }   // a new player: nothing new to see yet
     applyTheme(themeOpen(THEMES.find(t => t.id === P.theme) || THEMES[0]) ? P.theme : 'default');
@@ -969,12 +980,12 @@
     }
     // the Collection from the settings also shows the jar colours
     $('btn-gems').addEventListener('click', () => { renderThemes(); P.seen = openedCount(); saveProfile(); });
-    $('go-next').onclick = () => { if (overReady() && $('go-next').classList.contains('done')) { Sound.play('tap'); renderQuests(); $('quests').classList.add('show'); } };
+    $('go-next').onclick = () => { if (overReady() && $('go-next').classList.contains('done')) { renderQuests(); $('quests').classList.add('show'); } };
     initTutorial();
     if (RUSH) initRush();
     else if (!DAILY && !MINE) {
         $('lvl-chip').style.display = '';
-        $('lvl-chip').onclick = () => { Sound.play('tap'); goHome(); };
+        $('lvl-chip').onclick = () => goHome();
         updateChip();
     }
     let showMenu = false;
