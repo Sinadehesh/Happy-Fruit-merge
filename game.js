@@ -3262,9 +3262,21 @@ function loadGame() {
     }
 }
 
-setInterval(saveGame, 1000);
+setInterval(() => { if (!document.hidden) saveGame(); }, 1000);   // (out of sight nothing happens in the jar, and another tab may have the game by now)
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
 window.addEventListener('pagehide', saveGame);
+
+// The game can be open in two tabs, and Back can bring up a page as it was when it was left. What such a page knows is
+// old. Without this it wrote its old score, level and boosters over everything that had been played since. So a page that
+// was out of sight while another one saved something saves nothing any more, and begins anew when it is seen again.
+let outdated = false;
+function asleep() {
+    outdated = true;
+    try { Storage.prototype.setItem = () => {}; } catch (e) {}   // (nor does any other part of it)
+}
+window.addEventListener('storage', e => { if (document.hidden && (e.key === null || e.key.startsWith(`${GAME.id}.`))) asleep(); });
+document.addEventListener('visibilitychange', () => { if (outdated && !document.hidden) location.reload(); });
+window.addEventListener('pageshow', e => { if (e.persisted) { asleep(); location.reload(); } });
 
 // Physics is paused while an ad is on screen
 // (and stays paused after it while a panel or the home menu is still covering the game)
