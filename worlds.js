@@ -250,52 +250,73 @@ const Worlds = (() => {
         g.fillStyle = 'rgba(255, 220, 150, 0.7)'; g.fillRect(x - w * 0.6, y + s * 0.315, w * 1.2, Math.max(1, s * 0.022)); g.fillRect(x - w * 0.6, y + s * 0.88, w * 1.2, Math.max(1, s * 0.022));
     }
 
+    // The first place a new player sees: a cave of deep blue stone full of amethysts that shine, near and far, and one warm
+    // lantern on the left, whose light lies on the cold stone and catches in the crystals
     SCENES.rocks = {
-        glass: '#ffd9a0', wave: '#ffc070', dark: ['#94583c', '#1c0b0a', 0.2, 0.44],
-        spots: p => ({ sun: [p.w * (p.wide ? 0.6 : 0.7), p.h * 0.1], lamps: p.wide ? [[p.jar.x * 0.62, p.h * 0.2, 86], [p.w - p.jar.x * 0.36, p.h * 0.34, 58]] : [[p.w * 0.13, p.h * 0.2, 60]] }),
+        glass: '#dccbff', wave: '#d2a8ff', dark: ['#7c66f6', '#120938', 0.1, 0.42], air: ['#1b125c', '#2b1c84', '#331f86', 0.58],
+        // (what shines through the glass: [x, y on the page, how far, colour, how strong])
+        through(p) { const [x, y, l] = this.lamp(p); return p.wide ? [] : [[x, y + l * 0.62, l * 3.4, '#ff7426', 0.6], [x, y + l * 0.62, l * 1.1, '#ffa03c', 0.9]]; },
+        lamp: p => p.wide ? [p.jar.x * 0.4, p.h * 0.17, 92] : [p.w * 0.105, p.h * 0.215, 58],
+        hues: { pale: ['#6b3ff0', '#a273ff', '#dcbcff', '#ffffff'], violet: ['#3d1299', '#8239ee', '#c893ff', '#faeeff'], pink: ['#72148a', '#d64ce0', '#ffa2f6', '#fff2fe'], blue: ['#152c96', '#3f7cf6', '#9fcdff', '#f2faff'], deep: ['#1c0a62', '#5122b4', '#9a5ff6', '#ead0ff'] },
+        // the crystals close to us: [x, y of the foot, how long, how it leans, colour, how many]
+        near(p) {
+            const { w, h, jar, floor: F } = p;
+            return p.wide ? [[jar.x * 0.26, F + 34, 196, 0.12, 'violet', 7], [jar.x * 0.02, F - 40, 250, 0.5, 'deep', 6], [w - jar.x * 0.3, F + 40, 226, -0.14, 'violet', 8], [w - 4, F - 30, 260, -0.46, 'deep', 6], [jar.x * 0.6, F + 56, 92, 0.1, 'pink', 5], [w - jar.x * 0.66, F + 60, 84, -0.1, 'blue', 5]]
+                : [[-2, F + (h - F) * 0.45, 136, 0.4, 'violet', 6], [w + 2, F + (h - F) * 0.4, 152, -0.4, 'violet', 7], [w * 0.16, F + (h - F) * 0.36, 50, 0.16, 'pink', 5], [w * 0.85, F + (h - F) * 0.44, 46, -0.1, 'blue', 4]];
+        },
         paint(p) {
-            const { w, h, g, rnd, jar } = p, { sun, lamps } = this.spots(p), F = p.floor, mid = w / 2;
-            p.sky([0, '#6b3a22'], [0.3, '#a8622e'], [0.62, '#7a4329'], [1, '#2a1516']);
-            p.light(sun[0], sun[1] + h * 0.12, h * 0.6, '#ffcf82', 0.95);
-            // the cave goes back in three arches of rock, each further one lighter and softer
-            const span = Math.max(w * 0.42, Math.min(w * 0.6, h * 0.62));
+            const { w, h, g, rnd, jar } = p, F = p.floor, mid = w / 2, heart = [mid + w * 0.05, h * 0.42], lamp = this.lamp(p), fire = [lamp[0], lamp[1] + lamp[2] * 0.62], { pale, violet, pink, blue, deep } = this.hues, tips = this.tips = [];
+            const span = Math.max(w * 0.44, Math.min(w * 0.6, h * 0.6));
+            p.sky([0, '#0e0832'], [0.36, '#36239c'], [0.62, '#2a1c84'], [1, '#0a0620']);
+            p.light(...heart, h * 0.46, '#9358ff', 0.95); p.light(heart[0], heart[1] + h * 0.06, h * 0.2, '#f0b8ff', 0.6);
+            // far off: a hall of light violet stone, and in its middle a crystal as big as a house
             p.soft(6, q => {
-                q.rock(q.mouth(mid + w * 0.04, h * 0.42, span * 0.58, h * 0.36, 26, 0.16, F - h * 0.04), ramp(['#5a2f22', '#8a4e2c', '#c98244', '#ffd690']), { light: [sun[0], sun[1] + h * 0.16], reach: h * 0.42, gain: 1, base: 0.12, rings: [0, 26, 70, 150, 300] });
-                for (let i = 0; i < 6; i++) q.spike(mid + rnd(-0.5, 0.5) * span, h * rnd(0.05, 0.1), h * 0.05, h * rnd(0.08, 0.18), '#c98a4e', '#94562f');
+                q.rock(q.mouth(heart[0], h * 0.41, span * 0.62, h * 0.34, 26, 0.16, F - h * 0.05), ramp(['#21176e', '#4430b2', '#7f5ff0', '#e8c2ff']), { light: heart, reach: h * 0.36, gain: 0.9, base: 0.14, rings: [0, 26, 70, 150, 300] });
+                q.light(heart[0], F - h * 0.17, h * 0.3, '#c17dff', 0.95);
+                q.cluster(heart[0], F - h * 0.04, 7, h * 0.38, 0.02, 0.5, pale, -1); q.light(heart[0], F - h * 0.13, h * 0.16, '#ffc4ff', 0.7);
+                for (const [x, l, lean, c] of [[0.24, 0.15, 0.2, pale], [0.8, 0.19, -0.2, pale], [0.64, 0.1, -0.06, pink]]) q.cluster(mid + (x - 0.5) * span * 1.7, F - h * 0.045, 5, h * l, lean, 0.5, c, lean > 0 ? 1 : -1, 0.9);
+                for (const [x, l] of [[0.26, 0.14], [0.6, 0.1], [0.82, 0.17]]) q.cluster(mid + (x - 0.5) * span * 1.8, h * 0.04, 4, h * l, Math.PI + (0.5 - x) * 0.5, 0.4, pale, -1, 0.75);
             });
-            p.soft(3, q => {
-                q.rock(q.mouth(mid - w * 0.02, h * 0.44, span * 0.84, h * 0.43, 30, 0.14, F + 4), ramp(['#331a1a', '#5c3022', '#a05e30', '#ffbf6a']), { light: [sun[0], sun[1] + h * 0.1], reach: h * 0.4, gain: 0.95, base: 0.1, rings: [0, 26, 70, 150, 300, 620] });
-                for (let i = 0; i < (p.wide ? 15 : 8); i++) { const x = (i + rnd(0.1, 0.9)) / (p.wide ? 15 : 8) * w; q.spike(x, -6, h * rnd(0.05, 0.09), h * rnd(0.09, 0.21), '#a86a38', '#4a261f', x < sun[0] ? 1 : -1); }
+            // the arch in front of it: blue stone, warm where the lantern reaches it
+            p.soft(2.2, q => {
+                q.rock(q.mouth(mid, h * 0.43, span * 0.93, h * 0.44, 28, 0.13, F + 2), ramp(['#120b40', '#281d78', '#6a4cc0', '#c0648e', '#ffab78']), { light: fire, reach: h * 0.27, gain: 1.05, base: 0.15, rings: [0, 26, 70, 150, 300, 620] });
+                for (const [x, l, lean, c] of [[-0.88, 0.3, 0.42, violet], [0.86, 0.36, -0.36, violet], [-0.6, 0.16, 0.2, pink], [0.58, 0.17, -0.16, blue]]) { q.light(mid + x * span, F - h * l * 0.4, h * l * 0.9, c[1], 0.55); q.cluster(mid + x * span, F + 2, 6, h * l, lean, 0.62, c, -1); }
+                for (const [x, l, lean, c] of [[-0.72, 0.17, 2.8, deep], [0.76, 0.24, 3.5, violet], [0.24, 0.1, 3.2, blue]]) q.cluster(mid + x * span, -8, 5, h * l, lean, 0.5, c, x < 0 ? 1 : -1);
+                for (let i = 0; i < 6; i++) q.spike(rnd(0, 1) * w, -6, h * 0.05, h * rnd(0.05, 0.13), '#5b49c0', '#1d1656', 1);
             });
-            // the ground: slabs of stone in the light
-            p.ground(F - 26, ramp(['#160b0e', '#3c2019', '#80482b', '#e3a45c']), { light: [mid + w * 0.05, F], reach: Math.max(w * 0.34, 190), gain: 0.62, base: 0.1 });
-            // the near rock, dark, with a warm edge
-            const near = p.mouth(mid, h * 0.45, Math.max(w * 0.5, span * 1.02), h * 0.54, 34, 0.07, F + h * 0.2);
-            p.rock(near, ramp(['#150b0e', '#2c1618', '#633524', '#c27a3e']), { light: [sun[0], sun[1]], reach: h * 0.3, gain: 0.85, base: 0.07, rings: [0, 20, 60, 140, 300, 620] });
-            const violet = ['#4a1f78', '#8a3fc8', '#c98bff', '#f4deff'], gold = '#ffd36a';
-            const seams = p.wide ? [[jar.x * 0.28, F - 8, 0.12, 74], [w - jar.x * 0.3, F + 2, -0.18, 92], [jar.x * 0.1, h * 0.56, 1.1, 52], [w - 10, h * 0.5, -1.2, 60]] : [[4, F + h * 0.075, 0.5, 40], [w - 6, F + h * 0.055, -0.55, 50]];
-            seams.forEach(([x, y, lean, s]) => { p.light(x, y - s * 0.3, s * 1.5, '#a050ff', 0.35); p.cluster(x, y, 5, s, lean, 0.62, violet, lean > 0 ? 1 : -1); });
-            for (let i = 0; i < (p.wide ? 60 : 26); i++) { const side = p.R() < 0.5, x = side ? rnd(0, 0.1) * w : w - rnd(0, 0.1) * w, y = rnd(0.16, 0.98) * h; g.fillStyle = rgba(gold, rnd(0.25, 0.8)); const s = rnd(0.8, 2.2); p.shape([[x - s, y], [x, y - s], [x + s * 1.3, y], [x, y + s * 0.8]], g.fillStyle); }
-            // the light that falls in, and the lamps
-            p.soft(8, q => { q.beam(sun[0], -h * 0.06, w * 0.0007 + 0.18, h * 0.9, w * 0.1 + 20, w * 0.3 + 60, '#ffdf9c', 0.5); q.beam(sun[0] + w * 0.06, -h * 0.06, 0.34, h * 0.8, 24, 100, '#ffdf9c', 0.4); q.beam(sun[0] - w * 0.04, -h * 0.06, 0.06, h * 0.75, 18, 80, '#ffe7b4', 0.35); });
-            lamps.forEach(([x, y, s]) => { p.light(x, y + s * 0.6, s * 3.4, '#ff9d3c', 0.5); lantern(p, x, y, s, h); });
-            p.calm('#170b0d', 0.62, 0.5);
+            // the ground: slabs of dark stone with the light of the crystals on them
+            p.ground(F - 22, ramp(['#090522', '#20165c', '#5a3cbc', '#e0aaff']), { light: [heart[0], F - 6], reach: Math.max(w * 0.36, 200), gain: 0.62, base: 0.1 });
+            p.rock(p.mouth(mid, h * 0.45, Math.max(w * 0.5, span * 1.02), h * 0.54, 34, 0.07, F + h * 0.2), ramp(['#080420', '#1a1052', '#44309c', '#9a4a80', '#f08c5c']), { light: fire, reach: h * 0.22, gain: 1.1, base: 0.09, rings: [0, 20, 60, 140, 300, 620] });
+            for (const side of [-1, 1]) p.cluster(side < 0 ? -6 : w + 6, h * 0.015, 5, Math.min(150, h * 0.15), side < 0 ? 2.5 : -2.5, 0.6, deep, -1);
+            // the lantern, and its light on everything around it
+            p.light(...fire, h * 0.42, '#ff6a24', 0.7); p.light(...fire, h * 0.15, '#ffc873', 0.6);
+            p.light(p.wide ? lamp[0] : -w * 0.06, F + (h - F) * 0.3, Math.max(h * 0.2, 150), '#ff7a30', 0.55, 'screen', 0.7);   // (its light on the ground)
+            // where the light catches a point: the glints
+            for (let i = 0; i < 60 && tips.length < 12; i++) { const x = rnd(0.02, 0.98) * w, y = rnd(0.03, 0.95) * h, behind = x > jar.x - 6 && x < jar.x + jar.w + 6 && y > jar.y && y < F; if (y < jar.y || behind && tips.filter(q => q[2]).length > 2 || !behind && y > F && x > w * 0.24 && x < w * 0.76) continue; tips.push([x, y, +behind]); }
+            p.calm('#0c0730', 0.6, 0.5);
+            // close to us: big ones, each in its own light
+            for (const [x, y, l, lean, c, n] of this.near(p)) { const hue = this.hues[c]; p.light(x, y - l * 0.36, l * 1.6, hue[1], 0.7); p.cluster(x, y, n, l, lean, 0.66, hue, -1); p.light(x + Math.sin(lean) * l * 0.36, y - l * 0.32, l * 0.62, hue[2], 0.5); }
+            lantern(p, ...lamp, h); p.light(...fire, lamp[2] * 0.9, '#ffb04a', 0.5);
         },
         glow(p) {
-            const { w, h } = p, { sun, lamps } = this.spots(p);
-            p.soft(8, q => { q.beam(sun[0], -h * 0.06, w * 0.0007 + 0.18, h, w * 0.12 + 24, w * 0.4 + 80, '#ffdf9c', 0.6, 'lighter'); q.light(w / 2, p.floor, Math.max(w * 0.6, 260), '#ffab4c', 0.4, 'lighter', 0.42); });
-            lamps.forEach(([x, y, s]) => lantern(p, x, y, s, 0, true));
+            const { w, h } = p, lamp = this.lamp(p);
+            p.soft(8, q => {
+                q.light(w * 0.55, h * 0.4, h * 0.42, '#d3a8ff', 0.5, 'lighter');
+                for (const [a, k] of [[-0.8, 0.26], [-0.3, 0.32], [0.35, 0.3], [0.8, 0.26]]) q.beam(w * 0.55, h * 0.34, a, h * 0.6, 18, w * 0.16 + 40, '#dfc0ff', k, 'lighter');
+                q.light(w / 2, p.floor, Math.max(w * 0.6, 260), '#b98aff', 0.5, 'lighter', 0.3);
+                for (const [x, y, l, , c] of this.near(p)) q.light(x, y - l * 0.4, l * 1.25, this.hues[c][1], 0.8, 'lighter');
+            });
+            lantern(p, ...lamp, 0, true);
         },
         life(p) {
-            const { sun } = this.spots(p), mote = dot('#ffe3ae'), bits = [], near = dot('#ffcf8a', 0.02);
-            for (let i = 0; i < 34; i++) bits.push({ k: p.R(), x: p.R(), s: p.rnd(1.6, 4.4) * (i % 7 ? 1 : 2.6), v: p.rnd(0.008, 0.024), a: p.R() * TAU, near: i % 7 === 0 });
+            const mote = dot('#f2e2ff'), warm = dot('#ffc27a', 0.25), star = glint('#f6e8ff'), [lx, ly, ls] = this.lamp(p), bits = [], embers = [0, 0.2, 0.4, 0.6, 0.8].map(k => ({ k, a: k * 30 }));
+            const tips = this.tips.map(([x, y]) => ({ x, y, a: p.R() * TAU, v: p.rnd(0.5, 1.1), s: p.rnd(14, 32) }));
+            for (let i = 0; i < 22; i++) bits.push({ x: p.R() * p.w, y: p.R() * p.h, s: p.rnd(1.6, 4.4), v: p.rnd(4, 12), a: p.R() * TAU, b: p.rnd(1.2, 3) });
             return (g, t, dt, e) => {
-                for (const b of bits) {   // dust, in the light that falls in
-                    b.k += b.v * dt * (1 + 2.4 * e); if (b.k > 1) { b.k = 0; b.x = Math.random(); }
-                    const y = b.k * p.h, x = sun[0] - y * 0.2 + (b.x - 0.5) * (p.w * 0.3 + 60 + y * 0.42) + Math.sin(t * 0.5 + b.a) * 9;
-                    g.globalAlpha = (b.near ? 0.2 : 0.62) * Math.sin(b.k * Math.PI) * (0.55 + 0.45 * Math.sin(t * 1.3 + b.a * 3)) * (0.7 + 0.6 * e);
-                    g.drawImage(b.near ? near : mote, x - b.s * 2, y - b.s * 2, b.s * 4, b.s * 4);
-                }
+                for (const b of bits) { b.y -= b.v * dt * (1 + 2.4 * e); b.x += Math.sin(t * 0.5 + b.a) * 7 * dt; if (b.y < -6) { b.y = p.h + 6; b.x = Math.random() * p.w; } const k = Math.max(0, Math.sin(t * b.b + b.a)); g.globalAlpha = 0.16 + 0.8 * k * k; const r = b.s * (0.8 + 0.7 * k); g.drawImage(mote, b.x - r, b.y - r, 2 * r, 2 * r); }
+                g.globalCompositeOperation = 'lighter'; const f = ls * (1.7 + 0.12 * Math.sin(t * 7) + 0.1 * Math.sin(t * 11.3) + 0.6 * e); g.globalAlpha = 0.4; g.drawImage(warm, lx - f, ly + ls * 0.62 - f, 2 * f, 2 * f); g.globalCompositeOperation = 'source-over';
+                for (const m of embers) { m.k += dt * 0.16 * (1 + 2 * e); if (m.k > 1) m.k = 0; g.globalAlpha = 0.9 * Math.sin(m.k * Math.PI); g.drawImage(warm, lx + 26 * Math.sin(t * 0.7 + m.a) * m.k + 30 * m.k - 3, ly + ls * 0.4 - m.k * p.h * 0.2 - 3, 6, 6); }
+                for (const b of tips) { const k = Math.max(0, Math.sin(t * b.v * (1 + e) + b.a)) ** 6, r = b.s * (0.5 + 0.7 * k) * (1 + 0.4 * e); if (k < 0.02) continue; g.globalAlpha = k; g.drawImage(star, b.x - r, b.y - r, 2 * r, 2 * r); }
             };
         }
     };
@@ -1177,7 +1198,9 @@ const Worlds = (() => {
         const all = c => { n.fillStyle = c; n.fillRect(-pad, -pad, w + 2 * pad, h + 2 * pad); };
         n.imageSmoothingQuality = 'high'; seen(n);
         n.globalCompositeOperation = 'multiply'; all(dp);
-        n.globalCompositeOperation = 'source-over'; all(lin(n, 0, 0, 0, h, [0, rgba(dk, over)], [1, rgba(dk, under)]));
+        n.globalCompositeOperation = 'source-over'; if (scene.air && !tint) { const [c1, c2, c3, k] = scene.air; all(lin(n, 0, 0, 0, h, [0, rgba(c1, k)], [0.5, rgba(c2, k)], [1, rgba(c3, k)])); }   // (the air in it has a clean colour of its own)
+        all(lin(n, 0, 0, 0, h, [0, rgba(dk, over)], [1, rgba(dk, under)]));
+        if (scene.through) { const q = brush(n, view, Math.random); n.save(); if (FLOAT) { n.translate(0, h); n.scale(1, -1); } n.translate(-jar.x, -jar.y); scene.through(q).forEach(([x, y, far, c, a]) => q.light(x, y, far, tint ? tint.edge : c, a)); n.restore(); }
         // the glass is thicker to look through toward its sides: the light it leads along its edge, then a dark band
         if (bowl) {
             const q = n.createRadialGradient(cx, cy, R * 0.55, cx, cy, R); [[0, rgba(dk, 0)], [0.62, rgba(dk, 0.3)], [0.84, rgba(glass, 0.12)], [1, rgba(glass, 0.42)]].forEach(([a, c]) => q.addColorStop(a, c)); all(q);
@@ -1276,7 +1299,7 @@ const Worlds = (() => {
         const dt = Math.min(0.1, (now - last) / 1000); last = now;
         const still = calmer.matches;
         alive *= Math.exp(-dt / 5); beat *= Math.exp(-dt / 0.45); shine *= Math.exp(-dt / 0.8);
-        if (!lightsGoal && !isGameOver) lightsGoal = 1;   // (the game goes on, however that came about)
+        if (lightsGoal < 1 && !isGameOver) lightsGoal = 1;   // (the game goes on, however that came about)
         fear += (fearGoal - fear) * Math.min(1, dt * 5); lights += (lightsGoal - lights) * Math.min(1, dt * (lightsGoal > lights ? 7 : 1.8));
         // Fever: the gold comes up in half a second and in the last two it goes, evenly, as the time runs out
         const left = typeof feverLeft === 'function' ? feverLeft() : 0, richGoal = left > 0 ? smooth(left / 0.2) : 0;
