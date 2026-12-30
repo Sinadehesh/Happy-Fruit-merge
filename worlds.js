@@ -695,6 +695,63 @@ const Worlds = (() => {
         }
     };
 
+    // A theatre of cut paper: sheets with a wavy hole, one behind the other, each lighter than the one in front of it
+    SCENES.odd = {
+        glass: '#ffe9d2', wave: '#ffdc9a', dark: ['#a0567c', '#2a0c2a', 0.18, 0.42],
+        // shapes to cut out, round (0, 0), about 1 big: a star, a moon, a heart, a flower, a drop
+        cut: {
+            star: g => { for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - Math.PI / 2, r = i % 2 ? 0.5 : 1; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); },
+            moon: g => { g.arc(0, 0, 0.95, 0.5, TAU - 0.5); g.arc(0.46, 0, 0.63, -0.8, 0.8, true); g.closePath(); },
+            heart: g => { g.moveTo(0, 0.95); g.bezierCurveTo(-1.5, -0.1, -0.75, -1.25, 0, -0.42); g.bezierCurveTo(0.75, -1.25, 1.5, -0.1, 0, 0.95); },
+            flower: g => { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.moveTo(Math.cos(a) * 0.55 + 0.42, Math.sin(a) * 0.55); g.arc(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.42, 0, TAU); } g.moveTo(0.5, 0); g.arc(0, 0, 0.5, 0, TAU); },
+            drop: g => { g.moveTo(0, -1); g.bezierCurveTo(0.35, -0.35, 0.8, 0, 0.8, 0.36); g.arc(0, 0.36, 0.8, 0, Math.PI); g.bezierCurveTo(-0.8, 0, -0.35, -0.35, 0, -1); }
+        },
+        paint(p) {
+            const { w, h, g, rnd } = p, F = p.floor, mid = w / 2, cy = h * 0.42;
+            // a sheet of paper: its shadow falls on what is behind it, light catches its edge
+            const paper = (path, colour, rule = 'nonzero', deep = 1) => {
+                for (const [d, a] of [[13, 0.06], [9, 0.08], [6, 0.09], [3, 0.11]]) { g.save(); g.translate(d * 0.25, d * deep); g.fillStyle = `rgba(58, 12, 48, ${a})`; g.beginPath(); path(g); g.fill(rule); g.restore(); }
+                g.fillStyle = colour; g.beginPath(); path(g); g.fill(rule); g.lineWidth = 1.2; g.strokeStyle = 'rgba(255, 255, 255, 0.28)'; g.stroke();
+            };
+            const smoothly = pts => c => { const n = pts.length, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; c.moveTo(...m(pts[n - 1], pts[0])); for (let i = 0; i < n; i++) c.quadraticCurveTo(...pts[i], ...m(pts[i], pts[(i + 1) % n])); c.closePath(); };
+            const piece = (kind, x, y, s, turn, colour) => paper(c => { c.save(); c.translate(x, y); c.rotate(turn); c.scale(s, s); this.cut[kind](c); c.restore(); }, colour, 'nonzero', 0.5);
+            p.sky([0, '#fff3d2'], [0.5, '#ffe3ae'], [1, '#ffc48c']);
+            // the sun and its rays, clouds, hills
+            const sx = mid + w * 0.08, sy = h * 0.33, sr = Math.min(w * 0.17, h * 0.12);
+            for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; p.shape([[sx, sy], [sx + Math.cos(a - 0.1) * h, sy + Math.sin(a - 0.1) * h], [sx + Math.cos(a + 0.1) * h, sy + Math.sin(a + 0.1) * h]], 'rgba(255, 196, 96, 0.3)'); }
+            paper(c => c.arc(sx, sy, sr * 1.3, 0, TAU), '#ffd98a'); paper(c => c.arc(sx, sy, sr, 0, TAU), '#ffb648');
+            const cloud = (x, y, s, c) => paper(q => { for (const [dx, dy, r] of [[-1, 0.1, 0.55], [-0.3, -0.25, 0.75], [0.5, -0.1, 0.62], [1.1, 0.15, 0.45]]) { q.moveTo(x + (dx + r) * s, y + dy * s); q.arc(x + dx * s, y + dy * s, r * s, 0, TAU); } q.rect(x - 1.1 * s, y, 2.3 * s, 0.6 * s); }, c, 'nonzero', 0.6);
+            const wide = Math.min(w, 760); cloud(mid - wide * 0.27, h * 0.24, wide * 0.07, '#fffaf0'); cloud(mid + wide * 0.3, h * 0.45, wide * 0.055, '#fff1de');
+            const hill = (y, a, b, k, c) => { const pts = [[-90, h + 90]]; for (let x = -90; x <= w + 90; x += 45) pts.push([x, y + Math.sin(x / a + k) * b + Math.sin(x / a * 2.3 + k) * b * 0.3]); pts.push([w + 90, h + 90]); paper(smoothly(pts), c, 'nonzero', -0.7); };
+            hill(h * 0.55, 120, 26, 1, '#a8dcb8'); hill(h * 0.61, 90, 22, 3, '#5cb8a6'); hill(h * 0.68, 105, 18, 5, '#2f8f94');
+            // the theatre: sheet by sheet toward the front
+            const sheets = ['#ffc49a', '#fb9a80', '#ee6c72', '#c84470', '#8e2c62', '#561a4a'];
+            sheets.forEach((c, i) => {
+                const k = i / 5, rx = w * lerp(p.wide ? 0.3 : 0.37, p.wide ? 0.475 : 0.55, k), ry = h * lerp(0.25, 0.375, k), n = 9 + i, turn = rnd(0, 6), pts = [];
+                for (let j = 0; j < n * 4; j++) { const a = j / (n * 4) * TAU, wave = 1 + (j % 4 === 0 ? 0.055 : j % 4 === 2 ? -0.05 : 0) + 0.03 * Math.sin(a * 3 + turn), e = 0.72; pts.push([mid + Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), e) * rx * wave, cy + Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), e) * ry * wave]); }
+                const hole = smoothly(pts); paper(q => { q.rect(-40, -40, w + 80, h + 80); hole(q); }, c, 'evenodd');
+            });
+            // on the stage: cut flowers and leaves in the corners
+            for (const side of [0, 1]) { const X = x => side ? w - x : x, s = p.wide ? 2 : 1; for (const [x, y, r, turn, kind, c] of [[10, 0.97, 30, 0.5, 'drop', '#2f8f94'], [40, 1.0, 24, 0.9, 'drop', '#5cb8a6'], [18, 0.93, 13, 0.2, 'flower', side ? '#ffc14f' : '#ff8f8a'], [48, 0.975, 10, 0.6, 'flower', side ? '#ff8f8a' : '#ffc14f']]) piece(kind, X(x * s), h * y, r * s, side ? -turn : turn, c); }
+            p.calm('#3c0f36', 0.5, 0.42);
+        },
+        glow(p) {
+            const { w, h } = p; p.soft(8, q => { q.light(w * 0.58, h * 0.33, h * 0.42, '#ffe2a0', 0.75, 'lighter'); q.light(w / 2, p.floor, Math.max(w * 0.6, 260), '#ffb08a', 0.4, 'lighter', 0.3); });
+        },
+        life(p) {
+            const shapes = [], kinds = ['star', 'moon', 'heart', 'drop', 'flower', 'star'], colours = ['#ffd45c', '#fff3d6', '#ff7d8c', '#6fd0c4', '#ffab5e', '#c9a2f0'], bits = [], W2 = Math.min(p.w, 1100);
+            const at = p.wide ? [[-0.42, 0.42], [-0.33, 0.27], [-0.24, 0.5], [0.25, 0.3], [0.34, 0.52], [0.43, 0.25]] : [[-0.4, 0.3], [-0.24, 0.22], [-0.33, 0.47], [0.25, 0.27], [0.38, 0.38], [0.31, 0.55]];
+            at.forEach(([x, y], i) => shapes.push({ x: p.w / 2 + x * W2, y: y * p.h, s: p.wide ? 19 : 15, a: i * 1.7, c: colours[i], pic: picture(64, g => { g.save(); g.translate(0.05, 0.1); g.scale(0.84, 0.84); g.fillStyle = 'rgba(60, 14, 50, 0.3)'; g.beginPath(); this.cut[kinds[i]](g); g.fill(); g.restore(); g.scale(0.84, 0.84); g.fillStyle = colours[i]; g.beginPath(); this.cut[kinds[i]](g); g.fill(); g.lineWidth = 0.05; g.strokeStyle = 'rgba(255, 255, 255, 0.6)'; g.stroke(); }) }));
+            for (let i = 0; i < 14; i++) bits.push({ x: p.R() * p.w, y: p.R() * p.h, s: p.rnd(2.5, 5), v: p.rnd(9, 20), a: p.R() * TAU, c: colours[i % 6] });
+            return (g, t, dt, e) => {
+                // shapes on strings, swinging
+                for (const s of shapes) { g.save(); g.translate(s.x, -10); g.rotate(0.05 * Math.sin(t * 0.9 + s.a) * (1 + 1.6 * e)); g.globalAlpha = 0.5; g.fillStyle = '#7a2a56'; g.fillRect(-0.6, 0, 1.2, s.y + 10 - s.s); g.globalAlpha = 1; g.translate(0, s.y + 10); g.rotate(0.22 * Math.sin(t * 0.8 + s.a * 2)); g.drawImage(s.pic, -s.s, -s.s, 2 * s.s, 2 * s.s); g.restore(); }
+                // scraps of paper, falling and turning over
+                for (const b of bits) { b.y += b.v * dt * (1 + 2 * e); if (b.y > p.h + 8) { b.y = -8; b.x = Math.random() * p.w; } g.save(); g.translate(b.x + 12 * Math.sin(t * 0.8 + b.a), b.y); g.rotate(t * 0.8 + b.a); g.scale(1, Math.cos(t * 2.1 + b.a)); g.globalAlpha = 0.75; g.fillStyle = b.c; g.fillRect(-b.s, -b.s * 0.7, 2 * b.s, 1.4 * b.s); g.restore(); }
+            };
+        }
+    };
+
     // ---------- the page ----------
     const root = document.documentElement, el = (tag, cls) => { const e = document.createElement(tag); e.className = cls; e.setAttribute('aria-hidden', 'true'); return e; };
     const page = el('div', ''), still = el('canvas', 'w-still'), glow = el('canvas', 'w-glow'), gold = el('canvas', 'w-gold'), life = el('canvas', 'w-life'), dim = el('i', 'w-dim');
