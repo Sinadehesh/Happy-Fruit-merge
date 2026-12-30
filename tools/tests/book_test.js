@@ -1,6 +1,6 @@
 // THE GEM BOOK (book.js): what was made is kept for every set, the first time ever has its NEW!, long-time players are not
 // flooded, and nothing of it is in the way.   node tools/tests/book_test.js
-const { chromium, BASE, open, checker } = require('./lib.js');
+const { chromium, BASE, open, play, helpers, checker } = require('./lib.js');
 const ok = checker();
 const only = process.argv[2];   // (part of the name of a page: only that one)
 
@@ -65,7 +65,10 @@ const only = process.argv[2];   // (part of the name of a page: only that one)
             clearJar(); combo = 0; await until(() => !Book.saying); FX.clear(); FX.word('FEVER!', false, 0.9, 'gold');
             const t0 = performance.now(); make(7); await until(() => Book.saying); out.word = Math.round(performance.now() - t0); out.spoke = FX.speaks();
             await until(() => !Book.saying); await frames(2);
-            clearJar(); FX.clear(); combo = 0; make(8); make(9, 300); await until(() => Book.saying); out.greater = Book.saying && Book.saying.tier; await until(() => !Book.saying); await frames(30); out.once = !Book.saying && Book.waiting === null;
+            clearJar(); FX.clear(); combo = 0; make(8); make(9, 300); await until(() => Book.saying); out.greater = Book.saying && Book.saying.tier; await frames(2);
+            const name = FX.texts().find(t => t[4]), tag = Book.saying && Book.saying.boxes, layer = document.querySelector('.fx-over'), sizes = new Set();
+            out.named = !!name && !!tag && tag.length === 1 && (tag[0][1] + tag[0][3] < name[1] - name[3] + 16 || tag[0][1] - tag[0][3] > name[1] + name[3] - 16);
+            await until(() => { sizes.add(layer.width + 'x' + layer.height); return !Book.saying; }); out.sizes = [...sizes].join(); await frames(30); out.once = !Book.saying && Book.waiting === null;
             // the gem in hand has its place to itself
             clearJar(); FX.clear(); combo = 0; Book.record('rocks').top = 5; make(6, 225, 90); await until(() => Book.saying); await frames(3);
             const hand = 2 * TIERS[4] * SPRITE_FIT + 10; out.hand = Book.saying.boxes.every(b => b[1] - b[3] >= hand); out.top = Math.min(...Book.saying.boxes.map(b => b[1] - b[3])) - hand;
@@ -82,6 +85,8 @@ const only = process.argv[2];   // (part of the name of a page: only that one)
         });
         ok('NEW! waits until a big word like FEVER! is over', w.word > 750 && !w.spoke, JSON.stringify(w));
         ok('two new ones at once: only the greater has its word', w.greater === 9 && w.once, String(w.greater));
+        ok('a great gem has its name in big letters already: NEW! stands at their corner, not on them', w.named, JSON.stringify(w));
+        ok('the layer it is drawn on keeps its size while the points come in (it would be empty for a frame)', !w.sizes.includes(','), w.sizes);
         ok('it never stands where the gem in hand hangs', w.hand, `${Math.round(w.top)} px to spare`);
         ok('Undo takes back the count of a level, not that it was found', w.undo === '-1,6', w.undo);
         ok('the Star and what a stage starts with make nothing', w.star === '6,5,0' && w.seeded === '5,0', `${w.star} ${w.seeded}`);
@@ -95,6 +100,62 @@ const only = process.argv[2];   // (part of the name of a page: only that one)
         await tools(p);
         const t = await p.evaluate(() => { for (let t = 5; t < 10; t++) make(t, 100 + t * 25, 300); const known = heard.length; make(10); return { known, then: heard.join(), found: localStorage.getItem('gemJar.found.rocks') }; });
         ok('...so nothing they have made before is NEW!, and the next one is', t.known === 0 && t.then === '10' && t.found === '10', JSON.stringify(t));
+    });
+
+    // ---------- the ladder: where it stands ----------
+    // It takes nothing from the jar, and it is clear of the gems, of NEXT and of the boosters, on every screen and in every mode.
+    const places = [['rocks', 360, 640], ['royal', 360, 640], ['cosmic', 360, 640], ['atoms', 412, 915], ['neon', 360, 560], ['cosmic', 320, 568], ['atoms', 320, 568], ['royal', 360, 612], ['rocks', 1200, 800], ['pets', 360, 640, '?mine=9'], ['ocean', 360, 740, '?rush'], ['pixel', 360, 640, '?size=reverse']];
+    const seen = [];
+    for (const [set, w, h, query] of places) await part(`ladder ${set} ${w}x${h}${query || ''}`, set, { query: query || '' }, async p => {
+        await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(250);
+        seen.push(Object.assign({ at: `${set} ${w}x${h}${query || ''}` }, await p.evaluate(() => {
+            const el = Book.ladder.el, rect = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, size = () => rect(board).map(v => Math.round(v * 10) / 10).join();
+            const me = rect(el), over = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.5;
+            const seen = [...document.querySelectorAll('.booster, .tray-label, #next-img, #next2-img, #score, .topbar > *')].filter(e => e.offsetParent && getComputedStyle(e).visibility !== 'hidden');
+            const jarIn = rect(board), out = { cls: el.className, on: !!el.offsetParent, touch: getComputedStyle(el).pointerEvents, hits: seen.filter(e => over(me, rect(e))).map(e => e.id || e.className).join(),
+                jar: over(me, jarIn), inView: me[0] >= 0 && me[1] >= 0 && me[2] <= innerWidth && me[3] <= innerHeight, rung: Math.round(Book.ladder.rungs[3].firstChild.getBoundingClientRect().width) };
+            const with_ = size(); el.style.display = 'none'; out.same = size() === with_; el.style.display = ''; return out;
+        })));
+    });
+    if (seen.length) {
+        const bad = f => seen.filter(f).map(s => `${s.at}: ${JSON.stringify(s)}`).join(' ');
+        ok('the ladder is there on every screen, whole, and a finger goes through it', !bad(s => !s.on || !s.inView || s.touch !== 'none'), bad(s => !s.on || !s.inView || s.touch !== 'none') || seen.map(s => s.cls).join());
+        ok('...it takes no room from the jar, and does not stand before the gems in it', !bad(s => !s.same || s.jar), bad(s => !s.same || s.jar));
+        ok('...it is clear of the score, of NEXT and of the boosters, and never smaller than 16 px', !bad(s => s.hits || s.rung < 16), bad(s => s.hits || s.rung < 16) || seen.map(s => s.rung).join());
+    }
+
+    // ---------- the ladder: what it shows ----------
+    await part('rungs', 'neon', { storage: { 'found.neon': '6', best: '100' } }, async p => {
+        await p.waitForTimeout(3600); await tools(p);
+        const s = await p.evaluate(async () => {
+            const out = {}, L = Book.ladder, look = () => L.rungs.map(r => r.className.split(' ').map(c => ({ made: 'M', known: 'k', unknown: '?', top: '*', next: '>' })[c]).join('')).join(' ');
+            const frames = n => new Promise(r => { const f = () => n-- ? requestAnimationFrame(f) : r(); f(); });
+            newGame(); clearJar(); saving = false; out.fresh = look(); out.words = L.el.getAttribute('aria-label');
+            currentTier = 1; dropX = 100; dropFruit(); out.drop = look();
+            make(4); out.merge = look();
+            currentTier = 0; dropFruit(); make(5, 300); out.higher = look(); undoLastDrop(); out.undone = look();
+            clearJar(); const g = put(200, 500, 4); stars = 1; setStarArmed(true); const b = board.getBoundingClientRect(); starAt({ clientX: b.left + 200 * b.width / 450, clientY: b.top + 500 * b.height / 640 }); out.star = look();
+            // a new one: dark until its NEW!, then a star flies to its place, and the question mark turns over
+            clearJar(); FX.clear(); combo = 0; make(7); out.held = look(); await until(() => Book.saying); out.said = look(); await until(() => document.querySelector('.book-star')); const star = document.querySelector('.book-star'); out.flies = !!star && getComputedStyle(star).pointerEvents === 'none';
+            await until(() => L.rungs[7].className.startsWith('made')); out.shown = look(); out.saying = !!Book.saying; await until(() => !document.querySelector('.book-star')); out.gone = !document.querySelector('.book-star');
+            await until(() => !Book.saying);
+            // merged on before its word: the ladder shows both, with one star
+            clearJar(); FX.clear(); combo = 0; const a = make(8), c = put(a.position.x + 20, a.position.y, 8); mergeGems(a, c); out.both = look(); await until(() => L.hold > 11); await frames(3); out.bothShown = look();
+            // the page is left while one waits: nothing is lost
+            newGame(); out.again = look();
+            return out;
+        });
+        ok('the ladder in a new game: found before pale, never made dark', s.fresh === 'k k k k k k k ? ? ? ? ?' && s.words === '7 of 12 gems found', `${s.fresh} | ${s.words}`);
+        ok('a drop, a merge and the Star light it up, the next one is ringed; Undo takes it back', s.drop === 'M M* k> k k k k ? ? ? ? ?' && s.merge === 'M M M M M* k> k ? ? ? ? ?' && s.higher === 'M M M M M M* k> ? ? ? ? ?' && s.undone === s.merge && s.star === s.higher, JSON.stringify(s));
+        ok('a new gem stays dark until a star brings its light', s.held === 'M M M M M M M* ?> ? ? ? ?' && s.said === s.held && s.flies && s.shown === 'M M M M M M M M* ?> ? ? ?' && s.gone, JSON.stringify([s.held, s.said, s.shown, s.flies, s.gone]));
+        ok('one that has merged on is shown with the greater one', s.bothShown === 'M M M M M M M M M M* ?> ?', `${s.both} -> ${s.bothShown}`);
+        ok('a new game puts the light out, and what was found stays', s.again === 'k k k k k k k k k k ? ?', s.again);
+    });
+    await part('calm ladder', 'neon', { storage: { 'found.neon': '6', best: '100' } }, async p => {
+        await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto(BASE + '/gems/'); await p.waitForTimeout(900); await play(p); await helpers(p); await p.waitForTimeout(3000); await tools(p);
+        const s = await p.evaluate(async () => { let stars = 0; const look = setInterval(() => { stars += document.querySelectorAll('.book-star').length; }, 20); make(7); await until(() => Book.saying); await until(() => Book.ladder.rungs[7].className.startsWith('made')); clearInterval(look);
+            return { stars, shown: Book.ladder.rungs[7].className, ring: getComputedStyle(Book.ladder.rungs[8], '::after').animationName, paper: FX.count().paper }; });
+        ok('with reduced motion nothing flies and nothing pulses; the light just goes on', s.stars === 0 && s.shown === 'made top' && s.ring === 'none' && s.paper === 0, JSON.stringify(s));
     });
 
     // ---------- a saved game, broken storage, no storage ----------

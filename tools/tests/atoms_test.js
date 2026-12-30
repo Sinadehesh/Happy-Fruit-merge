@@ -23,7 +23,7 @@ const OUT = process.env.OUT || '';
             for (let i = 0; i < n; i++) { run(1); const a = Math.atan2(g.position.y - c().y, g.position.x - c().x); let d = a - prev; d = Math.atan2(Math.sin(d), Math.cos(d)); sum += d; abs += Math.abs(d); prev = a;
                 const r = Math.hypot(g.position.x - c().x, g.position.y - c().y); lo = Math.min(lo, r); hi = Math.max(hi, r); } return { steady: Math.abs(sum) / (abs || 1), lo, hi }; };
         const chip = () => document.getElementById('seat-chip'), clock = () => document.getElementById('seat-clock');
-        const strip = () => [...document.getElementById('atom-strip').children].map(e => e.className).join('|');
+        const strip = () => Book.ladder.rungs.map(e => e.className).join('|');
         // an item let go at (x, just over the mouth): it falls in by the game's own rule
         const drop = (x, t) => spawnItem(x, spawnY(t), t, false);
         const settle = (n = 400) => { run(n); };
@@ -34,7 +34,7 @@ const OUT = process.env.OUT || '';
             fits: TIERS.every((r, i) => i < 1 || i === TIERS.length - 1 || r + SWIRL.gap + 2 * TIERS[i - 1] <= limit), cls: board.classList.contains('swirl'),
             line: getComputedStyle(document.querySelector('.danger-line')).display, round: ring.borderRadius, box: css.boxShadow, bg: css.backgroundImage,
             wide: Math.round(parseFloat(ring.width) / board.clientWidth * 450), held: spawnY(0), left: +clampX(0, 0).toFixed(1), right: +clampX(999, 0).toFixed(1), mask: put(100, 300, 0).collisionFilter.mask,
-            hud: [!!chip(), !!clock(), document.getElementById('atom-strip').children.length].join() };
+            hud: [!!chip(), !!clock(), Book.ladder.rungs.length].join() };
         clearJar();
         out.start = { merges: swirlMerges, top: swirlTop, kinds: swirlDrops(), hand: [currentTier, nextTier].join(), draws: Array.from({ length: 30 }, randomDropTier).every(t => t === 0), seats: SWIRL.seats };
         out.stages = [0, 6, 11, 12, 13, 23, 24, 25].map(m => patternOf(m).map(v => +(+v).toFixed(2)).join('/'));
@@ -182,7 +182,7 @@ const OUT = process.env.OUT || '';
 
         // ---- a level made for the first time ever ----
         const rec = Book.record('atoms'), KEY = 'gemJar.found.atoms';   // (what the book keeps: book.js, book_test.js)
-        clearJar(); swirlMerges = 0; swirlTop = 0; rec.top = 0; Book.news.length = 0; found = []; localStorage.removeItem(KEY);
+        clearJar(); swirlMerges = 0; swirlTop = 0; rec.top = 0; Book.news.length = 0; Book.ladder.best = 0; Book.ladder.hold = 12; found = []; localStorage.removeItem(KEY);
         at(0, 0, 0); run(5); drop(SWIRL.x, 0); run(80);
         out.found1 = { found: Book.found, events: found.join(), stored: localStorage.getItem(KEY), waits: Book.waiting, name: tierName(1), strip: strip().split('|').slice(0, 4).join('|') };
         found = []; at(100, 0, 0); run(30); const l0 = gems().find(g => g.tier === 0); drop(l0.position.x, 0); n = 0; const m1b = merges; while (n < 300 && merges === m1b) { run(1); n++; } run(5);
@@ -207,7 +207,7 @@ const OUT = process.env.OUT || '';
     const j = s.jar;
     ok('the jar is round: a ring as wide as the board in place of the box and the line, no gravity, and nothing pushes anything', j.on && j.g === 0 && j.cls && j.line === 'none' && j.round === '50%' && j.box === 'none' && j.bg === 'none' && j.wide === 444 && j.mask === 0, JSON.stringify(j));
     ok('its items go from 16 px to 86 px, each bigger than the one before, and two of a level fit beside the next level in the middle; the one in hand waits just over the mouth', j.small === 16 && j.big === 86 && j.fits && j.grows && j.held === 172 && j.left === 84 && j.right === 366, `sizes ${j.small}..${j.big}; held at y ${j.held}; x from ${j.left} to ${j.right}`);
-    ok('on the board: the counter of the seats, the countdown and the strip of all 12 levels', j.hud === 'true,true,12', j.hud);
+    ok('on the board: the counter of the seats and the countdown; under it the ladder of all 12 levels', j.hud === 'true,true,12', j.hud);
     ok('a new game is wild, gives only level 1, and the jar holds 12', s.start.merges === 0 && s.start.kinds === 1 && s.start.hand === '0,0' && s.start.draws && s.start.seats === 12, JSON.stringify(s.start));
     ok('12 merges wild (less with each), then the 12 laws, then the same the other way round', s.stages.join(' ') === '0.25/0/1 0.63/0/1 0.94/0/1 1/0/1 1/1/1 1/11/1 1/0/-1 1/1/-1', s.stages.join(' '));
     ok('the biggest holds the middle; every other item circles a bigger one, a moon its planet', s.tree.sunAt < 0.5 && s.tree.lone && s.tree.planet && s.tree.moon && s.tree.other && s.tree.deep === '0121' && s.tree.bigger, JSON.stringify(s.tree));
@@ -242,7 +242,7 @@ const OUT = process.env.OUT || '';
     ok('Undo keeps a pair that is coming together: the seats as they were, no sound for it, and they still meet for the combo', s.undoPair.seats0 === 2 && s.undoPair.seats1 === 3 && s.undoPair.after === 2 && s.undoPair.meeting === 1 && s.undoPair.quiet && s.undoPair.merged && s.undoPair.combo === 1, JSON.stringify(s.undoPair));
     ok('a merge outside any combo scores x1, like a first merge; a hit in a combo of 2 makes 3 and scores x1.4', s.points.join() === '60,84,3', s.points.join());
     ok('a level made for the first time ever: it is kept at once, and has its moment (book_test.js)', s.found1.found === 1 && s.found1.events === '1' && s.found1.stored === '1' && s.found1.waits === 1 && s.found1.name === 'Pion', JSON.stringify(s.found1));
-    ok('the strip: made in this game, the highest marked, the next one ringed, the rest unknown', s.found1.strip === 'made|made top|unknown next|unknown', s.found1.strip);
+    ok('the ladder: made in this game, the highest marked, the next one ringed, the rest unknown; what is new stays dark until its NEW! (book_test.js)', s.found1.strip === 'made top|unknown next|unknown|unknown', s.found1.strip);
     ok('made again: it is nothing new', s.found2.events === '' && s.found2.news === 1 && s.found2.found === 1, JSON.stringify(s.found2));
     ok('the game over card says what the game came to, and that something new was found', s.goLine.includes('You made Pion') && s.goLine.includes('New! 2 of 12 found'), s.goLine);
     ok('...or that the best was matched, or how far the best is', s.goLines[0].includes('Your best again') && s.goLines[1].includes('7 of 12 found') && s.goLines[1].includes('your best: Glucose') && s.goLines[2].includes('All 12 found'), s.goLines.join(' | '));
@@ -257,9 +257,9 @@ const OUT = process.env.OUT || '';
         if (c) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, w = c.width, k = w / 450;
             for (let i = 3; i < d.length; i += 4) if (d[i] > 20) { ink++; const px = (i >> 2) % w, py = Math.floor((i >> 2) / w); if (Math.abs(Math.hypot(px / k - SWIRL.x, py / k - SWIRL.y) - SWIRL.ring) < 5) rim++; } }
         return { merges: swirlMerges, top: swirlTop, kinds: swirlDrops(), gems: g.length, circles: !!small && !!small.orbit && !!small.orbit.round && small.orbit.round.tier === 5, moved: small ? Math.round(Math.hypot(small.position.x - 345, small.position.y - 416)) : -1,
-            ink, rim, under: c ? getComputedStyle(c).zIndex : '', chip: document.getElementById('seat-chip').textContent, found: Book.found, news: Book.news.length, strip: [...document.getElementById('atom-strip').children].map(e => e.className.split(' ')[0][0]).join('') }; });
+            ink, rim, under: c ? getComputedStyle(c).zIndex : '', chip: document.getElementById('seat-chip').textContent, found: Book.found, news: Book.news.length, strip: Book.ladder.rungs.map(e => e.className.split(' ')[0][0]).join('') }; });
     ok('a saved game comes back with its law and its kinds, and goes on turning', back.merges === 23 && back.top === 5 && back.kinds === 5 && back.gems === 2 && back.circles && back.moved > 20, JSON.stringify(back));
-    ok('...with its seats counted, and the levels found before shown pale in the strip', back.chip === '2/12' && back.found === 6 && back.strip === 'mmmmmmkuuuuu', `${back.chip}, found ${back.found}, strip ${back.strip}`);
+    ok('...with its seats counted, and the levels found before shown pale on the ladder', back.chip === '2/12' && back.found === 6 && back.strip === 'mmmmmmkuuuuu', `${back.chip}, found ${back.found}, strip ${back.strip}`);
     ok('...and the levels this game found first are still its own (the game over card says New!)', back.news === 2, `news ${back.news}`);
     ok('every item leaves a faint trail, under the items, and the wall of the jar shows the seats', back.ink > 150 && back.rim > 100 && back.under === '-1', `${back.ink} px drawn, ${back.rim} of them on the wall`);
     if (OUT) await p.screenshot({ path: `${OUT}/atoms_saved.png` });
@@ -298,8 +298,8 @@ const OUT = process.env.OUT || '';
         clearJar(); run(1); loadGame(); run(1); const r = { kept, count: swirlCount, timer: dangerTimer, clock: document.getElementById('seat-clock').textContent }; run(40); r.over = isGameOver; mergeGems = mg; return r; });
     ok('a game saved in the middle of the countdown comes back with it where it was', late.kept === 150 && late.count === 13 && late.timer === 151 && late.clock === '1' && late.over, JSON.stringify(late));
     await p.evaluate(() => { saving = false; localStorage.removeItem(SAVE_KEY); }); await p.goto(BASE + '/gems/?rush'); await p.waitForTimeout(1000);
-    const rush = await p.evaluate(() => ({ rush: RUSH, swirl: !!SWIRL, kinds: swirlDrops(), draws: new Set(Array.from({ length: 60 }, randomDropTier)).size, strip: [...document.getElementById('atom-strip').children].filter(e => e.className.startsWith('made')).length }));
-    ok('Gem Rush in Spiral Atoms: the usual five kinds from the start, and the strip shows them', rush.rush && rush.swirl && rush.kinds === 5 && rush.draws === 5 && rush.strip === 5, JSON.stringify(rush));
+    const rush = await p.evaluate(() => ({ rush: RUSH, swirl: !!SWIRL, kinds: swirlDrops(), draws: new Set(Array.from({ length: 60 }, randomDropTier)).size, strip: Book.ladder.rungs.filter(e => e.className.startsWith('made')).length }));
+    ok('Gem Rush in Spiral Atoms: the usual five kinds from the start, and the ladder shows them', rush.rush && rush.swirl && rush.kinds === 5 && rush.draws === 5 && rush.strip === 5, JSON.stringify(rush));
     const rushEnd = await p.evaluate(() => { gameOver('time'); return document.getElementById('go-atoms').textContent; });
     ok('...and a run that made nothing says so (not that it made an atom)', rushEnd.includes('No merge this time') && !rushEnd.includes('You made'), rushEnd);
     ok('no errors (saved, rush)', p.errs.length === 0 && p.bad.length === 0, p.errs.concat(p.bad).join('|'));

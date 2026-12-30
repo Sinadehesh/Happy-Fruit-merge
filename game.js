@@ -2529,26 +2529,23 @@ function swirlTrim() {
     swirlNote = `The jar holds ${SWIRL.seats} now: the ${out.length} smallest are out`;
 }
 
-// What the player sees of it (index.html): the counter of the seats beside the mouth, the countdown in the middle
-// of the jar, the strip of every level along the top, and the card of a level made for the first time ever.
+// What the player sees of it (index.html): the counter of the seats beside the mouth, and the countdown in the middle
+// of the jar. (The ladder of its levels and the first time each one is made: book.js, as in every set.)
 const KIND = MODES[SKIN ? SKIN.id : MODE];   // (its names and a line about each, when the set has them: MODES)
 const swirlHud = SWIRL ? (() => {
     const make = (id, html = '') => { const el = document.createElement('div'); el.id = id; el.innerHTML = html; return board.appendChild(el); };
-    const hud = { chip: make('seat-chip'), clock: make('seat-clock'), shown: '', clockWas: 0,
-        strip: make('atom-strip', SPRITES.map(s => `<i><b style="background-image: url('${s}')"></b></i>`).join('')) };
+    const hud = { chip: make('seat-chip'), clock: make('seat-clock'), shown: '', clockWas: 0 };
     // --u: one px of the game's 450 as it is on this screen, so that what is written on the board is as big as the board
     const fit = () => board.style.setProperty('--u', `${board.clientWidth / GAME_WIDTH}px`);
     fit(); window.addEventListener('resize', fit);
     return hud;
 })() : null;
 const kindName = tier => (KIND.names && KIND.names[tier]) || `Level ${tier + 1}`;
-// the highest level this game has come to (in Gem Rush every kind that is dropped is there from the start)
-const swirlLit = () => Math.max(swirlTop, RUSH ? DROPS - 1 : 0);
 // the countdown while there are more items than seats (3, 2, 1; 0: there are not)
 const swirlClock = () => swirlCount > SWIRL.seats && !isGameOver ? Math.max(1, Math.min(3, Math.ceil((SWIRL.grace + 1 - dangerTimer) / (SWIRL.grace / 3)))) : 0;
 function swirlShow() {
-    const free = SWIRL.seats - swirlCount, clock = swirlClock(), lit = swirlLit(), swirlFound = window.Book ? Book.found : 0;
-    const now = [swirlCount, clock, lit, swirlFound].join();
+    const free = SWIRL.seats - swirlCount, clock = swirlClock();
+    const now = [swirlCount, clock].join();
     if (now === swirlHud.shown) return;
     swirlHud.shown = now;
     swirlHud.chip.textContent = `${swirlCount}/${SWIRL.seats}`;
@@ -2565,9 +2562,6 @@ function swirlShow() {
             Haptics.play('land', 6, 1);
         }
     }
-    [...swirlHud.strip.children].forEach((el, k) => {
-        el.className = (k <= lit ? 'made' : k <= swirlFound ? 'known' : 'unknown') + (k === lit ? ' top' : '') + (k === lit + 1 ? ' next' : '');
-    });
 }
 // the game is over: what it came to, and what comes next (a line on the game over card)
 function swirlSummary() {

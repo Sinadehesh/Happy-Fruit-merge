@@ -1308,7 +1308,7 @@ const FX = (() => {
         const size = Math.min(50, ...lines.map(l => 50 * room / wide(l))), tall = (lines.length - 1) * size * 0.46, up = y - r - 24 - tall - size * 0.4;
         // (over the gem when there is room for it, else under it, else on its lower half)
         const at = up - tall > 46 ? up : y + r + 30 + tall < H - 24 ? y + r + 30 + tall : Math.min(H - 34 - tall, y + r * 0.55);
-        effects.push({ kind: 'title', lines, look: name, size, tall, y: at, t: -0.1, dur: 2, off: 0 });
+        effects.push({ kind: 'title', lines, look: name, size, tall, y: at, half: Math.max(...lines.map(wide)) * size / 100, t: -0.1, dur: 2, off: 0 });
     }
 
     let canvas, ctx, effects = [], last = performance.now(), pace = 1, drawn = false;
@@ -1347,7 +1347,9 @@ const FX = (() => {
         placedAt = performance.now();
         const b = boardEl.getBoundingClientRect(), s = scoreEl && scoreEl.offsetWidth ? scoreEl.getBoundingClientRect() : null, dpr = Sharp.ratio();
         const x0 = b.left + boardEl.clientLeft, y0 = b.top + boardEl.clientTop, one = boardEl.clientWidth / W;   // (one: css px for each px of the game)
-        const left = Math.max(0, Math.floor(b.left - 14)), top = Math.max(0, Math.floor((s ? Math.min(s.top, b.top) : b.top) - 14));
+        // (the score swells while it counts, its middle stays: were its swollen edge taken, this canvas would get another size
+        // with nearly every merge, and a canvas that gets another size is empty for a frame)
+        const left = Math.max(0, Math.floor(b.left - 14)), top = Math.max(0, Math.floor((s ? Math.min((s.top + s.bottom - scoreEl.offsetHeight) / 2 + 0.01, b.top) : b.top) - 14));
         const w = Math.ceil(Math.min(window.innerWidth, b.right + 14) - left), h = Math.ceil(b.bottom - top);
         canvas.style.left = `${left}px`; canvas.style.top = `${top}px`; canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
         const pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(h * dpr));
@@ -1402,14 +1404,14 @@ const FX = (() => {
     const flying = () => { let n = owed; for (const f of flights) n += f.n; return n; };
     // In a chain a lot is said at once, so every text gets a place of its own: the big word is in the middle, one at a
     // time, and a number stands where nothing is written yet, over its gem or beside it. written: what is there now,
-    // as [middle x, middle y, half its width, half its height]
+    // as [middle x, middle y, half its width, half its height] (a great gem's name also: half the width of its letters)
     function written(but) {   // (but: this one is not asked for)
         const list = [];
         for (const e of effects) {
             if (e.t > e.dur - 0.15 || e === but) continue;
             if (e.kind === 'word') list.push([W / 2, wordY(), Letters.width(e.text, e.size) / 2, e.size * 0.5]);
             else if (e.kind === 'praise') { const i = img[e.name], w = Math.min(e.size, W - 30); list.push([e.x, e.y + (e.low || 0), w / 2, i && i.width ? w * i.height / i.width / 2 : 40]); }
-            else if (e.kind === 'title') list.push([W / 2, e.y, W / 2 - 40, e.tall + e.size * 0.5]);
+            else if (e.kind === 'title') list.push([W / 2, e.y, W / 2 - 40, e.tall + e.size * 0.5, e.half]);
             else if (e.kind === 'combo') list.push([e.tx, e.ty + clearOfWord(e, e.ty, 66), Letters.width(e.text, e.size, 'cool') / 2 + 6, e.size * 0.62]);
             else if (e.kind === 'guest') list.push(...e.boxes);
         }
