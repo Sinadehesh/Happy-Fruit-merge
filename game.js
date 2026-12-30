@@ -175,9 +175,9 @@ const MODE = GAME.mode || (MODES[params.get('mode')] ? params.get('mode') : 'fru
 // opens by making the gems GAME.unlocks asks for (counted from the moment the set before it opened), in order.
 // The chosen set is remembered.
 const UNLOCK_KEY = `${GAME.id}.unlock`;
-const UNLOCK = (() => { try { return JSON.parse(localStorage.getItem(UNLOCK_KEY)) || {}; } catch (e) { return {}; } })();
+const UNLOCK = (() => { try { const v = JSON.parse(localStorage.getItem(UNLOCK_KEY)); return v && typeof v === 'object' ? { ...v } : {}; } catch (e) { return {}; } })();
 UNLOCK.opened = UNLOCK.opened | 0;                                 // how many sets after the first are open
-UNLOCK.made = Array.isArray(UNLOCK.made) ? UNLOCK.made : [];      // gems made toward the next one, per level
+UNLOCK.made = Array.isArray(UNLOCK.made) ? UNLOCK.made.map(n => n | 0) : [];      // gems made toward the next one, per level
 // The unlock link, to try every set without playing for it: ?unlock=all opens all the gem sets in this browser
 // (UNLOCK.all), ?unlock=off closes them again; the sets earned by playing stay open and their progress is kept.
 // (The app has no address bar, so it works on the web only.)
@@ -3200,9 +3200,10 @@ function loadGame() {
     const turn = !!data.float !== FLOAT;
     if (HEAT && data.lavaHigh > 0) { lavaWant = lavaY = Math.min(GAME_HEIGHT - DANGER_Y, +data.lavaHigh); lavaFloor(); }   // (the lava where it stood, before the pile is put on it)
     const back = [];   // (the items again, each at its place in the saved list)
-    data.items.forEach(([tier, x, y, angle, hot], k) => {
-        const joins = tier === -1 && !!RAINBOW;
-        if (!okTier(tier) && !joins) return;
+    data.items.forEach((it, k) => {
+        if (!Array.isArray(it)) return;
+        const [tier, x, y, angle, hot] = it, joins = tier === -1 && !!RAINBOW;
+        if (!okTier(tier) && !joins || ![x, y, angle || 0].every(Number.isFinite)) return;   // (one that cannot be right is left out)
         const at = turn ? GAME_HEIGHT - y : y, body = back[k] = joins ? spawnRainbow(x, at) : spawnItem(x, at, tier, false);
         if (!BLOCKS) Body.setAngle(body, (turn ? -1 : 1) * (angle || 0));
         body.isDropping = false;   // it was already in the pile
@@ -3238,10 +3239,10 @@ function loadGame() {
         lavaUI(false);
     }
     if ((LAVA || CLASH && CLASH.cinder) && Array.isArray(data.cinders)) {
-        for (const [x, y, r, angle] of data.cinders) if ([x, y, r].every(Number.isFinite) && r > 4 && r < 200) makeCinder(x, turn ? GAME_HEIGHT - y : y, r, angle || 0);
+        for (const c of data.cinders) if (Array.isArray(c) && [c[0], c[1], c[2], c[3] || 0].every(Number.isFinite) && c[2] > 4 && c[2] < 200) makeCinder(c[0], turn ? GAME_HEIGHT - c[1] : c[1], c[2], c[3] || 0);
     }
     if (SWIRL) {   // (a game saved before the swirl kept count: it has long been through its first patterns)
-        const top = Math.max(0, ...data.items.map(it => it[0] | 0).filter(okTier));
+        const top = Math.max(0, ...back.filter(Boolean).map(b => b.tier));
         if (Array.isArray(data.swirl)) { swirlMerges = Math.max(0, data.swirl[0] | 0); swirlTop = Math.max(top, Math.min(TIERS.length - 1, data.swirl[1] | 0)); swirlNews = Math.max(0, data.swirl[2] | 0); dangerTimer = Math.max(0, Math.min(SWIRL.grace, data.swirl[3] | 0)); }
         else if (data.items.length) { swirlMerges = SWIRL.chaos + 2; swirlTop = Math.max(top, SWIRL.twos - 1); }
         if (!Array.isArray(data.orbits)) swirlTrim();   // (a game saved before the jar had seats)
@@ -3843,7 +3844,7 @@ if (UNLOCK_LINK && SKINS.length > 1) window.addEventListener('load', () => setTi
 }, 300));
 
 bestEl.textContent = bestScore;
-loadGame();
+try { loadGame(); } catch (e) { console.warn('The saved game could not be read', e); newGame(); }   // (whatever is wrong with it: the game starts)
 initDaily();
 initZap();
 initSkins();

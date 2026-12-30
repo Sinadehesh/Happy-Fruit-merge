@@ -29,8 +29,8 @@
 
     // ---------- profile ----------
     const PROFILE_KEY = `${GAME.id}.profile`;
-    const P = Object.assign({ xp: 0, level: 1, tutorial: false, quests: 0, rushStars: 0, bestStreak: 0, theme: 'default', seen: -1, boostUntil: 0 },
-        (() => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || {}; } catch (e) { return {}; } })());
+    const BLANK = { xp: 0, level: 1, tutorial: false, quests: 0, rushStars: 0, bestStreak: 0, theme: 'default', seen: -1, boostUntil: 0 };
+    const P = Object.assign({}, BLANK, (() => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || {}; } catch (e) { return {}; } })());
     const saveProfile = () => { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(P)); } catch (e) {} };
 
     // ---------- 200 levels ----------
@@ -40,6 +40,11 @@
     const MAX_LEVEL = 200;
     const xpFor = n => n <= 1 ? 0 : Math.round(250000 * Math.pow((n - 1) / 9, 1.84) / 100) * 100;
     const levelOf = xp => { let n = 1; while (n < MAX_LEVEL && xpFor(n + 1) <= xp) n++; return n; };
+    // a saved value that cannot be right starts anew, and the others stay (the XP from the level, which still says how far it was)
+    const noXP = typeof P.xp !== 'number';
+    for (const k in BLANK) if (typeof P[k] !== typeof BLANK[k]) P[k] = BLANK[k];
+    P.level = Math.max(1, Math.min(MAX_LEVEL, P.level | 0));
+    if (noXP) P.xp = xpFor(P.level);
     const TITLES = [[1, 'Pebble Picker'], [10, 'Rock Hound'], [20, 'Stone Polisher'], [30, 'Crystal Seeker'], [40, 'Gem Hunter'],
         [50, 'Jewel Crafter'], [60, 'Treasure Finder'], [70, 'Geode Cracker'], [80, 'Opal Charmer'], [90, 'Ruby Royal'],
         [100, 'Sapphire Sage'], [110, 'Emerald Expert'], [120, 'Topaz Titan'], [130, 'Amethyst Ace'], [140, 'Prism Master'],
@@ -271,6 +276,7 @@
     };
     const QUEST_REWARD = { easy: { xp: 3000, zaps: 1, stars: 0 }, medium: { xp: 8000, zaps: 2, stars: 0 }, hard: { xp: 20000, zaps: 2, stars: 1 } };
     let Q = (() => { try { return JSON.parse(localStorage.getItem(QUEST_KEY)); } catch (e) { return null; } })();
+    if (Q && !(Array.isArray(Q.list) && Q.list.every(s => s && QUEST_REWARD[s.d] && s.q && s.q.n > 0 && Number.isFinite(s.have)))) Q = null;   // (broken: new ones)
     const saveQuests = () => { try { localStorage.setItem(QUEST_KEY, JSON.stringify(Q)); } catch (e) {} };
     const poolFor = d => QUEST_POOL[d].filter(q => (q.k !== 'rush' || featureOpen('rush')) && (q.k !== 'make' || q.t < TIERS.length - 1));
     function newQuests(period) {
