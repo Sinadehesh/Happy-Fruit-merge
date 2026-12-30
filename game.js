@@ -3475,6 +3475,7 @@ function zapUI() {
     document.getElementById('zap-count').textContent = zaps > 0 ? zaps : (Ads.rewardedReady() ? 'AD' : '0');
 }
 function setZapArmed(on) {
+    if (on && !pickable(ZAPS_MORE).length) { showToast('Drop a gem first'); return; }
     zapArmed = on;
     if (on && starArmed) setStarArmed(false);
     zapUI();
@@ -3490,12 +3491,15 @@ zapBtn.addEventListener('click', () => {
     else showToast(GAME.daily ? 'Finish the Daily Challenge for more Zaps' : 'No Zaps left');
 });
 
-// the gem under the finger (or the nearest one within a finger's width) for a booster;
-// withCrates: a Gem Mine crate can be picked too
+// what a booster can pick (withCrates: a Gem Mine crate and a cinder too). With nothing there it is not armed: every tap
+// would ask for a gem that is not in the jar, and none could be dropped.
+const pickable = withCrates => Composite.allBodies(engine.world).filter(b => (b.tier !== undefined || (withCrates && (b.crate || b.cinder))) && !b.isMerging);
+const ZAPS_MORE = !!MINE || !!CLASH || !!LAVA;
+// the gem under the finger (or the nearest one within a finger's width) for a booster
 function gemAt(e, withCrates) {
     const rect = board.getBoundingClientRect();
     const p = { x: (e.clientX - rect.left) * (GAME_WIDTH / rect.width), y: (e.clientY - rect.top) * (GAME_HEIGHT / rect.height) };
-    const items = Composite.allBodies(engine.world).filter(b => (b.tier !== undefined || (withCrates && (b.crate || b.cinder))) && !b.isMerging);
+    const items = pickable(withCrates);
     let target = Matter.Query.point(items, p)[0];
     if (!target) {
         let nearest = 24;
@@ -3509,7 +3513,8 @@ function gemAt(e, withCrates) {
 
 // a tap on the board while the Zap is armed (in the Gem Mine, a crate can be zapped: it breaks)
 function zapAt(e) {
-    const target = gemAt(e, !!MINE || !!CLASH || !!LAVA);
+    const target = gemAt(e, ZAPS_MORE);
+    if (!target && !pickable(ZAPS_MORE).length) { setZapArmed(false); showToast('Drop a gem first'); return; }
     if (!target) { showToast(MINE ? 'Tap a gem or a crate to zap it' : CLASH || LAVA ? 'Tap a gem or a cinder to zap it' : 'Tap a gem to zap it'); return; }
     if (target.crate) {
         FX.zap(target.position.x, target.position.y, 30);
@@ -3556,6 +3561,7 @@ function starUI() {
     document.getElementById('star-count').textContent = stars > 0 ? stars : (Ads.rewardedReady() ? 'AD' : '0');
 }
 function setStarArmed(on) {
+    if (on && !pickable().length) { showToast('Drop a gem first'); return; }
     starArmed = on;
     if (on && zapArmed) setZapArmed(false);
     starUI();
@@ -3574,6 +3580,7 @@ starBtn.addEventListener('click', () => {
 
 function starAt(e) {
     const target = gemAt(e);
+    if (!target && !pickable().length) { setStarArmed(false); showToast('Drop a gem first'); return; }
     if (!target) { showToast('Tap a gem to make it better'); return; }
     if (target.rainbow) { showToast('Put a gem on it: it joins any'); return; }
     if (target.tier >= TIERS.length - 1) { showToast('That one is already the best'); return; }
