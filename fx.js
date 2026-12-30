@@ -287,7 +287,8 @@ const Gems = (() => {
                 // pressed flat it stays on what it stands on: its middle comes down as its foot stays
                 if (!b.isDropping && !game.afloat) y += game.down * b.currentRadius * Math.max(-0.12, Math.min(0.3, o.sa));
             }
-            if (!busy && (Math.abs(x - o.x) + Math.abs(y - o.y) > 0.04 || Math.abs(a - o.a) > 0.0008 || Math.abs(f - o.f) > 0.0008 || o.scale !== sp.xScale || o.name !== sp.texture)) busy = true;
+            // (a pile at rest trembles by less than anyone can see: it is drawn again when that adds up to a fifth of a pixel)
+            if (!busy && (Math.abs(x - o.x) + Math.abs(y - o.y) > 0.12 || Math.abs(a - o.a) * (b.currentRadius || 60) > 0.12 || Math.abs(f - o.f) > 0.0008 || o.scale !== sp.xScale || o.name !== sp.texture)) busy = true;
             o.nx = x; o.ny = y; o.na = a; o.nf = f;
         }
         if (n !== count || sum !== ids) busy = true;
