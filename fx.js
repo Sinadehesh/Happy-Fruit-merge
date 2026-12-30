@@ -4,18 +4,18 @@
 // for the visit: it never goes back up, so the picture never flickers between two of them.
 const Sharp = (() => {
     const KEY = `${GAME.id}.sharp`, told = [];
-    let most = 2, sum = 0, n = 0, late = 0, before = 0;   // before: how long a frame took on average when it last went down
+    let most = 2, sum = 0, all = 0, n = 0, late = 0, before = 0;   // before: how long a frame took on average when it last went down
     try { const v = +sessionStorage.getItem(KEY); if (v === 1.5 || v === 1) most = v; } catch (e) {}
     const ratio = () => Math.max(1, Math.min(most, window.devicePixelRatio || 1));
     function watch(ms) {   // every frame, with the time since the one before
         if (!(ms > 0) || ms > 400 || ratio() <= 1) return;   // (back from another app)
-        sum += Math.min(ms, 100);
-        if (++n < 80) return;
-        const mean = sum / n;
-        sum = n = 0;
+        sum += Math.min(ms, 100); all += ms;   // (a single hitch, while something loads, does not count for much)
+        if (++n < 80 && (all < 2500 || n < 10)) return;   // (or two and a half seconds: the slowest phones are not to wait the longest)
+        const mean = sum / n, took = all / n;
+        sum = all = n = 0;
         late = mean > 22 ? late + 1 : 0;   // (under about 45 frames a second, twice in a row)
-        if (late < 2 || (before && mean > before * 0.92)) return;   // (the last step down made no difference: it is not the picture that is slow)
-        late = 0; before = mean;
+        if (late < 2 || (before && took > before * 0.92)) return;   // (the last step down made no difference: it is not the picture that is slow)
+        late = 0; before = took;
         most = ratio() > 1.5 ? 1.5 : 1;
         try { sessionStorage.setItem(KEY, most); } catch (e) {}
         told.forEach(fn => fn());
