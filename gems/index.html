@@ -402,10 +402,7 @@
         #go-new { display: none; color: #e84393; font-weight: 800; margin-top: 4px; }
 
 
-        /* ---------- metagame (meta.js): levels, menu, quests, Gem Rush, tutorial ----------
-           Proportions follow the golden ratio (phi = 1.618): the menu is split 38.2 / 61.8 between the logo and
-           the actions, the Play button is 61.8% of the width, tiles are phi wide for 1 tall, and spacing and type
-           step through the Fibonacci numbers 8, 13, 21, 34, 55. */
+        /* ---------- metagame (meta.js): levels, quests, Gem Rush (the home menu: MENU AND FIRST MINUTES, below) ---------- */
         :root { --phi: 1.618; }
         .xp-bar { position: relative; display: block; height: 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.28); overflow: hidden; }
         .xp-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; background: linear-gradient(90deg, #ffd36b, #ff9f1c); transition: width 0.45s ease; }
@@ -444,50 +441,7 @@
         #go-xp-hint { margin-top: 4px; font-size: 12px; font-weight: 700; color: #8a5a35; }
         #go-xp-hint b { color: #d6337a; }
 
-        /* the home menu */
-        #menu {
-            position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; overflow: hidden;
-            background: radial-gradient(ellipse at 50% 30%, rgba(255, 255, 255, 0.16), transparent 61.8%), linear-gradient(var(--bg-top), var(--bg-bottom));
-            padding: 13px 21px 21px; box-sizing: border-box; color: white;
-        }
-        #menu-floaters { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-        #menu-floaters img { position: absolute; opacity: 0.32; animation: float var(--dur, 8s) ease-in-out infinite alternate; filter: blur(0.3px); }
-        @keyframes float { from { transform: translateY(-13px) rotate(-8deg); } to { transform: translateY(13px) rotate(8deg); } }
-        .menu-top { position: relative; display: flex; justify-content: space-between; align-items: center; width: min(100%, 440px); margin: 0 auto; }
-        .menu-profile { display: flex; align-items: center; gap: 8px; }
-        .menu-rank { display: flex; flex-direction: column; gap: 4px; min-width: 144px; }
-        #menu-rank-name { font-weight: 800; font-size: 15px; }
-        .menu-rank .xp-bar { width: 144px; }
-        #menu-xp-text { font-size: 11px; font-weight: 600; color: var(--gear); }
-        #menu-settings { width: 42px; height: 42px; border: none; background: none; padding: 0; cursor: pointer; }
-        #menu-settings svg { width: 100%; height: 100%; }
-        .menu-hero { position: relative; flex: 0.382; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 0; }
-        #menu-logo { width: min(80%, 340px); filter: drop-shadow(0 8px 13px rgba(0, 0, 0, 0.3)); animation: logo-bob 3.2s ease-in-out infinite; }
-        @keyframes logo-bob { 50% { transform: translateY(-5px) rotate(-1deg); } }
-        #menu-best { display: flex; align-items: center; gap: 6px; color: var(--gold); font-weight: 800; font-size: 21px; }
-        #menu-best svg { width: 34px; height: 27px; }
-        .menu-actions { position: relative; flex: 0.618; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 21px; width: min(100%, 440px); margin: 0 auto; }
-        #menu-play { width: 61.8%; max-width: 300px; font-size: 26px; animation: play-breathe 2.6s ease-in-out infinite; }
         @keyframes play-breathe { 50% { transform: scale(1.045); } }
-        .menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; width: 100%; }
-        .menu-tile {
-            position: relative; aspect-ratio: 1.618; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-            border: none; border-radius: 21px; background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15);
-            color: white; font-family: 'Poppins', sans-serif; cursor: pointer; padding: 8px;
-        }
-        .menu-tile:active { transform: scale(0.96); }
-        .menu-tile img, .menu-tile .icon-watch { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.25)); }
-        .menu-tile b { font-size: 17px; font-weight: 800; line-height: 1.1; }
-        .menu-tile small { font-size: 11px; font-weight: 600; color: var(--gear); }
-        .menu-tile .dot { position: absolute; top: 8px; right: 10px; width: 13px; height: 13px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5); display: none; }
-        .menu-tile.has-news .dot { display: block; animation: crown-bounce 1.6s ease infinite; }
-        .menu-tile.locked { background: rgba(0, 0, 0, 0.18); }
-        .menu-tile.locked img, .menu-tile.locked .icon-watch { filter: grayscale(1) opacity(0.55); }
-        .menu-tile.locked b { opacity: 0.6; }
-        #menu-next { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 21px; background: rgba(0, 0, 0, 0.18); font-size: 13px; font-weight: 700; color: var(--gear); }
-        #menu-next img, #menu-next .icon-watch { width: 26px; height: 26px; object-fit: contain; }
-        #menu-next .swatch { width: 21px; height: 21px; border-radius: 6px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3); }
-
         /* quests */
         #quests-timer { margin: -6px 0 10px; font-size: 13px; font-weight: 700; color: #8a5a35; }
         .icon-flame { flex: none; width: 26px; height: 28px; } .icon-flame svg { display: block; width: 100%; height: 100%; }
@@ -562,33 +516,6 @@
         }
         #go-bonus img { width: 28px; height: 28px; object-fit: contain; }
 
-        /* the Lucky Wheel and the Daily Gift on the menu (bonus.js), on either side of Play */
-        .menu-playrow { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; }
-        .menu-playrow #menu-play { flex: none; }
-        .menu-side { position: relative; flex: 1 1 0; min-width: 0; max-width: 84px; display: flex; flex-direction: column; align-items: center; border: none; background: none; padding: 0; color: white; font-family: 'Poppins', sans-serif; cursor: pointer; visibility: hidden; }
-        .menu-side.open { visibility: visible; }
-        .menu-side:active { transform: scale(0.94); }
-        .menu-side img { width: min(100%, 58px); height: auto; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.3)); }
-        .menu-side small { margin-top: -3px; padding: 1px 6px; border-radius: 9px; background: rgba(0, 0, 0, 0.3); font-size: 11px; font-weight: 800; white-space: nowrap; }
-        .menu-side .dot { position: absolute; top: 0; right: 12%; width: 13px; height: 13px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5); display: none; }
-        @media (max-width: 380px) {
-            .menu-side small { font-size: 10px; padding: 1px 4px; }
-            .menu-rank { min-width: 118px; }
-            .menu-rank .xp-bar { width: 118px; }
-            #menu-xp-text { white-space: nowrap; }
-            #menu-boost { height: 30px; padding: 0 9px; font-size: 12px; margin-right: 6px; }
-        }
-        @media (max-width: 340px) {
-            .menu-profile .lvl-star.big { width: 44px; height: 44px; }
-            .menu-rank { min-width: 100px; max-width: 100px; }
-            .menu-rank .xp-bar { width: 100px; }
-            #menu-rank-name { font-size: 13px; white-space: nowrap; }
-            #menu-xp-text { font-size: 10px; overflow: hidden; text-overflow: ellipsis; }
-            #menu-boost { padding: 0 7px; font-size: 11px; margin-right: 4px; }
-        }
-        .menu-side.has-news .dot { display: block; animation: crown-bounce 1.6s ease infinite; }
-        .menu-side.has-news img { animation: side-wiggle 2.4s ease-in-out infinite; }
-        .menu-side.has-news small { background: #ff4d6d; }
         @keyframes side-wiggle { 0%, 68%, 100% { transform: rotate(0); } 74% { transform: rotate(-12deg) scale(1.08); } 82% { transform: rotate(10deg) scale(1.08); } 90% { transform: rotate(-6deg); } }
 
         /* the Lucky Wheel: eight equal slices; the disc turns under the pin */
@@ -674,15 +601,6 @@
         #go-reward span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
         #go-reward img { width: 26px; height: 26px; object-fit: contain; }
         .swatch.copper { display: inline-block; width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(#e08a4c, #8f4a24); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.2); }
-        /* the menu tile: wide, warm, on top of the others */
-        .menu-tile.wide { grid-column: 1 / -1; aspect-ratio: auto; flex-direction: row; gap: 13px; padding: 10px 21px; justify-content: center;
-            background: linear-gradient(135deg, rgba(255, 190, 80, 0.72), rgba(255, 112, 70, 0.6)); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), inset 0 0 0 2px rgba(255, 230, 170, 0.6); text-shadow: 0 2px 0 rgba(90, 30, 0, 0.35); }
-        .menu-tile.wide img { width: 55px; height: 55px; }
-        .menu-tile.wide .tile-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-        .menu-tile.wide b { font-size: 21px; }
-        .menu-tile.wide small { font-size: 13px; color: #fff0d2; }
-        .menu-tile.wide.locked { background: rgba(0, 0, 0, 0.18); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15); }
-        .menu-grid:has(.wide) .menu-tile:not(.wide) { aspect-ratio: 2.1; }
         /* the map: sky, the mine's entrance, then down through the rock */
         #mine-map { position: fixed; inset: 0; z-index: 160; display: none; flex-direction: column; color: white; background: #120b24; }
         .map-top { position: relative; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 10px 13px 8px; background: linear-gradient(#1c1236, rgba(28, 18, 54, 0.85)); box-shadow: 0 4px 13px rgba(0, 0, 0, 0.4); }
@@ -755,13 +673,6 @@
         #sc-reward { justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-weight: 800; font-size: 14px; color: #4e9a1e; }
         #sc-reward span { display: flex; align-items: center; gap: 4px; }
         #sc-reward img { width: 24px; height: 24px; object-fit: contain; }
-        /* the home menu on shorter phones: a smaller logo and Play button, so the Gem Mine tile fits too */
-        @media (max-height: 700px) {
-            #menu-logo { width: min(56%, 250px); }
-            #menu-play { width: 56%; font-size: 23px; }
-            .menu-actions { gap: 13px; }
-            .menu-grid:has(.wide) .menu-tile:not(.wide) { aspect-ratio: 2.4; }
-        }
         /* short screens (small phones, or the app with an ad banner under it): a smaller top and tray, a bigger jar */
         @media (max-height: 620px) {
             #app { padding-top: 6px; }
@@ -776,11 +687,6 @@
             .tray { min-height: 60px; }
             #next-img, #next-mate { width: 52px; height: 52px; }
             .booster { width: 50px; height: 50px; }
-            #menu { padding-top: 8px; }
-            #menu-logo { width: min(61.8%, 280px); }
-            .menu-actions { gap: 13px; }
-            .menu-tile { aspect-ratio: 2; }
-            .menu-tile img, .menu-tile .icon-watch { width: 30px; height: 30px; }
             .panel { padding: 26px 22px 22px; }
             .panel h2 { font-size: 22px; margin-bottom: 6px; }
             #go-score { font-size: 42px; }
@@ -791,10 +697,6 @@
             #next2-img { width: 32px; height: 32px; }
             #mine-drops-n { font-size: 18px; }
             .goal-chip img { width: 21px; height: 21px; }
-            .menu-tile.wide { padding: 6px 13px; }
-            .menu-tile.wide img { width: 40px; height: 40px; }
-            .menu-tile.wide b { font-size: 18px; }
-            .menu-grid:has(.wide) .menu-tile:not(.wide) { aspect-ratio: 2.6; }
             #go-word { margin-top: -8px; }
         }
 
@@ -1181,6 +1083,121 @@
             80% { opacity: 0.6; transform: translate(calc(var(--side, 1) * var(--go, 90px)), var(--fall, 300px)); } 88%, 100% { opacity: 0; transform: translate(calc(var(--side, 1) * var(--go, 90px)), var(--fall, 300px)); }
         }
         #tut-skip { position: absolute; left: 4px; top: 50%; min-width: 64px; height: 44px; margin-top: -22px; border: none; border-radius: 22px; background: rgba(20, 12, 50, 0.6); color: #fff; font: 700 14px 'Poppins', sans-serif; cursor: pointer; }
+
+        /* The home menu: the place of the set in use (worlds.js), its biggest gems, and in front of them one big button. Under it
+           the one goal that is nearest, and a row with everything else. The game behind it goes and comes in 0.2 s. */
+        #app { transition: opacity 0.2s; }
+        :root.menu-on #app { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s 0.2s; }
+        :root.menu-on .fx-over { opacity: 0; }
+        #world.up { z-index: -1; }   /* (the game is out of sight: the place can stay where it is) */
+        #menu {
+            position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; align-items: center; overflow: hidden; box-sizing: border-box;
+            padding: 10px 12px max(12px, env(safe-area-inset-bottom)); color: #fff; background: linear-gradient(var(--bg-top), var(--bg-bottom));
+        }
+        #menu > * { position: relative; flex: none; }
+        #menu button { font-family: 'Poppins', sans-serif; color: #fff; }
+        #menu #menu-floaters { position: absolute; inset: 0; pointer-events: none; }
+        /* (what moves is always a box around a picture: the picture's shadow is drawn once, not in every frame) */
+        #menu-floaters span, #menu-heap span { position: absolute; }
+        #menu-floaters img, #menu-heap img { display: block; width: 100%; height: 100%; object-fit: contain; }
+        #menu-floaters span { animation: float var(--dur, 8s) ease-in-out infinite alternate; }
+        @keyframes float { from { transform: translate(-5px, -16px) rotate(-10deg); } to { transform: translate(5px, 16px) rotate(10deg); } }
+        .menu-top { display: flex; align-items: center; gap: 8px; width: min(100%, 440px); }
+        .menu-profile { flex: 0 1 270px; min-width: 0; display: flex; align-items: center; gap: 8px; height: 54px; margin-right: auto; padding: 0 9px 0 2px; border: none; border-radius: 27px; background: rgba(20, 12, 50, 0.55); cursor: pointer; text-align: left; }
+        .menu-rank { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+        #menu-rank-name { font-weight: 800; font-size: 14px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #menu-xp-text { font-size: 11px; line-height: 1; font-weight: 600; color: var(--gear); white-space: nowrap; }
+        #menu-next { flex: none; position: relative; width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); display: flex; align-items: center; justify-content: center; }
+        #menu-next img, #menu-next .icon-watch { width: 26px; height: 26px; object-fit: contain; }
+        #menu-next .swatch { width: 21px; height: 21px; border-radius: 7px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4); }
+        #menu-settings { flex: none; width: 46px; height: 46px; border: none; background: none; padding: 2px; cursor: pointer; }
+        #menu-settings svg { width: 100%; height: 100%; }
+        .menu-logo { width: min(80%, 340px); margin-top: clamp(4px, 2.2vh, 26px); animation: logo-bob 3.2s ease-in-out infinite; }
+        #menu-logo { display: block; width: 100%; filter: drop-shadow(0 8px 13px rgba(0, 0, 0, 0.3)); }
+        @keyframes logo-bob { 50% { transform: translateY(-5px) rotate(-1deg); } }
+        #menu-best { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--gold); font-weight: 800; font-size: 21px; line-height: 1.2; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+        #menu-best svg { width: 32px; height: 26px; }
+        #menu #menu-heap { flex: 1 1 0; min-height: 0; width: min(100%, 440px); pointer-events: none; }
+        #menu-heap img { filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.35)); }
+        #menu-heap span { animation: heap-bob var(--dur, 3s) ease-in-out infinite alternate; }
+        @keyframes heap-bob { from { transform: translateY(3px) rotate(calc(var(--turn, 2deg) * -1)); } to { transform: translateY(-4px) rotate(var(--turn, 2deg)); } }
+        .menu-playrow { display: flex; align-items: center; justify-content: center; width: min(100%, 440px); }
+        #menu-play { flex: none; position: relative; flex-direction: column; gap: 0; width: min(66%, 290px); animation: play-breathe 2.6s ease-in-out infinite; }
+        #menu-play b { font-size: 36px; line-height: 1; }
+        #menu-play small { margin-top: 3px; font-size: 13px; font-weight: 700; line-height: 1; }
+        #menu-play small:empty { display: none; }
+        #menu-play::before { content: ''; position: absolute; inset: -26% -14%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(180, 255, 130, 0.6), rgba(180, 255, 130, 0)); animation: play-glow 1.3s ease-in-out infinite alternate; }
+        @keyframes play-glow { from { opacity: 0.35; } }
+        #menu-play::after { content: ''; position: absolute; inset: 30% 2% -13%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0)); }
+        .menu-side { flex: 1 1 0; min-width: 0; max-width: 84px; display: flex; flex-direction: column; align-items: center; padding: 0; border: none; background: none; cursor: pointer; visibility: hidden; }
+        .menu-side.open { visibility: visible; }
+        .menu-side img { width: min(94%, 58px); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.35)); }
+        .menu-side small, .menu-tile small { padding: 1px 7px; border-radius: 9px; background: rgba(20, 12, 50, 0.6); font-size: 11px; line-height: 16px; font-weight: 700; white-space: nowrap; }
+        .menu-side small { margin-top: -4px; }
+        .menu-side.has-news img { filter: none; animation: side-wiggle 2.4s ease-in-out infinite; }
+        .menu-side.has-news small, .menu-tile.has-news small { background: #ff4d6d; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+        #menu-goal { display: flex; align-items: center; gap: 10px; width: min(100%, 340px); height: 58px; margin-top: clamp(8px, 2vh, 20px); padding: 0 14px 0 6px; border: none; border-radius: 29px; background: rgba(20, 12, 50, 0.62); box-shadow: inset 0 0 0 2px rgba(255, 214, 107, 0.4); cursor: pointer; text-align: left; }
+        #menu-goal-icon { flex: none; position: relative; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); }
+        #menu-goal-icon > * { width: 36px; height: 36px; object-fit: contain; }
+        #menu-goal-icon b { position: absolute; width: 100%; height: auto; text-align: center; font-size: 13px; color: #7a3a00; }
+        .goal-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+        #menu-goal-text { font-size: 15px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #menu-goal .xp-bar { height: 9px; background: rgba(255, 255, 255, 0.18); }
+        #menu-goal-left { flex: none; font: 800 13px 'Poppins', sans-serif; color: var(--gear); }
+        #menu-goal.done #menu-goal-left { padding: 7px 13px; border-radius: 16px; background: #5fae2e; color: #fff; box-shadow: 0 3px 0 #3d7a18; }
+        .menu-dock { display: grid; grid-template-columns: 1fr 1fr 1.24fr 1fr 1fr; align-items: end; width: min(100%, 440px); margin-top: clamp(20px, 3.4vh, 34px); padding: 0 4px 8px; box-sizing: border-box; border-radius: 26px; background: rgba(20, 12, 50, 0.62); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 8px 18px rgba(0, 0, 0, 0.25); }
+        .menu-tile { position: relative; min-width: 0; min-height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0; border: none; background: none; cursor: pointer; }
+        .menu-tile > img, .menu-tile > .icon-watch { width: 46px; height: 46px; margin-top: -12px; object-fit: contain; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.35)); }
+        .menu-tile.main > img { width: 62px; height: 62px; margin-top: -26px; }
+        .menu-tile b { margin: 1px 0 2px; font-size: 13px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+        .menu-tile.main b { font-size: 14px; }
+        .menu-tile small { max-width: 100%; box-sizing: border-box; padding: 0 5px; background: none; color: var(--gear); overflow: hidden; text-overflow: ellipsis; }
+        .menu-tile.has-news small { color: #fff; }
+        .menu-tile.has-news > img, .menu-tile.has-news > .icon-watch { filter: none; animation: side-wiggle 2.4s ease-in-out infinite; }
+        .menu-tile.locked > img, .menu-tile.locked > .icon-watch { width: 34px; height: 34px; filter: grayscale(1) opacity(0.5); }
+        .menu-tile.locked b, .menu-tile.locked small { opacity: 0.6; }
+        #menu-toast { position: absolute; left: 50%; bottom: calc(100% + 20px); z-index: 3; width: max-content; max-width: 92%; padding: 9px 18px; border-radius: 19px; background: rgba(20, 12, 50, 0.94); box-shadow: 0 0 0 2px rgba(255, 214, 107, 0.75); font-weight: 800; font-size: 14px; line-height: 1.25; text-align: center; opacity: 0; transform: translate(-50%, 6px); transition: opacity 0.18s, transform 0.18s; pointer-events: none; }
+        #menu.says #menu-toast { opacity: 1; transform: translate(-50%, 0); }
+        #menu-goal { transition: opacity 0.18s; } #menu.says #menu-goal { opacity: 0; }
+        /* it comes and it goes: the top from above, the row from below, the rest grows into its place */
+        #menu.in { animation: menu-in 0.2s ease-out backwards; }
+        #menu.in .menu-top { animation: from-above 0.26s ease-out backwards; }
+        #menu.in .menu-dock, #menu.in #menu-goal { animation: from-below 0.28s cubic-bezier(0.2, 1.2, 0.4, 1) backwards; }
+        #menu.in .menu-playrow { animation: grow-in 0.28s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+        #menu.out { opacity: 0; pointer-events: none; transition: opacity 0.18s ease-in; }
+        #menu.out .menu-playrow { transform: scale(1.1); transition: transform 0.18s ease-in; }
+        #menu.out .menu-dock { transform: translateY(40px); transition: transform 0.18s ease-in; }
+        @keyframes menu-in { from { opacity: 0; } }
+        @keyframes from-above { from { transform: translateY(-34px); } }
+        @keyframes from-below { from { transform: translateY(46px); } }
+        @keyframes grow-in { from { transform: scale(0.8); } }
+        /* a present: what a level has opened is wrapped until it is shown, in the place where it stays */
+        .wrapped > * { visibility: hidden; }
+        .menu-tile.wrapped, .menu-side.wrapped, .booster.wrapped { visibility: visible; }
+        .wrapped::after { content: ''; visibility: visible; position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -32px 0 0 -26px; background: url('assets/ui/icon_gift.png') center/contain no-repeat; animation: side-wiggle 1.2s ease-in-out infinite; }
+        .menu-side { position: relative; }
+        .booster.wrapped { pointer-events: none; }
+        .unwrapped > * { animation: unwrap-in 0.4s cubic-bezier(0.2, 1.7, 0.4, 1) backwards !important; }
+        .unwrapped::before { content: ''; position: absolute; left: 50%; top: 42%; width: 130px; height: 130px; margin: -65px 0 0 -65px; background: url('assets/fx/ring.png') center/contain no-repeat; pointer-events: none; animation: unwrap-ring 0.55s ease-out forwards; }
+        @keyframes unwrap-in { from { transform: scale(0.2); opacity: 0; } }
+        @keyframes unwrap-ring { from { transform: scale(0.25); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+        #btn-go-home { position: relative; }
+        #btn-go-home.has-present::after { content: ''; position: absolute; right: -13px; top: -15px; width: 32px; height: 32px; background: url('assets/ui/icon_gift.png') center/contain no-repeat; animation: side-wiggle 1.4s ease-in-out infinite; }
+        @media (max-height: 700px) {
+            #menu { padding-top: 6px; }
+            .menu-logo { width: min(60%, 250px); }
+            #menu-best { margin-top: 0; font-size: 18px; } #menu-best svg { width: 26px; height: 21px; }
+            #menu-play { width: min(60%, 236px); } #menu-play b { font-size: 30px; }
+            #menu-goal { height: 50px; } #menu-goal-icon { width: 40px; height: 40px; } #menu-goal-icon > * { width: 32px; height: 32px; }
+        }
+        @media (max-width: 380px) {
+            #menu-boost { height: 30px; padding: 0 9px; font-size: 12px; }
+            .menu-tile > img, .menu-tile > .icon-watch { width: 42px; height: 42px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #menu *, #menu.in, #tut-hand, #tut-ghost, #tut-ring::before, #tut-ring i, .unwrapped > *, .wrapped::after { animation: none !important; }
+            #tut-ghost { opacity: 0; }
+        }
         /* ----- end MENU AND FIRST MINUTES (meta.js) ----- */
         /* Gem Jar colours */
         :root {
@@ -1317,41 +1334,44 @@
         </div>
     </div>
 
-    <!-- Home menu (GAME.menu, meta.js): the first screen when the game opens -->
+    <!-- Home menu (GAME.menu, meta.js): the first screen when the game opens (but for a new player, who begins in the jar) -->
     <div id="menu" style="display: none">
         <div id="menu-floaters"></div>
         <div class="menu-top">
-            <div class="menu-profile">
+            <!-- the level, how far the next one is, and what it brings (a tap says it in words) -->
+            <button class="menu-profile" aria-label="Your level">
                 <span class="lvl-star big"><img src="assets/ui/icon_star.png" alt=""><b id="menu-level">1</b></span>
-                <div class="menu-rank">
-                    <div id="menu-rank-name">Pebble Picker</div>
+                <span class="menu-rank">
+                    <b id="menu-rank-name">Pebble Picker</b>
                     <span class="xp-bar"><i id="menu-xp-fill"></i></span>
-                    <div id="menu-xp-text"></div>
-                </div>
-            </div>
+                    <small id="menu-xp-text"></small>
+                </span>
+                <span id="menu-next"></span>
+            </button>
             <!-- Android app (meta.js): a rewarded ad doubles all XP for 10 minutes; shows the time left while it runs -->
             <button id="menu-boost" style="display: none">▶ 2× XP</button>
             <button id="menu-settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path fill="currentColor" style="color: var(--gear);" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
         </div>
-        <div class="menu-hero">
-            <img id="menu-logo" src="assets/fx/logo_gemjar.png" alt="Gem Jar">
-            <div id="menu-best"><svg><use href="#crown"/></svg><span id="menu-best-val">0</span></div>
+        <div class="menu-logo"><img id="menu-logo" src="assets/fx/logo_gemjar.png" alt="Gem Jar"></div>
+        <div id="menu-best"><svg><use href="#crown"/></svg><span id="menu-best-val">0</span></div>
+        <!-- the biggest gems of the set in use, behind Play -->
+        <div id="menu-heap"></div>
+        <!-- Play, with the Lucky Wheel and the Daily Gift (bonus.js) on either side -->
+        <div class="menu-playrow">
+            <button class="menu-side" id="side-wheel"><img src="assets/ui/icon_wheel.png" alt="Lucky Wheel"><small id="side-wheel-sub">Spin</small></button>
+            <button class="pill green" id="menu-play"><b>Play</b><small id="menu-play-sub"></small></button>
+            <button class="menu-side" id="side-gift"><img src="assets/ui/icon_gift.png" alt="Daily Gift"><small id="side-gift-sub">Gift</small></button>
         </div>
-        <div class="menu-actions">
-            <!-- Play, with the Lucky Wheel and the Daily Gift (bonus.js) on either side -->
-            <div class="menu-playrow">
-                <button class="menu-side" id="side-wheel"><img src="assets/ui/icon_wheel.png" alt="Lucky Wheel"><small id="side-wheel-sub">Spin</small><i class="dot"></i></button>
-                <button class="pill green" id="menu-play">Play</button>
-                <button class="menu-side" id="side-gift"><img src="assets/ui/icon_gift.png" alt="Daily Gift"><small id="side-gift-sub">Gift</small><i class="dot"></i></button>
-            </div>
-            <div class="menu-grid">
-                <button class="menu-tile wide" id="tile-mine"><img src="assets/mine/icon_pickaxe.png" alt=""><span class="tile-text"><b>Gem Mine</b><small id="tile-mine-sub"></small></span><i class="dot"></i></button>
-                <button class="menu-tile" id="tile-daily"><img src="assets/ui/icon_coin.png" alt=""><b>Daily</b><small id="tile-daily-sub"></small><i class="dot"></i></button>
-                <button class="menu-tile" id="tile-rush"><svg class="icon-watch" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="watchG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36b"/><stop offset="1" stop-color="#ff8a2a"/></linearGradient></defs><rect x="26" y="3" width="12" height="9" rx="3" fill="#ff8a2a" stroke="#7a3410" stroke-width="3"/><circle cx="32" cy="37" r="24" fill="url(#watchG)" stroke="#7a3410" stroke-width="4"/><circle cx="32" cy="37" r="17" fill="#fff8ec" stroke="#e07a1f" stroke-width="2"/><path d="M32 37 L32 25 M32 37 L41 42" stroke="#7a3410" stroke-width="4" stroke-linecap="round"/><ellipse cx="22" cy="24" rx="6" ry="3" fill="#fff" opacity="0.8" transform="rotate(-30 22 24)"/></svg><b>Gem Rush</b><small id="tile-rush-sub"></small><i class="dot"></i></button>
-                <button class="menu-tile" id="tile-quests"><img src="assets/ui/btn_check.png" alt=""><b>Quests</b><small id="tile-quests-sub"></small><i class="dot"></i></button>
-                <button class="menu-tile" id="tile-gems"><img src="assets/ui/icon_gem.png" alt=""><b>Collection</b><small>Gems &amp; colours</small><i class="dot"></i></button>
-            </div>
-            <div id="menu-next"></div>
+        <!-- the one goal that is nearest to done -->
+        <button id="menu-goal"><span id="menu-goal-icon"></span><span class="goal-words"><b id="menu-goal-text"></b><span class="xp-bar"><i id="menu-goal-fill"></i></span></span><em id="menu-goal-left"></em></button>
+        <!-- everything else there is: a round picture, a name, and how it stands in two or three words -->
+        <div class="menu-dock">
+            <button class="menu-tile" id="tile-daily"><img src="assets/ui/icon_coin.png" alt=""><b>Daily</b><small></small></button>
+            <button class="menu-tile" id="tile-rush"><svg class="icon-watch" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="watchG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36b"/><stop offset="1" stop-color="#ff8a2a"/></linearGradient></defs><rect x="26" y="3" width="12" height="9" rx="3" fill="#ff8a2a" stroke="#7a3410" stroke-width="3"/><circle cx="32" cy="37" r="24" fill="url(#watchG)" stroke="#7a3410" stroke-width="4"/><circle cx="32" cy="37" r="17" fill="#fff8ec" stroke="#e07a1f" stroke-width="2"/><path d="M32 37 L32 25 M32 37 L41 42" stroke="#7a3410" stroke-width="4" stroke-linecap="round"/><ellipse cx="22" cy="24" rx="6" ry="3" fill="#fff" opacity="0.8" transform="rotate(-30 22 24)"/></svg><b>Rush</b><small></small></button>
+            <button class="menu-tile main" id="tile-mine"><img src="assets/mine/icon_pickaxe.png" alt=""><b>Gem Mine</b><small></small></button>
+            <button class="menu-tile" id="tile-quests"><img src="assets/ui/btn_check.png" alt=""><b>Quests</b><small></small></button>
+            <button class="menu-tile" id="tile-gems"><img src="assets/ui/icon_gem.png" alt=""><b>Gems</b><small></small></button>
+            <div id="menu-toast"></div>
         </div>
     </div>
 

@@ -153,6 +153,7 @@
     function levelUpNow(n, zapsGot) {
         if (n >= FEATURES.star) setStarOpen(true);
         if (n >= FEATURES.undo) setUndoOpen(true);
+        wrap();
         const no = gameNo, since = performance.now();
         zapsSaid += zapsGot;
         clearTimeout(sayLevel);
@@ -410,7 +411,6 @@
         updateMenu();
         if (pending && !menuOpen) showLevelCard();
     }
-    const claimable = () => featureOpen('quests') && (ensureQuests(), Q.list.some(s => questDone(s) && !s.claimed));
 
     // ---------- Gem Rush: 90 seconds, stars for the score ----------
     const RUSH_MS = 90000;
@@ -487,75 +487,110 @@
     const SESSION = `${GAME.id}.session`, MENU_NEXT = `${GAME.id}.menuNext`;
     let menuOpen = false;
     function openedCount() { return THEMES.filter(themeOpen).length + SKINS.filter((sk, i) => skinOpen(i)).length; }
+    // one of the row under Play: its name, and how it stands in two or three words (news: it is ready now, and says so brightly)
     function tile(id, feature, sub, news) {
-        const t = $(id);
-        const locked = feature && !featureOpen(feature);
+        const t = $(id), locked = feature && !featureOpen(feature);
         t.classList.toggle('locked', !!locked);
         t.classList.toggle('has-news', !locked && !!news);
-        t.querySelector('small').textContent = locked ? `Level ${FEATURES[feature]}` : sub;
+        t.querySelector('small').textContent = locked ? `Level ${FEATURES[feature]}` : news || sub;
     }
+    const swatch = t => { const i = document.createElement('i'); i.className = 'swatch'; i.style.background = `linear-gradient(${t.c[0]}, ${t.c[1]})`; return i; };
+    const featureIcon = f => f === 'rush' ? watch() : img(ICON[f] || ICON.star);
+    const openName = o => o.feature ? FEATURE_NAME[o.feature] : o.theme ? `${o.theme.name} colours` : `${o.set.name} gems`;
     function updateMenu() {
-        const n = P.level, lo = xpFor(n), hi = xpFor(n + 1);
+        const n = P.level, lo = xpFor(n), hi = xpFor(n + 1), last = n >= MAX_LEVEL;
         $('menu-level').textContent = n;
         $('menu-rank-name').textContent = titleFor(n);
-        const pct = n >= MAX_LEVEL ? 100 : Math.min(100, (P.xp - lo) / (hi - lo) * 100);
+        const pct = last ? 100 : Math.min(100, (P.xp - lo) / (hi - lo) * 100);
         $('menu-xp-fill').style.width = pct + '%';
-        $('menu-xp-fill').parentNode.classList.toggle('near', pct >= 80 && n < MAX_LEVEL);
-        $('menu-xp-text').textContent = n >= MAX_LEVEL ? 'Max level' : `${fmt(P.xp - lo)} / ${fmt(hi - lo)} XP`;
+        $('menu-xp-fill').parentNode.classList.toggle('near', pct >= 80 && !last);
+        $('menu-xp-text').textContent = last ? 'Max level' : `${count(P.xp - lo)} / ${count(hi - lo)} XP`;
+        // at the end of the bar: what the next level brings
+        const next = last ? null : rewardsFor(n + 1), o = next && next.opens[0];
+        $('menu-next').style.display = next ? '' : 'none';
+        if (next) $('menu-next').replaceChildren(!o ? img(ICON.zap) : o.feature ? featureIcon(o.feature) : o.theme ? swatch(o.theme) : img(MODES[o.set.id].sprites[11]));
         let best = 0, rushBest = 0;
         try { best = parseInt(localStorage.getItem(SET_BEST), 10) || 0; rushBest = parseInt(localStorage.getItem(`${GAME.id}.best.rush`), 10) || 0; } catch (e) {}
+        $('menu-best').style.display = best ? '' : 'none';
         $('menu-best-val').textContent = fmt(best);
-        const daily = doneToday();
-        tile('tile-daily', 'daily', daily ? 'Done today ✓' : goalText(GOAL), !daily);
-        tile('tile-rush', 'rush', rushBest ? `Best ${fmt(rushBest)}` : '90 seconds', false);
-        $('tile-mine').style.display = GAME.mine ? '' : 'none';
-        if (GAME.mine) tile('tile-mine', 'mine', Mine.tileText(), Mine.hasNews());
+        $('menu-play-sub').textContent = score > 0 && !isGameOver ? `Your game: ${fmt(score)}` : '';
+        fillMenuGoal();
         ensureQuests();
-        tile('tile-quests', 'quests', `New in ${timeLeft(periodEnds(Q.period) - Date.now())}`, claimable());
-        tile('tile-gems', null, 'Gems & colours', openedCount() > P.seen);
-        // what opens next (anticipation): a feature or a jar colour, with its level
-        const nextF = Object.entries(FEATURES).filter(([, l]) => l > n).sort((a, c) => a[1] - c[1])[0];
-        const nextT = THEMES.filter(t => t.level > n).sort((a, c) => a.level - c.level)[0];
-        const nextS = SKINS.filter(sk => sk.level > n).sort((a, c) => a.level - c.level)[0];   // (a gem set that opens with a level)
-        const box = $('menu-next');
-        box.innerHTML = '';
-        if (nextS && (!nextF || nextS.level <= nextF[1]) && (!nextT || nextS.level <= nextT.level)) {
-            box.append(img(MODES[nextS.id].sprites[11]), `${nextS.name} gems at Level ${nextS.level}`);
-        } else if (nextF && (!nextT || nextF[1] <= nextT.level)) {
-            box.append(nextF[0] === 'rush' ? watch() : img(ICON[nextF[0]] || ICON.star), `${FEATURE_NAME[nextF[0]]} at Level ${nextF[1]}`);
-        } else if (nextT) {
-            const sw = document.createElement('i');
-            sw.className = 'swatch';
-            sw.style.background = `linear-gradient(${nextT.c[0]}, ${nextT.c[1]})`;
-            box.append(sw, `${nextT.name} colours at Level ${nextT.level}`);
-        }
-        box.style.display = box.childNodes.length ? '' : 'none';
+        const claims = featureOpen('quests') ? Q.list.filter(s => questDone(s) && !s.claimed).length : 0;
+        tile('tile-daily', 'daily', 'Done ✓', doneToday() ? '' : 'Ready');
+        tile('tile-rush', 'rush', rushBest ? fmt(rushBest) : '90 sec');
+        $('tile-mine').style.display = GAME.mine ? '' : 'none';
+        if (GAME.mine) tile('tile-mine', 'mine', Mine.tileText().split(' · ')[0], Mine.hasNews() ? Mine.tileText().split(' · ')[0] : '');
+        tile('tile-quests', 'quests', timeLeft(periodEnds(Q.period) - Date.now()), claims ? `${claims} to claim` : '');
+        tile('tile-gems', null, `${SKINS.filter((sk, i) => skinOpen(i)).length} of ${SKINS.length}`, openedCount() > P.seen ? 'New' : '');
         boostUI();
         if (window.Bonus) Bonus.refresh();   // the Lucky Wheel and the Daily Gift (bonus.js)
     }
-    function floaters() {
-        const box = $('menu-floaters');
-        box.innerHTML = '';
-        const spots = [[6, 12], [78, 8], [86, 30], [3, 40], [88, 47], [8, 91], [78, 93]];   // % positions, clear of the buttons
-        spots.forEach(([x, y], i) => {
-            const g = img(SPRITES[(i * 3 + 1) % SPRITES.length]);
-            const size = 34 + (i % 3) * 21;
-            g.style.cssText = `left:${x}%;top:${y}%;width:${size}px;height:${size}px;--dur:${6 + (i % 4) * 1.618}s;animation-delay:-${i * 1.3}s`;
-            box.append(g);
-        });
+    // the one next thing to do: a reward that waits, or else the goal that the end of a game shows too
+    let menuGoal = null;
+    function fillMenuGoal() {
+        const g = menuGoal = goals().find(g => g.claim) || nearestGoal(), box = $('menu-goal');
+        box.style.display = g ? '' : 'none';
+        if (!g) return;
+        $('menu-goal-icon').replaceChildren(...g.icon());
+        $('menu-goal-text').textContent = g.text;
+        $('menu-goal-left').textContent = g.claim ? 'Claim' : g.need >= 1000 ? `${count(g.need - g.have)} to go` : `${fmt(g.have)}/${fmt(g.need)}`;
+        $('menu-goal-fill').style.width = Math.min(100, g.have / g.need * 100) + '%';
+        box.classList.toggle('done', !!g.claim);
     }
+    // a tap on the level: what comes with the next one, and what opens after that
+    function nextWords() {
+        const n = P.level, r = n >= MAX_LEVEL ? null : rewardsFor(n + 1);
+        if (!r) return 'The highest level there is';
+        const now = [`+${r.zaps} Zap${r.zaps > 1 ? 's' : ''}`, r.stars ? `+${r.stars} Star` : '', ...r.opens.map(openName)].filter(Boolean).join(', ');
+        if (r.opens.length) return `Level ${n + 1}: ${now}`;
+        for (let k = n + 2; k <= MAX_LEVEL; k++) { const o = rewardsFor(k).opens[0]; if (o) return `Level ${n + 1}: ${now}. Level ${k}: ${openName(o)}`; }
+        return `Level ${n + 1}: ${now}`;
+    }
+    // The gems of the set in use: its biggest in a heap behind Play, each with its own little life, and a few that float by, near and far.
+    // (Placed once when the menu opens or the page changes its size; from there on it is CSS that moves them.)
+    function gemsOnMenu() {
+        const heap = $('menu-heap'), sky = $('menu-floaters'), w = heap.clientWidth, h = heap.clientHeight, W = sky.clientWidth, H = sky.clientHeight;
+        const put = (box, tier, x, y, size, css) => {
+            const g = document.createElement('span');
+            g.style.cssText = `left:${Math.round(x - size / 2)}px;top:${Math.round(y - size / 2)}px;width:${Math.round(size)}px;height:${Math.round(size)}px;${css}`;
+            g.append(img(SPRITES[Math.min(SPRITES.length - 1, tier)]));
+            box.append(g);
+        };
+        heap.innerHTML = sky.innerHTML = '';
+        const u = Math.min(h, w * 0.56, 240);   // (how high the heap is)
+        if (u > 54) [[9, -0.62, 0.52, 0.62], [8, 0.62, 0.54, 0.6], [10, -0.34, 0.4, 0.78], [11, 0.3, 0.38, 0.84], [7, -0.96, 0.8, 0.46], [6, 0.95, 0.82, 0.44], [5, -0.02, 0.78, 0.5]].forEach(([tier, x, y, size], i) =>
+            put(heap, tier, w / 2 + x * u, h - u + y * u + 6, size * u, `--dur:${2.4 + i * 0.37}s;--turn:${i % 2 ? 3 : -3}deg;animation-delay:${-i * 0.7}s`));
+        // [level, x, y (% of the page), size, how clear]: the far ones small and pale, the near ones big and half outside (where there is room)
+        [[2, 12, 18, 26, 0.5], [4, 89, 21, 32, 0.55], [1, 24, 36, 22, 0.45], [3, 78, 33, 26, 0.5], ...(H > 700 ? [[6, 0, 28, 84, 0.95], [9, 101, 39, 92, 0.95]] : [])].forEach(([tier, x, y, size, a], i) =>
+            put(sky, tier, x / 100 * Math.min(W, 620) + Math.max(0, W - 620) / 2, y / 100 * H, size, `opacity:${a};--dur:${5 + i * 0.9}s;animation-delay:${-i * 1.3}s`));
+    }
+    const page = document.documentElement;
+    let leaving = 0;
     function openMenu() {
         menuOpen = true;
         Runner.stop(runner);
+        clearTimeout(leaving);
+        const menu = $('menu');
+        menu.classList.remove('out', 'in');
+        menu.style.display = 'flex';
+        page.classList.add('menu-on');
+        void menu.offsetWidth;
+        menu.classList.add('in');
         updateMenu();
-        floaters();
-        $('menu').style.display = 'flex';
-        if (pending) setTimeout(() => { if (menuOpen) showLevelCard(); }, 500);
-        if (window.Bonus) Bonus.onMenuOpen();   // today's gift, if it hasn't been collected
+        wrap();
+        gemsOnMenu();
+        if (pending) setTimeout(() => { if (menuOpen) showLevelCard(); }, 400);
+        openPresents(700);
     }
     function closeMenu() {
         menuOpen = false;
-        $('menu').style.display = 'none';
+        clearTimeout(presenting);
+        const menu = $('menu');
+        menu.classList.remove('in');
+        menu.classList.add('out');
+        page.classList.remove('menu-on');
+        leaving = setTimeout(() => { menu.style.display = 'none'; menu.classList.remove('out'); }, 200);   // (the game is there at once, and takes the finger)
         if (!document.querySelector('.overlay.show')) Runner.run(runner, engine);
     }
     function lockedTap(feature) {
@@ -564,26 +599,77 @@
         return true;
     }
     // the board's message bubble is behind the menu; show menu messages on the menu itself
-    function showToastMenu(text) {
-        let t = $('menu-toast');
-        if (!t) { t = document.createElement('div'); t.id = 'menu-toast'; t.style.cssText = 'position:absolute;left:50%;bottom:13%;transform:translateX(-50%);z-index:2;padding:8px 18px;border-radius:18px;background:rgba(20,12,50,.85);font-weight:800;font-size:14px;white-space:nowrap;opacity:0;transition:opacity .25s'; $('menu').append(t); }
+    function showToastMenu(text, ms = 2200) {
+        const t = $('menu-toast');
         t.textContent = text;
-        t.style.opacity = 1;
+        $('menu').classList.add('says');   // (the goal makes room for it)
         clearTimeout(showToastMenu.timer);
-        showToastMenu.timer = setTimeout(() => { t.style.opacity = 0; }, 2000);
+        showToastMenu.timer = setTimeout(() => $('menu').classList.remove('says'), ms);
     }
+
+    // ---------- presents ----------
+    // What opens with a level is a present that unwraps in the place where it will be from now on: on the menu (the modes, the
+    // gift, the wheel) or beside the jar (Undo, Star). One at a time, each once: P.shown keeps which. For a player from before
+    // there were presents all that is open has been shown.
+    const PLACE = { daily: 'tile-daily', mine: 'tile-mine', gift: 'side-gift', quests: 'tile-quests', wheel: 'side-wheel', rush: 'tile-rush', undo: 'btn-undo', star: 'btn-star' };
+    const SAYS = { daily: 'a new goal every day', mine: 'dig down, stage by stage', gift: 'one is waiting every day', quests: 'small jobs, good rewards', wheel: 'one free spin a day', rush: '90 seconds, no time to think',
+        undo: 'it takes back your last drop', star: 'it lifts a gem one level' };
+    if (!Array.isArray(P.shown)) P.shown = P.tutorial || P.level > 1 ? Object.keys(FEATURES).filter(featureOpen) : [];
+    const byTheJar = f => PLACE[f].startsWith('btn');
+    const presents = jar => Object.keys(FEATURES).filter(f => featureOpen(f) && byTheJar(f) === !!jar && !P.shown.includes(f)).sort((x, y) => FEATURES[x] - FEATURES[y]);
+    let presenting = 0;
+    const wrap = () => { for (const f of Object.keys(PLACE)) $(PLACE[f]).classList.toggle('wrapped', featureOpen(f) && !P.shown.includes(f)); };
+    const covered = () => !!document.querySelector('.overlay.show') || $('mine-map').style.display === 'flex';
+    function unwrapOne(f) {
+        const e = $(PLACE[f]);
+        P.shown.push(f);
+        saveProfile();
+        e.classList.remove('wrapped', 'unwrapped');
+        void e.offsetWidth;
+        e.classList.add('unwrapped');
+        setTimeout(() => e.classList.remove('unwrapped'), 700);
+        (byTheJar(f) ? showToast : showToastMenu)(`${FEATURE_NAME[f].replace(' booster', '')}: ${SAYS[f]}`);
+        Sound.play('claim');
+        Haptics.play('praise', 1);
+    }
+    function openPresents(ms) {      // one after the other, once no panel is up
+        clearTimeout(presenting);
+        if (presents().length) presenting = setTimeout(() => {
+            if (!menuOpen) return;
+            const f = !covered() && presents()[0];
+            if (f) unwrapOne(f);
+            openPresents(f ? 1700 : 500);
+        }, ms);
+    }
+    function wrappedTap(f) {         // a tap on a present opens it at once
+        if (!$(PLACE[f]).classList.contains('wrapped')) return false;
+        unwrapOne(f);
+        openPresents(1700);
+        return true;
+    }
+    // beside the jar: at a drop, when nothing else is being said
+    onGame('drop', () => {
+        if (tut || !quiet() || !presents(true).length) return;
+        loud(2400);
+        unwrapOne(presents(true)[0]);
+    });
+
     function initMenu() {
-        $('menu-play').onclick = () => { Sound.unlock(); Sound.play('tap'); closeMenu(); maybeTutorial(); };
-        $('menu-settings').onclick = () => { Sound.play('tap'); settings.classList.add('show'); };
-        $('tile-daily').onclick = () => { Sound.play('tap'); if (lockedTap('daily')) return; saveGame(); location.href = location.pathname + '?daily'; };
-        $('tile-rush').onclick = () => { Sound.play('tap'); if (lockedTap('rush')) return; saveGame(); location.href = location.pathname + '?rush'; };
-        $('tile-mine').onclick = () => { Sound.unlock(); Sound.play('tap'); if (lockedTap('mine')) return; Mine.openMap(); };
-        $('tile-quests').onclick = () => { Sound.play('tap'); if (lockedTap('quests')) return; renderQuests(); $('quests').classList.add('show'); };
-        $('tile-gems').onclick = () => { Sound.play('tap'); openCollection(true); };
+        const on = (id, f, go) => { $(id).onclick = () => { Sound.unlock(); Sound.play('tap'); if (f && (wrappedTap(f) || lockedTap(f))) return; go(); }; };
+        on('menu-play', '', () => { closeMenu(); maybeTutorial(); });
+        on('menu-settings', '', () => settings.classList.add('show'));
+        on('tile-daily', 'daily', () => { saveGame(); goTo(location.pathname + '?daily'); });
+        on('tile-rush', 'rush', () => { saveGame(); goTo(location.pathname + '?rush'); });
+        on('tile-mine', 'mine', () => Mine.openMap());
+        on('tile-quests', 'quests', () => { renderQuests(); $('quests').classList.add('show'); });
+        on('tile-gems', '', () => openCollection(true));
+        on('menu-goal', '', () => { if (menuGoal && menuGoal.claim) { renderQuests(); $('quests').classList.add('show'); } else if (menuGoal && /^set/.test(menuGoal.id)) openCollection(true); else { closeMenu(); maybeTutorial(); } });
+        document.querySelector('.menu-profile').onclick = () => { Sound.play('tap'); showToastMenu(nextWords(), 3200); };
         $('btn-close-quests').onclick = () => { $('quests').classList.remove('show'); updateMenu(); if (overReady()) fillGoal(true); if (!menuOpen) Runner.run(runner, engine); };
         // the settings panel opened from the menu: keep the game paused behind the menu when it closes
         $('btn-close-settings').addEventListener('click', () => { if (menuOpen) Runner.stop(runner); });
         $('menu-boost').onclick = () => { if (!boostOn()) { Sound.play('tap'); offerBoost(); } };
+        window.addEventListener('resize', () => { if (menuOpen) gemsOnMenu(); });
         setInterval(() => { if (menuOpen) updateMenu(); if ($('quests').classList.contains('show')) $('quests-timer').textContent = `New quests in ${timeLeft(periodEnds(Q.period) - Date.now())}`; }, 30000);
     }
     goHome = () => {
@@ -781,6 +867,7 @@
         $('go-boost').style.display = canBoost() && !otherOffer ? '' : 'none';
         if (window.Bonus) Bonus.onGameOver();
         $('btn-go-home').style.display = '';
+        $('btn-go-home').classList.toggle('has-present', !!GAME.menu && presents().length > 0);
         overLater(() => { if (!document.querySelector('#quests.show, #gift.show, #wheel.show')) showLevelCard(); }, 1900);   // (when the bar has filled; if the next game has begun by then it waits for its end)
     });
     onGame('revive', () => { ['go-next', 'go-stars', 'go-boost', 'go-bonus'].forEach(id => { $(id).style.display = 'none'; }); });
@@ -797,6 +884,7 @@
     if (levelOf(P.xp) > P.level) addXP(0.0001);   // catch up on levels from an older save
     setStarOpen(featureOpen('star'));
     setUndoOpen(featureOpen('undo'));
+    wrap();
     $('btn-go-boost').onclick = () => offerBoost();
     setInterval(boostUI, 1000);
     boostUI();
@@ -830,7 +918,7 @@
     keepGoals();
     // the very first time there is nothing to choose yet: straight into the jar, with the game's name over it until the first touch
     const brandNew = !P.tutorial && P.level === 1 && !P.xp && !bestScore && !score && !jarGems().length;
-    if (showMenu && !brandNew) openMenu();
+    if (showMenu && !brandNew) { openMenu(); window.addEventListener('DOMContentLoaded', () => { if (menuOpen) updateMenu(); }); }   // (again: the missions are in a later file)
     else {
         maybeTutorial();
         if (tut && brandNew) logo.style.display = '';
@@ -838,7 +926,7 @@
 
     // for tests, the console and the Gem Mine (mine.js)
     window.Meta = { P, xpFor, levelOf, addXP, openMenu, renderQuests, get quests() { ensureQuests(); return Q; }, rushStarsFor, THEMES, applyTheme,
-        refreshMenu: () => updateMenu(), featureOpen, FEATURES, ICON, showLevelCard, showToastMenu, timeLeft,
+        refreshMenu: () => { updateMenu(); wrap(); if (menuOpen) openPresents(500); }, unwrap: wrappedTap, featureOpen, FEATURES, ICON, showLevelCard, showToastMenu, timeLeft,
         boostOn, boostLeft, startBoost,
         get tutorialStep() { return tut; }, get loud() { return performance.now() < loudUntil; }, get rushLeft() { return rushLeft; }, set rushLeft(v) { rushLeft = v; }, get menuOpen() { return menuOpen; } };
 })();

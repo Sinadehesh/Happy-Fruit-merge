@@ -100,6 +100,92 @@ async function finger(p, x) {
         await p.context().close();
     });
 
+    // ---- Skip, a page that is loaded again in the middle, and the row that is the same for everyone
+    parts.push(async () => {
+        const p = await visit(browser);
+        const s = await p.evaluate(() => { const r = document.getElementById('tut-skip').getBoundingClientRect(); return { w: r.width, h: r.height, row: [currentTier, nextTier, ...dropRow].slice(0, 12).join('') }; });
+        await p.locator('#tut-skip').click();
+        const after = await p.evaluate(() => ({ step: Meta.tutorialStep, left: ['lesson', 'tut-show', 'tut-skip'].filter(up), row: dropRow.length, done: Meta.P.tutorial, held: holding }));
+        ok('Skip: big enough, and one tap ends the lesson for good', s.w >= 44 && s.h >= 44 && s.row === '000123401234' && after.step === 0 && !after.row && after.done && after.held === null && await wait(p, () => !up('lesson') && !up('tut-show'), 1000), JSON.stringify([s, after]));
+        await p.context().close();
+        const q = await visit(browser);
+        await finger(q, 150); await wait(q, () => gems().some(g => !g.isDropping));
+        await q.evaluate(() => saveGame());
+        await q.go();
+        const r = await q.evaluate(() => ({ step: Meta.tutorialStep, gems: gems().length, row: dropRow.length, xp: Meta.P.xp }));
+        ok('the page loaded again in the middle of the lesson: the game goes on, without it', r.step === 0 && r.gems === 1 && !r.row && !q.errs.length, JSON.stringify(r));
+        await q.context().close();
+    });
+
+    // ---- the line is explained when the pile first comes near it, once, and only to a player who had the lesson
+    parts.push(async () => {
+        const out = [];
+        for (const line of [true, undefined]) {
+            const p = await visit(browser, { storage: { profile: { tutorial: true, level: 2, xp: 5000, seen: 9, ...(line ? { line } : {}) } } });
+            out.push(await p.evaluate(async () => {
+                Meta.openMenu(); document.getElementById('menu-play').click();
+                const said = [], drop = () => { document.getElementById('toast').textContent = ''; dropFruit(); return /line/.test(document.getElementById('toast').textContent); };
+                said.push(drop());
+                for (let i = 0; i < 6; i++) { const g = spawnItem(60, 600 - i * 74, 3 + i % 2, false); g.isDropping = false; }
+                said.push(drop(), drop());
+                return said.join();
+            }));
+            await p.context().close();
+        }
+        ok('the line is explained when the pile first comes near it, once; a player from before is not told', out[0] === 'false,true,false' && out[1] === 'false,false,false', out.join(' | '));
+    });
+
+    // ---- a player who comes back: one tap from playing, whatever waits; and the way from the menu to the jar is short
+    for (const size of [null, SMALL]) parts.push(async () => {
+        const name = size ? 'back on a small phone' : 'back again';
+        const p = await visit(browser, { size, storage: { profile: { tutorial: true, level: 12, xp: 400000, seen: 0 }, best: '18470', skin: 'rocks' } });
+        await p.waitForTimeout(1500);   // (long enough for anything that would open by itself)
+        const s = await p.evaluate(() => {
+            const shown = [...document.querySelectorAll('#menu button')].filter(b => b.offsetParent && getComputedStyle(b).visibility !== 'hidden'), box = e => e.getBoundingClientRect(), play = box(document.getElementById('menu-play'));
+            const inside = shown.every(b => { const r = box(b); return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1; });
+            const over = []; shown.forEach((a, i) => shown.slice(i + 1).forEach(b => { const A = box(a), B = box(b); if (Math.min(A.right, B.right) - Math.max(A.left, B.left) > 9 && Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top) > 9) over.push(a.id + ' over ' + b.id); }));   // (Play breathes, by some 6 px)
+            return { menu: up('menu'), panels: document.querySelectorAll('.overlay.show').length, over, inside, small: shown.filter(b => box(b).width < 44 || box(b).height < 44).map(b => b.id), play: play.width / innerWidth, goal: text('menu-goal-text'), presents: document.querySelectorAll('.wrapped').length, shown: Meta.P.shown.length, app: getComputedStyle(document.getElementById('app')).visibility, gift: text('side-gift-sub'), cut: [...document.querySelectorAll('.menu-tile small, .menu-side small')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent) };
+        });
+        ok(`${name}: the menu, no panel in front of it, everything in its place and big enough for a finger`, s.menu && !s.panels && s.inside && !s.over.length && !s.small.length && s.play > 0.5 && !s.cut.length, JSON.stringify(s));
+        ok(`${name}: one next thing to do; what was open before the update is no news; the gift calls from its place`, s.goal.length > 3 && !s.presents && s.shown === 8 && s.gift === 'Day 1' && s.app === 'hidden');
+        const play = await p.locator('#menu-play').boundingBox(), t = Date.now();
+        await p.touchscreen.tap(play.x + play.width / 2, play.y + play.height / 2);
+        await p.waitForTimeout(60);
+        await finger(p, 200);
+        const dropped = await wait(p, () => gems().length === 1 && !Meta.menuOpen, 1500);
+        const took = Date.now() - t;
+        ok(`${name}: one tap, and the first gem falls; the menu is gone in 0.3 s`, dropped && await wait(p, () => document.getElementById('menu').style.display === 'none' && +getComputedStyle(document.getElementById('app')).opacity > 0.99, 600) && !p.errs.length, `${took} ms from Play to the drop ${p.errs.join('|')}`);
+        await p.context().close();
+    });
+
+    // ---- what the first levels open: presents, one at a time, in their places, each once
+    parts.push(async () => {
+        const p = await visit(browser, { storage: { profile: { tutorial: true, level: 1, xp: 0, seen: 9, shown: [] }, best: '900' } });
+        const order = await p.evaluate(async () => {
+            const seen = [], sleep = ms => new Promise(r => setTimeout(r, ms));
+            document.getElementById('menu-play').click();
+            Meta.addXP(Meta.xpFor(3) + 10);
+            emitGame('gameOver', 'full', 100);
+            const home = document.getElementById('btn-go-home').classList.contains('has-present');
+            document.getElementById('levelup').classList.remove('show');
+            newGame(); Meta.openMenu();
+            const first = [...document.querySelectorAll('#menu .wrapped')].map(e => e.id);
+            for (let i = 0; i < 130 && Meta.P.shown.length < 5; i++) { await sleep(100); document.getElementById('levelup').classList.remove('show'); const w = [...document.querySelectorAll('#menu .wrapped')].map(e => e.id).join(); if (seen[seen.length - 1] !== w) seen.push(w); }
+            return { home, first, steps: seen.map(s => s ? s.split(',').length : 0), shown: Meta.P.shown, kept: JSON.parse(localStorage.getItem('gemJar.profile')).shown.length };
+        });
+        ok('levels 2 and 3 in the first game: Home shows a present, and five open one after the other', order.home && order.first.length === 5 && order.steps.join() === '5,4,3,2,1,0' && order.kept === 5, JSON.stringify(order));
+        const again = await p.evaluate(() => { document.getElementById('menu-play').click(); Meta.openMenu(); return document.querySelectorAll('#menu .wrapped').length; });
+        const jar = await p.evaluate(async () => {   // Undo at level 5, beside the jar
+            document.getElementById('menu-play').click();
+            Meta.addXP(Meta.xpFor(5) - Meta.P.xp + 10);
+            const u = document.getElementById('btn-undo'), before = u.classList.contains('wrapped');
+            for (let i = 0; i < 14 && !Meta.P.shown.includes('undo'); i++) { await new Promise(r => setTimeout(r, 700)); dropFruit(); }   // (first the level's own words, and the missions' card)
+            return { before, after: u.classList.contains('wrapped'), says: document.getElementById('toast').textContent, shown: Meta.P.shown.includes('undo') };
+        });
+        ok('they open once; the Undo booster is a present beside the jar', !again && jar.before && !jar.after && /Undo/.test(jar.says) && jar.shown && !p.errs.length, JSON.stringify(jar) + p.errs.join('|'));
+        await p.context().close();
+    });
+
     await Promise.all(parts.map(f => f()));
     await browser.close();
     process.exit(ok.done() ? 1 : 0);
