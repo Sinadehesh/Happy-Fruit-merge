@@ -1079,14 +1079,17 @@ const Worlds = (() => {
     const root = document.documentElement, el = (tag, cls) => { const e = document.createElement(tag); e.className = cls; e.setAttribute('aria-hidden', 'true'); return e; };
     const page = el('div', ''), still = el('canvas', 'w-still'), glow = el('canvas', 'w-glow'), gold = el('canvas', 'w-gold'), life = el('canvas', 'w-life'), dim = el('i', 'w-dim');
     page.id = 'world';
-    page.append(still, glow, gold, life);
+    // the rays of a Fever: one small picture that turns slowly, behind the jar and in it (to turn a picture costs a phone next to nothing)
+    const rays = [el('canvas', 'w-rays'), el('canvas', 'w-rays')], within = el('div', 'jar-rays');
+    within.append(rays[1]);
+    page.append(still, glow, gold, rays[0], life);
     const waves = [0, 1, 2, 3].map(() => { const e = el('i', 'w-wave'); page.append(e); return e; });
     page.append(dim);
     document.body.prepend(page);
     // the jar: what is seen through it and the back of its glass (under the gems), and the front of its glass (over them)
     const back = el('canvas', 'jar-back'), warm = el('canvas', 'jar-warm'), shade = el('i', 'jar-shade'), front = el('canvas', 'jar-front'), sheen = el('i', 'jar-sheen');
     const amber = el('canvas', 'jar-amber'), gilt = el('canvas', 'jar-gilt');   // (Fever: gold inside the jar, and its glass)
-    board.prepend(back, warm, amber, shade);
+    board.prepend(back, warm, amber, within, shade);
     board.append(front, gilt, sheen);
 
     const calmer = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -1148,13 +1151,12 @@ const Worlds = (() => {
         g.imageSmoothingEnabled = !scene.coarse;
         g.drawImage(still, 0, 0, w, h);
         g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45; g.drawImage(glow, 0, 0, w, h); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-        p.wash(p.lin(0, 0, 0, h, [0, '#9a5708'], [0.45, '#eea11c'], [1, '#a8600c']), 'color', 0.94);
-        p.wash(p.lin(0, 0, 0, h, [0, '#c98a2e'], [0.5, '#ffca62'], [1, '#b9742a']), 'soft-light', 0.5);
-        // the light behind the jar: rays that go out from it, and a glow that follows its glass
+        p.wash(p.lin(0, 0, 0, h, [0, '#d07c0c'], [0.45, '#ffb420'], [1, '#d8800e']), 'color', 0.96);
+        p.wash(p.lin(0, 0, 0, h, [0, '#e8a53a'], [0.5, '#ffd87a'], [1, '#e09238']), 'soft-light', 0.7);
+        p.wash(p.lin(0, 0, 0, h, [0, '#8e4800'], [0.4, '#d47c08'], [1, '#a65800']), 'screen', 0.85);
+        // the light behind the jar: a glow that follows its glass, and the rays that turn round its middle
         const cy = bowl ? bowl.y : jar.y + jar.h * 0.52, far = Math.hypot(w, h) * 0.75;
         p.soft(6, q => {
-            q.g.fillStyle = q.rad(mid, cy, far, [0, 'rgba(255, 214, 110, 0.5)'], [0.5, 'rgba(255, 196, 76, 0.2)'], [1, 'rgba(255, 180, 60, 0)']);
-            for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + p.rnd(-0.08, 0.08), b = p.rnd(0.05, 0.12); q.g.beginPath(); q.g.moveTo(mid, cy); q.g.lineTo(mid + Math.cos(a - b) * far, cy + Math.sin(a - b) * far); q.g.lineTo(mid + Math.cos(a + b) * far, cy + Math.sin(a + b) * far); q.g.fill(); }
             q.light(mid, cy, Math.max(jar.w * 0.95, h * 0.5), '#ffbe45', 0.55);
         }, 1, 'screen');
         p.soft(7, q => {
@@ -1162,7 +1164,22 @@ const Worlds = (() => {
             if (bowl) q.g.arc(bowl.x, bowl.y, bowl.r + wall, 0, TAU); else { const l = jar.x - wall, r = jar.x + jar.w + wall, t = FLOAT ? jar.y - foot : jar.y, b = FLOAT ? jar.y + jar.h : jar.y + jar.h + foot; q.g.rect(l, t, r - l, b - t); }
             q.g.stroke();
         }, bowl ? 0.55 : 0.85, 'screen');
-        p.calm('#241002', 0.56, 0.66);
+        p.calm('#5a2a00', 0.46, 0.52);
+        paintRays(mid, cy, far);
+    }
+
+    function paintRays(x, y, far) {
+        const { jar, bowl } = view, n = 512, c = rays[0], g = size(c, n, n, 1), rnd = dice(5), q = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+        [[0, 0], [0.08, 0.2], [0.3, 0.17], [0.65, 0.07], [1, 0]].forEach(([k, a]) => q.addColorStop(k, `rgba(255, 232, 150, ${a})`));
+        g.fillStyle = q;
+        for (let i = 0; i < 12; i++) {   // (each of three, one on the other, so that its edges are soft)
+            const a = (i + 0.5 * rnd()) / 12 * TAU, b = 0.07 + 0.07 * rnd();
+            for (const k of [1, 0.72, 0.42]) { g.beginPath(); g.moveTo(n / 2, n / 2); g.lineTo(n / 2 + Math.cos(a - b * k) * n, n / 2 + Math.sin(a - b * k) * n); g.lineTo(n / 2 + Math.cos(a + b * k) * n, n / 2 + Math.sin(a + b * k) * n); g.fill(); }
+        }
+        size(rays[1], n, n, 1).drawImage(c, 0, 0);
+        const at = (e, dx, dy) => Object.assign(e.style, { left: `${x - dx - far}px`, top: `${y - dy - far}px`, width: `${2 * far}px`, height: `${2 * far}px` });
+        at(rays[0], 0, 0); at(rays[1], jar.x, jar.y);
+        within.style.display = bowl ? 'none' : '';
     }
 
     // ---------- the jar ----------
@@ -1267,7 +1284,7 @@ const Worlds = (() => {
             const c = sheet(inside.width, inside.height), q = c.getContext('2d'), W2 = c.width, H2 = c.height, a = box(amber, 1);
             q.drawImage(inside, 0, 0);
             q.globalCompositeOperation = 'color'; q.fillStyle = '#c67f16'; q.fillRect(0, 0, W2, H2);
-            q.globalCompositeOperation = 'source-over'; q.fillStyle = lin(q, 0, 0, 0, H2, [0, 'rgba(60, 30, 4, 0.62)'], [0.6, 'rgba(84, 44, 6, 0.6)'], [1, 'rgba(120, 66, 10, 0.6)']); q.fillRect(0, 0, W2, H2);
+            q.globalCompositeOperation = 'source-over'; q.fillStyle = lin(q, 0, 0, 0, H2, [0, 'rgba(148, 74, 0, 0.78)'], [0.55, 'rgba(190, 104, 2, 0.78)'], [1, 'rgba(236, 148, 16, 0.8)']); q.fillRect(0, 0, W2, H2);
             const up = q.createRadialGradient(W2 / 2, H2 * 1.06, 0, W2 / 2, H2 * 1.06, H2 * 0.75); [[0, 0.5], [0.4, 0.22], [1, 0]].forEach(([k, v]) => up.addColorStop(k, `rgba(255, 190, 70, ${v})`)); q.fillStyle = up; q.fillRect(0, 0, W2, H2);
             for (const side of [0, W2]) { q.fillStyle = lin(q, side, 0, side ? W2 * 0.84 : W2 * 0.16, 0, [0, 'rgba(255, 206, 96, 0.5)'], [0.25, 'rgba(255, 190, 70, 0.18)'], [1, 'rgba(255, 190, 70, 0)']); q.fillRect(0, 0, W2, H2); }
             a.save(); hold(a); a.clip(); a.globalAlpha = 0.94; a.drawImage(c, -pad, -pad, w + 2 * pad, h + 2 * pad); a.restore();
@@ -1288,7 +1305,7 @@ const Worlds = (() => {
     // alive: how lively the place is now, 0 to 1 (a combo raises it, it fades); beat: the light of the last merges;
     // fear: how near the end is (danger); lights: 1 while a game is on, 0 once it is over; shine: a level-up or a new best;
     // rich: how golden everything is (Fever)
-    let alive = 0, beat = 0, fear = 0, fearGoal = 0, lights = 1, lightsGoal = 1, shine = 0, rich = 0, bested = isNewBest, level = 0;
+    let alive = 0, beat = 0, fear = 0, fearGoal = 0, lights = 1, lightsGoal = 1, shine = 0, rich = 0, bested = isNewBest, level = 0, rayed = false;
     const set = (e, o) => { if (e.shown === undefined || Math.abs(e.shown - o) > 0.004) { e.shown = o; e.style.opacity = o.toFixed(3); } };
     const sparks = Array.from({ length: 14 }, (_, i) => ({ x: Math.random(), y: Math.random(), s: 3 + 7 * Math.random(), v: 0.05 + 0.08 * Math.random(), a: 7 * Math.random(), star: i % 3 === 0 }));
     const spark = [dot('#ffd666', 0.3), glint('#fff0b4')];
@@ -1313,7 +1330,8 @@ const Worlds = (() => {
         set(glow, clamp((0.34 + 0.4 * e + (still ? 0 : beat * 0.4) + breath) * lights * (1 - 0.55 * fear)));
         set(warm, clamp((0.12 + 0.6 * e + (still ? 0 : beat * 0.45)) * lights * (1 - 0.7 * fear) * (1 - rich)));
         const gleam = still ? 0.94 : 0.93 + 0.07 * Math.sin(now / 420);
-        set(gold, rich * gleam); set(amber, rich); set(gilt, rich * gleam);
+        set(gold, rich * gleam); set(amber, rich); set(gilt, rich * gleam); set(rays[0], rich); set(within, rich);
+        if (rich > 0 !== rayed) root.classList.toggle('in-gold', rayed = rich > 0);
         set(dim, clamp(0.55 * fear + 0.62 * (1 - lights))); set(shade, clamp(0.4 * fear + 0.5 * (1 - lights)));
         if (still) return;
         t += dt;

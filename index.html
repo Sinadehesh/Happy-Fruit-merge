@@ -831,6 +831,15 @@
         #world.coarse canvas { image-rendering: pixelated; }
         #world .w-glow { opacity: 0.4; will-change: opacity; }
         #world .w-gold { opacity: 0; will-change: opacity; }   /* (Fever: the same place in gold) */
+        /* (its rays: shown and turning only while there is gold) */
+        .w-rays { display: none; will-change: transform; }
+        #world > .w-rays { inset: auto; opacity: 0; }
+        .jar-rays { position: absolute; inset: 0; z-index: -1; overflow: hidden; opacity: 0; pointer-events: none; border-radius: 0 0 9px 9px; }
+        .jar-rays > .w-rays { position: absolute; max-width: none; }
+        #board.float .jar-rays { border-radius: 9px 9px 0 0; }
+        .in-gold .w-rays { display: block; animation: rays 40s linear infinite; }
+        @keyframes rays { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) { .in-gold .w-rays { animation: none; } }
         #world .w-wave { position: absolute; left: -200px; top: -200px; width: 400px; height: 400px; border-radius: 50%; opacity: 0; will-change: transform, opacity; }
         #world .w-dim { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at 50% 45%, rgba(40, 0, 8, 0.72), rgba(16, 0, 6, 0.95)); will-change: opacity; }
         /* the jar is glass round the board (it reaches a little outside of it), in place of a box with a grid */
