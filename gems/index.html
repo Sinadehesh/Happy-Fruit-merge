@@ -53,11 +53,15 @@
         .best.new-best svg { animation: crown-bounce 0.6s ease; }
         #btn-settings { background: none; border: none; padding: 0; cursor: pointer; width: 42px; height: 42px; }
         #btn-settings svg { width: 100%; height: 100%; }
+        /* the score stays in the middle, whatever stands at its sides (each side: at most 92px on a phone 360px wide) */
+        #score-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin: 6px 0 14px; }
+        #row-left { justify-self: start; }
+        #row-right { justify-self: end; }
+        #score-val.long { font-size: 48px; }   /* six figures: smaller, so that the sides keep their room (hud.js) */
         #score-val {
             font-size: 62px;
             font-weight: 800;
             line-height: 1;
-            margin: 6px 0 14px;
             text-shadow: 0 3px 0 rgba(0, 0, 0, 0.15);
             transition: transform 0.08s;
         }
@@ -772,7 +776,9 @@
             .best { font-size: 22px; }
             .best svg { width: 32px; height: 26px; }
             #btn-settings { width: 34px; height: 34px; }
-            #score-val { font-size: 44px; margin: 2px 0 8px; }
+            #score-row { margin: 2px 0 8px; }
+            #score-val { font-size: 44px; }
+            #score-val.long { font-size: 36px; }
             .game-board { width: min(100%, 450px, calc((100vh - 176px) * 450 / 640)); }
             .tray { min-height: 60px; }
             #next-img, #next-mate { width: 52px; height: 52px; }
@@ -809,39 +815,102 @@
         /* ----- end HUD: combo meter, danger, crown (hud.js) ----- */
 
         /* ===== MISSIONS: the three small goals of a game (missions.js) ===== */
-        /* three tokens at the right of the score: a picture, a ring that fills, a number; and a short line under them */
-        #missions-row { position: relative; width: 100%; height: 0; z-index: 20; }
-        #missions { position: absolute; right: -8px; top: 19px; display: flex; gap: 4px; margin: 0; padding: 0; border: none; background: none; cursor: pointer; color: white; font-family: 'Poppins', sans-serif; -webkit-tap-highlight-color: transparent; }
-        #missions::before { content: ''; position: absolute; inset: -9px -8px -11px; }   /* (easier to tap) */
-        .mi { position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%; background: #24134f; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35); }
+        /* three tokens at the right of the score: a picture, a ring that fills, a number. They stand like a little pile,
+           one on two, so that a score of five figures keeps its room; on a short screen, where the score is small, in a row */
+        #missions { --mi: 31px; position: relative; display: block; width: calc(var(--mi) * 2 + 4px); height: calc(var(--mi) * 1.87 + 3px); margin: 0; padding: 0; border: none; background: none; cursor: pointer; color: white; font-family: 'Poppins', sans-serif; -webkit-tap-highlight-color: transparent; }
+        #missions::before { content: ''; position: absolute; inset: -8px -12px -8px -4px; }   /* (easier to tap) */
+        .mi { position: relative; display: block; flex: none; width: var(--mi, 31px); height: var(--mi, 31px); border-radius: 50%; background: #24134f; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35); font-style: normal; }
+        #missions > .mi { position: absolute; }
+        #missions > .mi:nth-child(1) { left: calc(50% - var(--mi) / 2); top: 0; }
+        #missions > .mi:nth-child(2) { left: 0; bottom: 0; }
+        #missions > .mi:nth-child(3) { right: 0; bottom: 0; }
         .mi-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
         .mi-ring circle { fill: none; stroke: rgba(255, 255, 255, 0.3); stroke-width: 4.2; }
-        .mi-ring .now { stroke: #ffc83d; stroke-linecap: round; stroke-dasharray: 0 100; opacity: 0; transition: stroke-dasharray 0.35s ease-out, stroke 0.2s; }
+        .mi-ring .now { stroke: #ffc83d; stroke-linecap: round; stroke-dasharray: 0 100; opacity: 0; transition: stroke-dasharray 0.35s ease-out; }
         .mi-face { position: absolute; inset: 17%; display: grid; place-items: center; font-style: normal; }
         .mi-face img { width: 100%; height: 100%; object-fit: contain; }
-        .mi-face b { font-weight: 800; font-size: 13px; line-height: 1; letter-spacing: -0.5px; color: #ffd25e; }
-        .mi-face b.long { font-size: 11px; }
-        .mi-tag { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 0 5px; border-radius: 7px; background: white; color: #3b1d7a; font-weight: 800; font-size: 9.5px; line-height: 13px; white-space: nowrap; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+        .mi-face b { font-weight: 800; font-size: 14px; line-height: 1; letter-spacing: -0.5px; color: #ffd25e; }
+        .mi-face b.long { font-size: 11.5px; }
+        .mi-tag { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); min-width: 4px; padding: 0 5px; border-radius: 7px; background: white; color: #3b1d7a; font-weight: 800; font-size: 10px; line-height: 13px; text-align: center; white-space: nowrap; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+        #missions > .mi:nth-child(1) .mi-tag { left: 74%; bottom: 1px; transform: none; }
         .mi-tag:empty { display: none; }
         .mi-tick { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
-        .mi.mi-done { background: #43b02a; }
-        .mi.mi-done .mi-ring circle { stroke: #b9f27c; }
-        .mi.mi-done .mi-ring .now { opacity: 0 !important; }
-        .mi.mi-done .mi-face, .mi.mi-done .mi-tag { display: none; }
-        .mi.mi-done .mi-tick { opacity: 1; }
-        .mi.mi-pop { animation: mi-pop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1); }
-        @keyframes mi-pop { 0% { transform: scale(1); } 30% { transform: scale(1.55) rotate(-10deg); } 60% { transform: scale(0.92) rotate(4deg); } 100% { transform: none; } }
+        .mi-done.mi, .mi-done > .mi { background: #43b02a; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35), inset 0 0 0 2.5px #b9f27c; }
+        .mi-done .mi-ring, .mi-done .mi-face, .mi-done .mi-tag { display: none; }
+        .mi-done .mi-tick { opacity: 1; }
+        #missions > .mi-out { opacity: 0; }
+        #missions > .mi-pop { z-index: 1; animation: mi-pop 0.6s cubic-bezier(0.3, 1.4, 0.5, 1); }
+        #missions > .mi-in { animation: mi-in 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
+        #missions > .mi-hop { animation: mi-hop 0.45s ease-out calc(var(--i) * 110ms); }
+        #missions > .mi-merge { animation: mi-merge 0.42s cubic-bezier(0.6, -0.3, 0.7, 0.6) forwards; --x: 0px; --y: calc(var(--mi) * 0.55); }
+        #missions > .mi-merge:nth-child(2) { --x: calc(var(--mi) * 0.56); --y: calc(var(--mi) * -0.32); }
+        #missions > .mi-merge:nth-child(3) { --x: calc(var(--mi) * -0.56); --y: calc(var(--mi) * -0.32); }
+        @keyframes mi-pop { 0% { transform: scale(1); } 30% { transform: scale(1.7) rotate(-12deg); } 62% { transform: scale(0.9) rotate(5deg); } 100% { transform: none; } }
+        @keyframes mi-in { 0% { transform: translateX(46px) scale(0.5); opacity: 0; } 100% { transform: none; opacity: 1; } }
+        @keyframes mi-hop { 0%, 100% { transform: none; } 45% { transform: translateY(-9px) scale(1.12); } }
+        @keyframes mi-merge { 100% { transform: translate(var(--x), var(--y)) rotate(200deg) scale(0.7); } }
+        /* the short line under them */
         #mission-say {
-            position: absolute; right: -8px; top: 58px; display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 11px 0 5px; border-radius: 12px; pointer-events: none;
-            background: #24134f; color: white; font-weight: 800; font-size: 13px; line-height: 1; white-space: nowrap; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+            position: absolute; right: -4px; top: calc(100% + 1px); display: flex; align-items: center; gap: 4px; height: 23px; padding: 0 11px 0 5px; border-radius: 12px; pointer-events: none; z-index: 2;
+            background: #24134f; color: white; font-weight: 800; font-size: 13px; line-height: 1; white-space: nowrap; box-shadow: 0 2px 7px rgba(0, 0, 0, 0.4);
             opacity: 0; transform: translateY(-8px) scale(0.85); transform-origin: 100% 0; transition: opacity 0.2s, transform 0.2s;
         }
-        #mission-say.show { opacity: 1; transform: none; transition: opacity 0.12s, transform 0.3s cubic-bezier(0.3, 1.7, 0.5, 1); }
+        #mission-say.new { padding-left: 11px; }
         #mission-say.good { background: #3da526; }
-        #mission-say.gold { background: linear-gradient(#ffe07a, #f7b21f); color: #5a3000; }
-        #mission-say img, #mission-say .mi-tick { position: static; width: 18px; height: 18px; opacity: 1; object-fit: contain; }
-        @media (max-height: 620px) { #missions { top: 7px; } #mission-say { top: 44px; height: 22px; font-size: 12px; } }
-        @media (max-width: 385px) { .mi { width: 28px; height: 28px; } }
+        #mission-say.mi-on { opacity: 1; transform: none; transition: opacity 0.12s, transform 0.3s cubic-bezier(0.3, 1.7, 0.5, 1); }
+        #mission-say .mi-tick { position: static; width: 18px; height: 18px; opacity: 1; }
+        /* what all three are worth, and the five steps to a Zap */
+        #mission-prize { position: absolute; right: 0; top: 50%; z-index: 3; box-sizing: border-box; min-width: 72px; padding: 5px 8px 6px; border-radius: 14px; border: 2px solid #fff3c4; background: linear-gradient(#ffe07a, #f7b21f); color: #5a3000; font-weight: 800; line-height: 1; text-align: center; pointer-events: none; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); opacity: 0; transform: translateY(-50%) scale(0.3); transition: opacity 0.2s, transform 0.2s; }
+        #mission-prize.mi-on { opacity: 1; transform: translateY(-50%); transition: opacity 0.1s, transform 0.4s cubic-bezier(0.3, 2, 0.5, 1); }
+        #mission-prize b { font-size: 18px; letter-spacing: -0.5px; }
+        #mission-prize span { margin-left: 2px; font-size: 10px; }
+        .mi-steps { display: flex; align-items: center; justify-content: center; gap: 3px; margin-top: 4px; font-style: normal; }
+        .mi-steps i { width: 8px; height: 8px; border-radius: 50%; background: rgba(90, 48, 0, 0.28); }
+        .mi-steps i.on { background: #3da526; }
+        .mi-steps i:last-child { width: 15px; height: 15px; display: grid; place-items: center; }
+        .mi-steps i img { width: 13px; height: 13px; object-fit: contain; }
+        .mi-fly { position: fixed; left: 0; top: 0; z-index: 140; pointer-events: none; will-change: transform; --mi: 100%; }
+        .mi-fly > img { width: 100%; height: 100%; object-fit: contain; }
+        /* at the start of a game: the three in words */
+        #mission-card { position: absolute; left: 50%; top: 47%; z-index: 13; width: max-content; max-width: 92%; box-sizing: border-box; padding: 9px 18px 12px 12px; border-radius: 22px; background: rgba(30, 15, 72, 0.88); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 0 0 2px rgba(255, 210, 94, 0.55); color: white; pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, -50%) scale(0.9); transition: opacity 0.22s, transform 0.22s, visibility 0s 0.22s; }
+        #mission-card.mi-on { opacity: 1; visibility: visible; transform: translate(-50%, -50%); transition: opacity 0.2s, transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+        #mission-card > b { display: block; margin: 0 -6px 5px 0; text-align: center; font-weight: 800; font-size: 14px; color: #ffd25e; }
+        #mission-card p { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; font-weight: 800; font-size: 16px; line-height: 1.15; }
+        #mission-card.mi-on p { animation: mi-row 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) calc(var(--i) * 90ms + 80ms) backwards; }
+        @keyframes mi-row { 0% { transform: translateX(-26px); opacity: 0; } }
+        #mission-card .mi { --mi: 34px; background: #432a86; }
+        .water #mission-card { top: 42%; }
+        /* on a tap: the three in words, how far they are, and what they are worth */
+        .mi-row { display: flex; align-items: center; gap: 10px; margin: 0 0 9px; padding: 9px 10px; border-radius: 14px; background: rgba(107, 61, 30, 0.1); text-align: left; font-size: 14px; }
+        .mi-row > .mi { --mi: 42px; }
+        .mi-row > div { flex: 1; min-width: 0; }
+        .mi-row b { display: block; font-weight: 800; line-height: 1.2; }
+        .mi-row .mi-face b { font-size: 17px; }
+        .mi-row small { display: block; font-size: 11px; font-weight: 600; color: #8a5a35; }
+        .mi-row .xp-bar { margin-top: 5px; background: rgba(107, 61, 30, 0.2); }
+        .mi-row em { flex: none; min-width: 32px; font-style: normal; font-weight: 800; font-size: 13px; line-height: 1.15; text-align: right; }
+        .mi-row.mi-done .xp-bar i { background: #6cbf3a; }
+        .mi-worth { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 5px; margin-top: 14px; font-weight: 800; font-size: 16px; }
+        .mi-worth > img { width: 24px; height: 24px; object-fit: contain; }
+        .mi-worth .mi-steps { flex-basis: 100%; gap: 7px; margin-top: 8px; }
+        .mi-worth .mi-steps i { width: 14px; height: 14px; background: rgba(107, 61, 30, 0.25); }
+        .mi-worth .mi-steps i.on { background: #6cbf3a; }
+        .mi-worth .mi-steps i:last-child { width: 28px; height: 28px; }
+        .mi-worth .mi-steps i img { width: 24px; height: 24px; }
+        @media (max-width: 385px) { #missions { --mi: 28px; } }
+        @media (max-height: 620px) {
+            #missions { --mi: 28px; display: flex; gap: 4px; width: auto; height: var(--mi); }
+            #missions > .mi:nth-child(n) { position: relative; inset: auto; }
+            #missions > .mi:nth-child(1) .mi-tag { left: 50%; bottom: -6px; transform: translateX(-50%); }
+            #missions > .mi-merge:nth-child(1) { --x: calc(var(--mi) + 4px); --y: 0px; }
+            #missions > .mi-merge:nth-child(2) { --x: 0px; --y: 0px; }
+            #missions > .mi-merge:nth-child(3) { --x: calc(var(--mi) * -1 - 4px); --y: 0px; }
+            #mission-say { top: calc(100% + 3px); height: 21px; font-size: 12px; }
+            #mission-card p { font-size: 14.5px; margin-top: 5px; }
+            #mission-card .mi { --mi: 30px; }
+        }
+        @media (max-width: 340px) and (max-height: 620px) { #missions { --mi: 22px; gap: 2px; } }
+        @media (prefers-reduced-motion: reduce) { #missions > .mi, #mission-card.mi-on p { animation: none; } #mission-say, #mission-prize, #mission-card { transition: opacity 0.2s; } }
         /* ----- end MISSIONS ----- */
 
         /* ===== AFTER A GAME: the finale, the panel, starting again (game.js, meta.js) ===== */
@@ -899,7 +968,12 @@
             </button>
         </div>
 
-        <div id="score-val">0</div>
+        <!-- the big score, between the combo's gauge (hud.js) and the missions (missions.js) -->
+        <div id="score-row">
+            <div id="row-left"></div>
+            <div id="score-val">0</div>
+            <div id="row-right"></div>
+        </div>
 
         <div id="board" class="game-board">
             <div id="toast"></div>

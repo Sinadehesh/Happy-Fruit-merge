@@ -74,6 +74,8 @@ const Haptics = (() => {
         praise(level) { buzz([30, 40, 30, 40, 40 + GAME.strength(level) * 15], 3); },
         maxMerge() { buzz([60, 40, 60, 40, 140], 4); },
         newBest() { buzz([25, 50, 25, 50, 80], 3); },
+        mission() { buzz([16, 40, 30], 2); },              // one of the three missions is done
+        missionSet() { buzz([24, 45, 24, 45, 24, 45, 90], 3); },   // all three
         gameOver() { buzz([120, 80, 250], 5); },
         tap() { buzz(8, 1); },
         // Gem Mine: a crate cracking (one knock) or breaking (a crunchy triple)
