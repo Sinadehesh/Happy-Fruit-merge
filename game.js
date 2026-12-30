@@ -3844,10 +3844,16 @@ function showToast(text) {
     toastEl.textContent = text;
     toastEl.style.setProperty('--toast-time', `${secs.toFixed(1)}s`);
     toastEl.classList.remove('show');
-    void toastEl.offsetWidth;   // restart the animation
+    // a text of two lines leaves its box as wide as the jar: made as narrow as its longer line (this also restarts the animation)
+    toastEl.style.width = '';
+    const lines = document.createRange();
+    lines.selectNodeContents(toastEl);
+    const spare = toastEl.offsetWidth - lines.getBoundingClientRect().width;
+    if (spare > 40) toastEl.style.width = `${Math.ceil(toastEl.offsetWidth - spare + 2 * parseFloat(getComputedStyle(toastEl).paddingLeft)) + 2}px`;
+    void toastEl.offsetWidth;
     toastEl.classList.add('show');
 }
-function hideToast() { toastUntil = 0; toastEl.classList.remove('show'); toastEl.style.removeProperty('--toast-time'); }   // (what it says is no longer true)
+function hideToast() { toastUntil = 0; toastEl.classList.remove('show'); toastEl.style.removeProperty('--toast-time'); toastEl.style.width = ''; }   // (what it says is no longer true)
 
 // the unlock link was used: show the Collection with every set open (or say they're closed again)
 if (UNLOCK_LINK && SKINS.length > 1) window.addEventListener('load', () => setTimeout(() => {
