@@ -456,6 +456,7 @@
         .tray.three { padding-left: 62px; box-sizing: border-box; }
         .tray.three .booster { width: 58px; height: 58px; }
         .tray.three #btn-undo { left: 62px; }
+        #board.twins ~ .tray.three :is(#next-img, #next-mate) { max-width: 56px; max-height: 56px; }   /* (two gems come next: they, NEXT and three boosters side by side) */
         @media (max-width: 380px) {
             .tray.three { padding-left: 54px; gap: 8px; }
             .tray.three .booster { width: 52px; height: 52px; }
