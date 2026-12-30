@@ -8,6 +8,9 @@
 // To be sure that no variable of game.js is only right by luck, all of them are spoilt before the new game starts.
 // A variable that differs is one that newGame, or a file's own onGame('restart'), forgets. If it belongs to the player
 // or to the page and not to one game, it goes into KEEP below.
+// What only decorates (sparks, the worlds, the hand) throws dice too, more of them on a slow page than on a quick one. So
+// the drops have dice of their own here, and before every step of the physics the others are thrown anew: only what the
+// game itself draws counts.
 const { chromium, devices } = require('playwright');
 const { BASE, checker } = require('./lib.js');
 const fs = require('fs'), path = require('path'), ROOT = path.resolve(__dirname, '../..');
@@ -16,7 +19,10 @@ const ok = checker(), only = process.argv[2] || '';
 const KEEP = {
     game: ['gameNo', 'overTimers', 'clockAt'],   // which game of the page it is, the timers of the last panel (all called off), when the last frame came
     fx: ['last', 'sea', 'trailCanvas', 'trailCtx'], meta: ['last'],   // (last: when the last frame came; sea: its ripples carry the time they began)
-    haptics: ['busyUntil', 'busyPriority'], sound: ['ac', 'sfxBus'],   // (the sound is unlocked by the first tap)
+    haptics: ['busyUntil', 'busyPriority'], sound: ['ac', 'sfxBus', 'mixBus', 'desk', 'hurry'],   // (the sound is unlocked by the first tap)
+    // the scenery stays from game to game: how long it has been moving, its golden picture (painted a moment after the page has come), timers;
+    // and its light, which comes up again softly after the end of a game (where it goes to is compared: lightsGoal, fearGoal)
+    worlds: ['t', 'last', 'nth', 'again', 'golden', 'gildSoon', 'goldJar', 'lights', 'fear'],
     page: ['lvl-num']   // (the level on the menu's chip, which these modes do not show)
 };
 // ...and those of game.js that are the player's: right after a restart too, but not to be spoilt
@@ -24,9 +30,16 @@ const PLAYERS = ['bestScore', 'zaps', 'stars', 'undos', 'swirlFound', 'bombUrl']
 
 // ---------- the page with a clock and dice of its own, so that two games can be the same to the last bit ----------
 function clockAndDice() {
-    let seed = 1;
-    Math.random = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    window.dice = n => { seed = n >>> 0; };
+    const pair = () => {
+        let seed = 1;
+        const roll = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+        roll.from = n => { seed = n >>> 0; };
+        return roll;
+    };
+    Math.random = pair(); window.dropRoll = pair();   // (dropRoll: the game's dropRandom, see doctored)
+    window.dice = n => { Math.random.from(n); dropRoll.from(n); };
+    // the browser's own mouse lies in the corner of the page and may be reported at any time: it is not a player's
+    ['pointermove', 'pointerover', 'mousemove'].forEach(k => window.addEventListener(k, e => { if (e.isTrusted) e.stopImmediatePropagation(); }, true));
     // time only goes on in tick(): one frame each, with the timers that are due
     let now = 1200, id = 1, frames = [];
     const timers = new Map(), day = Date.now();
@@ -88,14 +101,20 @@ function namesOf(src, indent) {
 }
 const FILES = fs.readdirSync(ROOT).filter(f => f.endsWith('.js'));
 const NAMES = {};
-function doctored(f) {   // the file as the page gets it: with a way to look inside, and the dice thrown anew where the first gems are drawn
-    let src = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    const name = f.replace('.js', '');
-    if (name === 'game') { NAMES.game = namesOf(src, 0); return src.replace(/^let currentTier = /m, 'dice(77); $&'); }
-    const m = src.match(/^(const \w+ = )?\(\(\) => \{$/m);
-    if (!m) return src;
-    NAMES[name] = namesOf(src, 4);
-    return src.replace(m[0], `${m[0]} window.peek.${name} = n => eval(n);`);
+function doctored(f) {   // the file as the page gets it: with a way to look inside each of its parts, and the dice thrown anew where the first gems are drawn
+    const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    if (f === 'game.js') {
+        NAMES.game = namesOf(src, 0);
+        const own = src.replace(/^(const dropRandom = .*: )Math\.random;/m, '$1dropRoll;').replace(/^let currentTier = /m, 'dice(77); $&');
+        if (!/: dropRoll;/.test(own) || !/dice\(77\)/.test(own)) throw new Error('game.js draws its gems in another way now: change doctored() here');
+        return own;
+    }
+    // a file may have several parts: FX and Hand and the others of fx.js; a part without a name has the file's
+    return src.replace(/^(?:const (\w+) = )?\(\(\) => \{$/gm, (line, name, at) => {
+        const part = (name || f.replace('.js', '')).toLowerCase();
+        NAMES[part] = namesOf(src.slice(at, src.indexOf('\n})();', at)), 4);
+        return `${line} window.peek.${part} = n => eval(n);`;
+    });
 }
 const SOURCES = Object.fromEntries(FILES.map(f => [f, doctored(f)]));
 
@@ -103,6 +122,9 @@ const SOURCES = Object.fromEntries(FILES.map(f => [f, doctored(f)]));
 function helpers([NAMES, hands]) {
     blind();
     window.gems = () => Composite.allBodies(engine.world).filter(b => b.tier !== undefined);
+    const update = Engine.update;
+    let step = 0;
+    Engine.update = (...a) => { Math.random.from(++step); return update(...a); };
     window.spoil = () => {
         for (const n of NAMES.game) {
             if (hands.includes(n) || (n === 'fever' && !FEVER) || (n === 'rainbowTold' && !RAINBOW)) continue;   // (these two are not in every mode)
@@ -128,12 +150,12 @@ function helpers([NAMES, hands]) {
     };
     // the same drops every time
     window.same = n => {
-        dice(4242);
+        dice(4242); step = 0;
         let rainbows = 0;
         for (let i = 0; i < n && !isGameOver; i++) {
             if (i === 8 && FEVER) startFever();
             if (rainbow.now) rainbows++;
-            dropX = clampX(40 + (i * 131 + 57) % 370, currentTier); tick(3); dropFruit(); tick(34);
+            dropX = clampX(40 + (i * 131 + 57) % 370, currentTier); tick(3); Math.random.from(9000 + i); dropFruit(); tick(34);
         }
         const g = gems().map(b => `${b.tier}@${b.position.x.toFixed(6)},${b.position.y.toFixed(6)}`);
         return { score, gems: g.length, rainbows, state: JSON.stringify([score, combo, currentTier, nextTier, rainbow, rainbows, feverLeft(), g]) };
@@ -233,7 +255,12 @@ async function check(browser, name, skin, query = '', path = '/gems/') {
     }, DROPS);
     const keep = new Set(Object.entries(KEEP).flatMap(([f, l]) => l.map(n => `${f}.${n}`)));
     const differ = (x, y) => [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(k => !keep.has(k) && x[k] !== y[k])
-        .map(k => `${k}: ${String(x[k]).slice(0, 90)} | in the page: ${String(y[k]).slice(0, 90)}`);
+        .map(k => {   // (a long one from where it differs)
+            const p = String(x[k]), q = String(y[k]);
+            let i = 0; while (i < p.length && p[i] === q[i]) i++;
+            i = Math.max(0, p.length > 90 || q.length > 90 ? i - 30 : 0);
+            return `${k}: ${i ? '...' : ''}${p.slice(i, i + 90)} | in the page: ${i ? '...' : ''}${q.slice(i, i + 90)}`;
+        });
     const d1 = differ(a.after, b.after), d2 = differ(a.end, b.end);
     ok(`${name}: all of the game is as after a page load (${Object.keys(a.after).length} things)`, d1.length === 0, d1.slice(0, 12).join('\n       '));
     ok(`${name}: the same drops give the same score and gems`, a.played.state === b.played.state && a.played.gems > 2, `${a.played.score} points, ${a.played.gems} gems, ${a.played.rainbows} Rainbow | in the page: ${b.played.score}, ${b.played.gems}, ${b.played.rainbows}`);

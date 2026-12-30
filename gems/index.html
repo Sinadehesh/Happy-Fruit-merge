@@ -849,6 +849,20 @@
         @keyframes jar-sheen { 0% { opacity: 1; transform: translateX(-100%); } 100% { opacity: 1; transform: translateX(100%); } }
         :root[data-world] #board.water::after { border-radius: 0 0 9px 9px; }
         :root[data-world] #board.swirl::before { background: none; box-shadow: none; }   /* (a round jar: a glass bowl; the game goes on drawing its ring and seats) */
+        /* the colours of each place, for the page, the labels and the icons, as long as no jar colour is chosen */
+        :root[data-world="rocks"]:not([data-theme]) { --bg-top: #8a5230; --bg-bottom: #2a1516; --board: #2c1512; --grid: #241010; --board-edge: #ffcf8e; --gear: #ffe9c8; }
+        :root[data-world="crystal"]:not([data-theme]) { --bg-top: #2f86b8; --bg-bottom: #0a2750; --board: #0d2a52; --grid: #0a2246; --board-edge: #a9e8ff; --gear: #e2f8ff; }
+        :root[data-world="ocean"]:not([data-theme]) { --bg-top: #1682aa; --bg-bottom: #04284c; --board: #07325a; --grid: #052a4c; --board-edge: #8fe6ff; --gear: #dcfaff; }
+        :root[data-world="royal"]:not([data-theme]) { --bg-top: #5a1c46; --bg-bottom: #1a0815; --board: #2a0f2a; --grid: #220b22; --board-edge: #f3c56a; --gear: #ffecc4; }
+        :root[data-world="cosmic"]:not([data-theme]) { --bg-top: #2a1a66; --bg-bottom: #080518; --board: #0d0a2a; --grid: #0a0722; --board-edge: #b49cff; --gear: #e8e2ff; }
+        :root[data-world="volcano"]:not([data-theme]) { --bg-top: #6a1c12; --bg-bottom: #12070a; --board: #220c0c; --grid: #1b0909; --board-edge: #ff9a5c; --gear: #ffe0c8; }
+        :root[data-world="pixel"]:not([data-theme]) { --bg-top: #3a237a; --bg-bottom: #1b1238; --board: #1a1040; --grid: #150c34; --board-edge: #ffb0dc; --gear: #f8e8ff; }
+        :root[data-world="odd"]:not([data-theme]) { --bg-top: #9a2f60; --bg-bottom: #4a1a40; --board: #3a1238; --grid: #300e2e; --board-edge: #ffbf98; --gear: #ffeadb; }
+        :root[data-world="cyber"]:not([data-theme]) { --bg-top: #0b3a62; --bg-bottom: #030a1a; --board: #061a34; --grid: #04142a; --board-edge: #5fdcf6; --gear: #d2f8ff; }
+        :root[data-world="neon"]:not([data-theme]) { --bg-top: #4a1458; --bg-bottom: #0c0418; --board: #180826; --grid: #12061e; --board-edge: #ff8ad4; --gear: #ffe2f6; }
+        :root[data-world="pets"]:not([data-theme]) { --bg-top: #3f8078; --bg-bottom: #123a26; --board: #1c3a1c; --grid: #163016; --board-edge: #ffe29a; --gear: #fff6da; }
+        :root[data-world="atoms"]:not([data-theme]) { --bg-top: #0d5a4a; --bg-bottom: #03130f; --board: #062a22; --grid: #05221c; --board-edge: #8dffd0; --gear: #dcfff0; }
+        :root[data-world="mine"]:not([data-theme]) { --bg-top: #39405e; --bg-bottom: #0a0c18; --board: #161a2c; --grid: #111526; --board-edge: #ffc98a; --gear: #ffecd4; }
         /* ----- end WORLDS: the scene of each set, the glass jar (worlds.js) ----- */
 
         /* ===== HUD: combo meter, danger, crown (hud.js) ===== */

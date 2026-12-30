@@ -163,7 +163,7 @@ const Hud = (() => {
         if (score !== seen) { crown(score < seen); if (goal) stars(score < seen); seen = score; }
     }
     function fresh() {   // a new game, or one that was saved: nothing is announced
-        alarm = alarmShown = beat = 0; near = -1; relief = -600;
+        alarm = alarmShown = beat = tick = steps = 0; near = -1; relief = -600;
         danger.classList.remove('on', 'saved');
         danger.style.setProperty('--k', 0);
         Object.assign(shown, { combo: -1, miss: -1, fill: -1, left: -1, fever: null, worth: null });
