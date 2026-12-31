@@ -749,7 +749,7 @@
     function initMenu() {
         const on = (id, f, go) => { $(id).onclick = () => { if (f && (wrappedTap(f) || lockedTap(f))) return; go(); }; };
         on('menu-play', '', () => { closeMenu(); maybeTutorial(); });
-        on('menu-settings', '', () => settings.classList.add('show'));
+        on('menu-settings', '', showSettings);
         on('tile-daily', 'daily', () => { saveGame(); goTo(location.pathname + '?daily'); });
         on('tile-rush', 'rush', () => { saveGame(); goTo(location.pathname + '?rush'); });
         on('tile-mine', 'mine', () => Mine.openMap());

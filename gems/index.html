@@ -323,6 +323,8 @@
             padding: 34px 26px 30px;
             border-style: solid;
             border-image: url('assets/ui/panel_wood.webp') 64 fill / 46px stretch;
+            /* paper and wood behind it: with 2.5, 2.625 or 2.75 pixels to one of the page's (many phones) the picture's nine pieces do not quite meet */
+            background: linear-gradient(#f9e8ce 0 0) center / calc(100% - 58px) calc(100% - 58px) no-repeat border-box, linear-gradient(#753a14 0 0) center / calc(100% - 20px) calc(100% - 20px) no-repeat border-box;
             color: #6b3d1e;
             text-align: center;
         }
@@ -370,7 +372,7 @@
         .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; justify-items: center; }
         .modes .wide { grid-column: 1 / -1; }   /* an odd last button sits in the middle */
         #car-styles { display: none; justify-content: center; gap: 6px; margin-top: 10px; }
-        #song-name { margin-top: 6px; font-size: 11px; font-weight: 600; color: #8a5a35; line-height: 1.3; }
+        #song-name { margin-top: 6px; font-size: 11px; font-weight: 600; color: #8a5a35; line-height: 1.3; text-wrap: balance; }
         .panel .row { margin-top: 14px; display: flex; justify-content: center; gap: 8px; }
         #go-score { font-size: 56px; font-weight: 800; color: #3a5299; line-height: 1.1; }
         #go-best { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 20px; font-weight: 800; color: #d58f00; }
@@ -427,10 +429,11 @@
         .quest-head .diff { margin-left: auto; font-size: 10px; letter-spacing: 1px; color: #8a5a35; }
         .quest .xp-bar { margin: 6px 0; background: rgba(107, 61, 30, 0.2); }
         .quest-foot { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: #6b3d1e; }
-        .quest-foot .reward { display: flex; align-items: center; gap: 2px; }
+        .quest-foot .reward { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
         .quest-foot .reward img { width: 22px; height: 22px; object-fit: contain; }
         .quest-foot .pill { margin-left: auto; width: 96px; font-size: 13px; }
         .quest-foot .pill + .pill { margin-left: 4px; }
+        @media (max-width: 380px) { .quest-foot { gap: 5px; font-size: 12px; } .quest-foot .reward img { width: 18px; height: 18px; } }
 
         /* level up: above the game-over panel it follows */
 
@@ -1711,12 +1714,12 @@
     <script src="sound.js?v=e910d900"></script>
     <script src="haptics.js?v=85d2bbbb"></script>
     <script src="mine.js?v=441d0dae"></script>
-    <script src="game.js?v=585aab4a"></script>
-    <script src="meta.js?v=1da95059"></script>
+    <script src="game.js?v=00dd294c"></script>
+    <script src="meta.js?v=d15053fe"></script>
     <script src="bonus.js?v=b0bd2b4b"></script>
     <script src="worlds.js?v=0fd1531a"></script>
     <script src="hud.js?v=50d82b21"></script>
     <script src="book.js?v=bff9f00f"></script>
-    <script src="missions.js?v=5c0a0f87"></script>
+    <script src="missions.js?v=b0d4bedb"></script>
 </body>
 </html>

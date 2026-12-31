@@ -192,7 +192,7 @@ const Missions = window.Missions = (() => {
         let d = null;
         try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
         const whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
-        const good = m => m && Object.hasOwn(KINDS, m.k) && whole(m.n, KINDS[m.k].most) && m.n > 0 && whole(m.have, m.n + 1e7) && (m.k !== 'make' || whole(m.t, TIERS.length - 1));
+        const good = m => m && Object.prototype.hasOwnProperty.call(KINDS, m.k) && whole(m.n, KINDS[m.k].most) && m.n > 0 && whole(m.have, m.n + 1e7) && (m.k !== 'make' || whole(m.t, TIERS.length - 1));
         d = d && typeof d === 'object' && d.v === 1 ? d : {};
         sets = whole(d.sets, 1e6) ? d.sets : 0;
         // a player who comes with a level (one who played before there were missions) starts further up the ladder: at

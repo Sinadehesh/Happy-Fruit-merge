@@ -123,14 +123,14 @@ const took = p => p.evaluate(() => Math.round(when('panel') - when('gameOver')))
         await p.context().close();
     })());
 
-    // 5. Gem Mine: a stage cleared and a stage lost
+    // 5. Gem Mine: a stage cleared and a stage lost (at once: a look at the jar of 420 ms, where a finale takes 1190. The rest is for a busy machine)
     parts.push((async () => {
         const p = await game(browser, 'rocks', { query: '?mine=3', app: true });
         const was = await p.evaluate(() => jar());
         await end(p, 'drops');
         await panel(p); await p.waitForTimeout(300);
         const ms = await took(p), r = await p.evaluate(() => { const offer = shown('btn-more-drops'); document.getElementById('btn-more-drops').click(); return { offer, jar: jar(), over: isGameOver }; });
-        ok('Gem Mine: out of drops comes at once, and +5 drops goes on with the same jar', ms <= 700 && r.offer && r.jar === was && !r.over, `${ms} ms`);
+        ok('Gem Mine: out of drops comes at once, and +5 drops goes on with the same jar', ms <= 900 && r.offer && r.jar === was && !r.over, `${ms} ms`);
         await p.evaluate(() => { log.length = 0; });
         await end(p, 'win');
         await panel(p); await p.waitForTimeout(1300);

@@ -3304,14 +3304,13 @@ sizeBtn.href = location.pathname + (GAME.mode ? (REVERSE ? '' : '?size=reverse')
 
 // Settings panel (gear)
 const settings = document.getElementById('settings');
-document.getElementById('btn-settings').addEventListener('click', () => {
-    if (ending) return;
-    const home = !!(window.Meta && Meta.menuOpen);   // (over the menu: that is home already, and with no game going on there is nothing to start again)
+function showSettings() {
+    const home = !!(window.Meta && Meta.menuOpen);   // (over the menu, from its own gear: that is home already, and with no game going on there is nothing to start again)
     if (GAME.menu) document.getElementById('btn-home').style.display = home ? 'none' : '';
     document.getElementById('btn-new-game').style.display = home && !score ? 'none' : '';
     settings.classList.add('show');
-    Runner.stop(runner);
-});   // (not in the finale: the panel after the game would come over it)
+}
+document.getElementById('btn-settings').addEventListener('click', () => { if (ending) return; showSettings(); Runner.stop(runner); });   // (not in the finale: the panel after the game would come over it)
 document.getElementById('btn-close-settings').addEventListener('click', () => { settings.classList.remove('show'); Runner.run(runner, engine); });
 settings.addEventListener('click', (e) => { if (e.target === settings) document.getElementById('btn-close-settings').click(); });
 document.getElementById('btn-new-game').addEventListener('click', () => { settings.classList.remove('show'); playAgain(); });
