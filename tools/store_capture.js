@@ -1,124 +1,137 @@
-// Captures real Gem Jar screens for the Google Play screenshots (tools/make_store_screens.py composes them).
-// Serve the repo first (python3 -m http.server 8765 in its root), then: node tools/store_capture.js <out dir> [scene ...]
-const { chromium, devices } = require('playwright');
-const BASE = 'http://localhost:8765/gems/';
-const OUT = process.argv[2];
-const ONLY = process.argv.slice(3);
-const VIEW = { width: 412, height: 860 };
-const ALL_STARS = JSON.stringify({ stars: Array(20).fill(3), seen: 21 });
+// Real Gem Jar screens for the Google Play pictures (tools/make_store_screens.py puts them together).
+//   node tools/store_capture.js <out dir> [scene ...]        (it serves the game by itself; about a minute for all)
+// play_<set>    the bot of tools/ads/record.js plays the set on a virtual clock until the scene's moment comes, so every
+//               gem, combo and point in the picture was really played
+// fever, mine   the same, for Fever and for a stage of the Gem Mine
+// bg_<set>      the set's world alone, for behind the phone (bg_mine: the mine)
+// book, gift, map, menu    what a player sees after a few days
+const { chromium, BASE } = require('./tests/lib.js'), { init, startBot } = require('./ads/record.js'), fs = require('fs');
+const OUT = process.argv[2], ONLY = process.argv.slice(3), TRY = process.env.TRY;   // TRY=<seed>,<seed>: other games of the same scenes, each at a few points in time, to choose from
+const PHONE = { viewport: { width: 412, height: 880 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, SMALL = { ...PHONE, deviceScaleFactor: 1.25 };   // (small: only for the picture with all the worlds)
+const SHARP = { ...PHONE, deviceScaleFactor: 2.7 };
+const BIG = ['play_rocks', 'play_neon', 'play_pets', 'fever', 'mine'];
+const xpFor = n => n <= 1 ? 0 : Math.round(250000 * Math.pow((n - 1) / 9, 1.84) / 100) * 100;   // (as in meta.js)
+const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const LEVEL = 12;
+const PLAYER = {
+    profile: { tutorial: true, level: LEVEL, xp: Math.round(xpFor(LEVEL) + 0.62 * (xpFor(LEVEL + 1) - xpFor(LEVEL))), seen: 99, shown: ['daily', 'mine', 'gift', 'quests', 'rush', 'wheel', 'gems'] },
+    mine: { stars: [3, 3, 2, 3, 3, 3, 2, 3, 1], seen: 10 }, gift: { last: day(-1), day: 2, streak: 2 }, best: '48210', zaps: '3', stars: '2', undos: '2',
+};
+['wind', 'erupt', 'twins', 'call', 'wave', 'rubber', 'blocks', 'wires', 'beat', 'seats', 'heat', 'glitch', 'lava', 'clash', 'rainbow', 'fever'].forEach(k => { PLAYER['told.' + k] = '9'; });
 
-async function page(b, store, session = true) {
-  const ctx = await b.newContext({ ...devices['Pixel 7'], viewport: VIEW });
-  await ctx.addInitScript(([store, session]) => {
-    try {
-      if (!sessionStorage.getItem('_init')) {
-        localStorage.clear();
-        for (const [k, v] of Object.entries(store)) localStorage.setItem(k, v);
-        if (session) sessionStorage.setItem('gemJar.session', '1');
-        sessionStorage.setItem('_init', '1');
-      }
-    } catch (e) {}
-  }, [store, session]);
-  const p = await ctx.newPage();
-  p.on('pageerror', e => console.log('PAGE', e.message));
-  return p;
+// the moments: [set, seed, from when on (s), what to wait for, how long after it (s), the page's query]. j: gems in the jar, the highest level, how
+// many kinds; the combo; Fever, and whether it has just begun; a crate broken in the last second
+// (Gem Mine); a gem let go on the beat just now (Neon Nights)
+const MOMENTS = {
+    play_rocks: ['rocks', 2, 40, 'j.top >= 9 && j.n >= 11 && j.combo >= 3', 0.35],
+    play_crystal: ['crystal', 1, 25, 'j.top >= 7 && j.n >= 11 && j.combo >= 4 && !j.fever', 0.35],
+    play_ocean: ['ocean', 1, 30, 'j.top >= 8 && j.n >= 12 && j.combo >= 4 && !j.fever', 0.35],
+    play_royal: ['royal', 1, 15, 'j.top >= 7 && j.n >= 14 && j.combo >= 6 && !j.fever', 0.35],
+    play_cosmic: ['cosmic', 2, 30, 'j.top >= 8 && j.n >= 14 && j.combo >= 4 && !j.fever', 0.35],
+    play_volcano: ['volcano', 2, 30, 'j.top >= 8 && j.n >= 9 && j.combo >= 5 && !j.fever', 0.35],
+    play_pixel: ['pixel', 4, 30, 'j.top >= 7 && j.n >= 11 && j.combo >= 3 && !j.fever', 0.35],
+    play_odd: ['odd', 1, 30, 'j.top >= 7 && j.n >= 12 && j.combo >= 4 && !j.fever', 0.35],
+    play_cyber: ['cyber', 1, 30, 'j.top >= 7 && j.n >= 12 && j.combo >= 4 && !j.fever', 0.35],
+    play_neon: ['neon', 5, 30, 'j.tuned && j.top >= 8 && j.n >= 13 && j.combo >= 3 && !j.fever', 0.35],
+    play_pets: ['pets', 2, 30, 'j.top >= 8 && j.kinds >= 6 && j.n >= 10 && j.combo >= 4 && !j.fever', 0.35],
+    play_atoms: ['atoms', 3, 15, 'j.top >= 5 && j.n >= 6 && j.combo >= 3 && !j.fever', 0.35],
+    fever: ['royal', 10, 15, 'j.lit && j.n >= 16', 0.5],
+    mine: ['crystal', 2, 8, 'j.broke && j.combo >= 9 && j.n >= 6', 0.35, '?mine=14'],
+};
+
+async function open(b, { phone = PHONE, store = {}, first = null, url = '/gems/' } = {}) {
+    const c = await b.newContext(phone);
+    if (first) await c.addInitScript(...first);
+    await c.addInitScript(s => { if (!sessionStorage.getItem('_shot')) { sessionStorage.setItem('_shot', '1'); for (const k in s) localStorage.setItem('gemJar.' + k, typeof s[k] === 'string' ? s[k] : JSON.stringify(s[k])); } }, { ...PLAYER, ...store });
+    const p = await c.newPage();
+    p.on('pageerror', e => console.log('PAGE', e.message));
+    await p.goto(BASE + url, { waitUntil: 'load' });
+    return p;
 }
-const xpFor = n => n <= 1 ? 0 : Math.round(250000 * Math.pow((n - 1) / 9, 1.84) / 100) * 100;
-const profile = (level) => JSON.stringify({ tutorial: true, xp: Math.round((xpFor(level) + 0.62 * (xpFor(level + 1) - xpFor(level))) / 100) * 100, level, seen: 99, sound: false });
+const shot = async (p, name) => { await p.screenshot({ path: `${OUT}/${name}.jpg`, type: 'jpeg', quality: 92 }); };
+const real = ms => new Promise(r => setTimeout(r, ms));
 
-// a settled pile of gems (no two same-size gems touching), then a few merges with a combo going
-async function pile(p, layout, merges, comboStart) {
-  await p.evaluate(({ layout }) => {
-    for (const [x, y, t] of layout) { const a = spawnItem(x, y, t, false); a.isDropping = false; }
-  }, { layout });
-  await p.waitForTimeout(2500);
-  await p.evaluate(({ merges, comboStart }) => {
-    combo = comboStart;
-    for (const [x, y, t] of merges) {
-      const a = spawnItem(x - TIERS[t] * 0.9, y, t, false); a.isDropping = false;
-      const c = spawnItem(x + TIERS[t] * 0.9, y, t, false); c.isDropping = false;
+async function play(b, name, seed, waits) {
+    const [set, , from, test, , query = ''] = MOMENTS[name];
+    const p = await open(b, { phone: BIG.includes(name) ? PHONE : SMALL, first: [init, [seed, set, 5, false]], store: { skin: set, unlock: { opened: 10, made: [], all: true }, ['best.set.' + set]: '48210', mine: { stars: Array(20).fill(3), seen: 21 } }, url: '/gems/' + query });
+    await real(900);
+    await p.evaluate(() => { for (let i = 0; i < 90; i++) __advance(1000 / 60); const m = document.getElementById('menu-play'); if (m && m.offsetParent) m.click(); for (let i = 0; i < 30; i++) __advance(1000 / 60); });
+    await p.evaluate(startBot, null);
+    const at = await p.evaluate(([from, test]) => {
+        document.getElementById('touch').style.display = 'none';
+        const good = new Function('j', 'return ' + test); let lit = 0, broke = -99, tuned = -99, now = 0;
+        const says = FX.onBeat; FX.onBeat = (x, y, text, ...more) => { if (text === 'ON BEAT!') tuned = now; return says(x, y, text, ...more); };
+        onGame('crate', () => { broke = now; });
+        for (let i = 1; i < 200 * 60 && !isGameOver; i++) {
+            now = i / 60; __advance(1000 / 60);
+            const was = lit; lit = fever > 0;
+            if (i < from * 60) continue;
+            const gems = Composite.allBodies(engine.world).filter(q => q.tier !== undefined && !q.isDropping);
+            const j = { n: gems.length, top: Math.max(0, ...gems.map(q => q.tier + 1)), kinds: new Set(gems.map(q => q.tier)).size, combo, fever: lit, lit: lit && !was, broke: now - broke < 1, tuned: now === tuned };
+            if (good(j)) return { t: +(i / 60).toFixed(2), ...j, score };
+        }
+        return null;
+    }, [from, test]);
+    if (!at) console.log(`${name} (seed ${seed}): the moment never came`);
+    let done = 0;
+    for (const w of at ? waits : []) {
+        await p.evaluate(n => { for (let i = 0; i < n; i++) __advance(1000 / 60); }, Math.round((w - done) * 60)); done = w;
+        await shot(p, waits.length > 1 ? `${name}_${seed}_${waits.indexOf(w)}` : name);
     }
-  }, { merges, comboStart });
+    if (at) console.log(name, seed, JSON.stringify(at));
+    await p.context().close();
 }
 
-const PILE = [[118, 520, 8], [340, 540, 7], [215, 380, 6], [380, 400, 5], [70, 360, 4], [300, 300, 3], [150, 280, 2], [400, 280, 1], [250, 230, 0]];
+// the open panel without anything behind it
+async function panelAlone(p, name) {
+    const clip = await p.evaluate(() => {
+        const panel = [...document.querySelectorAll('.overlay.show .panel')].pop(), over = panel.closest('.overlay');
+        for (let e = over; e !== document.documentElement; e = e.parentElement) for (const q of e.parentElement.children) if (q !== e && q.tagName !== 'HEAD') { q.style.setProperty('visibility', 'hidden', 'important'); q.style.setProperty('opacity', '0', 'important'); }
+        for (let e = over; e; e = e.parentElement) { e.style.setProperty('background', 'none', 'important'); e.style.setProperty('backdrop-filter', 'none', 'important'); }
+        const r = panel.getBoundingClientRect(), x = panel.querySelector('.btn-close').getBoundingClientRect(), left = Math.max(0, Math.min(r.left, x.left) - 6), top = Math.max(0, Math.min(r.top, x.top) - 6);
+        return { x: left, y: top, width: Math.min(innerWidth, Math.max(r.right, x.right) + 6) - left, height: r.bottom + 6 - top };
+    });
+    await p.waitForTimeout(300);
+    await p.screenshot({ path: `${OUT}/${name}.png`, omitBackground: true, clip }); await p.context().close();
+}
 
 const scenes = {
-  async play_rocks(b) { await play(b, 'rocks', 'play_rocks'); },
-  async play_pets(b) { await play(b, 'pets', 'play_pets'); },
-  async play_neon(b) { await play(b, 'neon', 'play_neon'); },
-  async play_crystal(b) { await play(b, 'crystal', 'play_crystal'); },
-  async play_pixel(b) { await play(b, 'pixel', 'play_pixel'); },
-  async play_cyber(b) { await play(b, 'cyber', 'play_cyber'); },
-  async collection(b) {
-    const p = await page(b, { 'gemJar.profile': profile(9), 'gemJar.unlock': JSON.stringify({ opened: 3, made: [0, 0, 0, 0, 0, 0, 0, 31, 9] }),
-      'gemJar.mine': JSON.stringify({ stars: [3, 3, 3, 2, 3, 3, 2, 3], seen: 9 }) });
-    await p.goto(BASE); await p.waitForTimeout(1500);
-    await p.tap('#btn-settings'); await p.waitForTimeout(300); await p.tap('#btn-gems'); await p.waitForTimeout(700);
-    await p.screenshot({ path: `${OUT}/collection.png` });
-    await p.evaluate(() => { document.querySelector('#collection .scroll').scrollTop = 520; }); await p.waitForTimeout(300);
-    await p.screenshot({ path: `${OUT}/collection2.png` });
-    await p.context().close();
-  },
-  async map(b) {
-    const p = await page(b, { 'gemJar.profile': profile(9), 'gemJar.mine': JSON.stringify({ stars: [3, 3, 2, 3, 3, 3, 2, 3, 1], seen: 10 }) });
-    await p.evaluate(() => 0).catch(() => {});
-    await p.goto(BASE); await p.waitForTimeout(800);
-    await p.evaluate(() => { sessionStorage.setItem('gemJar.menuNext', '1'); sessionStorage.setItem('gemJar.mapNext', '1'); });
-    await p.goto(BASE); await p.waitForTimeout(1800);
-    await p.screenshot({ path: `${OUT}/map.png` });
-    await p.context().close();
-  },
-  async stage(b) {
-    const p = await page(b, { 'gemJar.profile': profile(9), 'gemJar.mine': ALL_STARS, 'gemJar.unlock': JSON.stringify({ opened: 5, made: [] }), 'gemJar.skin': 'crystal' });
-    await p.goto(BASE + '?mine=16'); await p.waitForTimeout(1500);
-    await p.evaluate(() => { document.querySelectorAll('.toast, #stage-tip').forEach(e => e.remove()); });
-    await p.evaluate(() => { for (const [x, y, t] of [[200, 560, 4], [270, 600, 2], [140, 600, 3], [330, 560, 1]]) { const a = spawnItem(x, y, t, false); a.isDropping = false; } });
-    await p.waitForTimeout(2200);
-    await p.screenshot({ path: `${OUT}/stage.png` });
-    await p.context().close();
-  },
-  async menu(b) {
-    const p = await page(b, { 'gemJar.profile': profile(9), 'gemJar.mine': JSON.stringify({ stars: [3, 3, 2, 3, 3, 3, 2, 3, 1], seen: 10 }), 'gemJar.unlock': JSON.stringify({ opened: 3, made: [] }), 'gemJar.best.rocks': '24310', 'gemJar.best': '24310' }, false);
-    await p.goto(BASE); await p.waitForTimeout(2000);
-    await p.screenshot({ path: `${OUT}/menu.png` });
-    await p.context().close();
-  },
-  // the Daily Gift on its third day in a row, over the menu
-  async gift(b) {
-    const d = new Date(); d.setDate(d.getDate() - 1);
-    const yesterday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const p = await page(b, { 'gemJar.profile': profile(9), 'gemJar.mine': JSON.stringify({ stars: [3, 3, 2, 3, 3, 3, 2, 3, 1], seen: 10 }), 'gemJar.unlock': JSON.stringify({ opened: 3, made: [] }),
-      'gemJar.best': '24310', 'gemJar.gift': JSON.stringify({ last: yesterday, day: 2, streak: 2 }) }, false);
-    await p.goto(BASE); await p.waitForTimeout(1500);
-    await p.screenshot({ path: `${OUT}/menu.png` });   // the menu, with the Lucky Wheel and the Daily Gift beside Play
-    await p.evaluate(() => Bonus.openGift()); await p.waitForTimeout(600);
-    await p.screenshot({ path: `${OUT}/gift.png` });
-    await p.context().close();
-  },
-  async newset(b) {
-    const p = await page(b, { 'gemJar.profile': profile(9), 'gemJar.mine': JSON.stringify({ stars: [3, 3, 3, 3, 3, 2], seen: 7 }) });
-    await p.goto(BASE + '?mine=7'); await p.waitForTimeout(1500);
-    await p.evaluate(() => { const d = { position: { x: 0, y: 0 } }; Mine.onMerge(225, 300, 6, d, d); Mine.onMerge(225, 300, 6, d, d); });
-    await p.waitForTimeout(2800);
-    await p.screenshot({ path: `${OUT}/newset.png` });
-    await p.context().close();
-  },
+    // a page of the gem book: the panel alone, on nothing
+    async book(b) {
+        const found = { rocks: 10, crystal: 9, ocean: 8, royal: 10, cosmic: 9, volcano: 8, pixel: 7, odd: 7, cyber: 6, neon: 9, pets: 9, atoms: 6 }, store = { skin: 'pets', unlock: { opened: 10, made: [], all: true }, 'told.gems': '9' };
+        for (const k in found) { store['found.' + k] = String(found[k]); store['made.' + k] = { n: Array.from({ length: 12 }, (_, i) => i <= found[k] ? Math.round(420 / 1.9 ** i) + 1 : 0), old: -1 }; }
+        const p = await open(b, { phone: SHARP, store });
+        await p.waitForTimeout(1500);
+        await p.evaluate(() => { document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')); document.getElementById('tile-gems').click(); Book.turnTo(GAME_SETUP.skins.findIndex(q => q.id === 'pets')); });
+        await p.waitForTimeout(1200);
+        await panelAlone(p, 'book');
+    },
+    async gift(b) {
+        const p = await open(b, { phone: SHARP });
+        await p.waitForTimeout(1500); await p.evaluate(() => { document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')); Bonus.openGift(); });
+        await p.waitForTimeout(1200); await panelAlone(p, 'gift');
+    },
+    async map(b) {
+        const p = await open(b);
+        await p.waitForTimeout(1500); await p.evaluate(() => { document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')); document.getElementById('tile-mine').click(); });
+        await p.waitForTimeout(1500); await shot(p, 'map'); await p.context().close();
+    },
+    async menu(b) {
+        const p = await open(b, { store: { unlock: { opened: 6, made: [0, 0, 0, 0, 0, 0, 0, 31, 9] } } });
+        await p.waitForTimeout(1900); await p.evaluate(() => document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')));
+        await p.waitForTimeout(700); await shot(p, 'menu'); await p.context().close();
+    },
 };
-async function play(b, skin, name) {
-  const p = await page(b, { 'gemJar.profile': profile(9), 'gemJar.mine': ALL_STARS, 'gemJar.unlock': JSON.stringify({ opened: 5, made: [] }), 'gemJar.skin': skin, 'gemJar.best.rocks': '48210' });
-  await p.goto(BASE); await p.waitForTimeout(1500);
-  await p.evaluate(() => { document.querySelectorAll('.toast').forEach(e => e.remove()); });
-  await p.evaluate(() => { score = 18640; bestScore = 24310; updateUI(); });
-  await pile(p, PILE, [[225, 200, 4]], 6);
-  await p.waitForTimeout(150);
-  await p.evaluate(() => FX.praise(3));
-  await p.waitForTimeout(550);
-  await p.screenshot({ path: `${OUT}/${name}.png` });
-  await p.context().close();
-}
+for (const name in MOMENTS) scenes[name] = b => TRY ? TRY.split(',').reduce((q, s) => q.then(() => play(b, name, +s, [0.1, 0.35, 0.7, 1.2])), Promise.resolve()) : play(b, name, MOMENTS[name][1], [MOMENTS[name][4]]);
+for (const set of [...new Set(Object.values(MOMENTS).map(m => m[0])), 'mine']) scenes['bg_' + set] = async b => {
+    const p = await open(b, { phone: { viewport: { width: 432, height: 768 }, deviceScaleFactor: 1.25, isMobile: true, hasTouch: true }, store: { skin: set === 'mine' ? 'crystal' : set, unlock: { opened: 10, made: [], all: true }, mine: { stars: Array(20).fill(3), seen: 21 } }, url: set === 'mine' ? '/gems/?mine=14' : '/gems/' });
+    await p.waitForTimeout(1500); await p.evaluate(() => { const m = document.getElementById('menu-play'); if (m && m.offsetParent) m.click(); });
+    await p.addStyleTag({ content: 'body > *:not(#world) { opacity: 0 !important; }' });
+    await p.waitForTimeout(900); await shot(p, 'bg_' + set); await p.context().close();
+};
 (async () => {
-  const b = await chromium.launch();
-  for (const [k, f] of Object.entries(scenes)) if (!ONLY.length || ONLY.includes(k)) { await f(b); console.log('shot', k); }
-  await b.close();
+    fs.mkdirSync(OUT, { recursive: true });
+    const b = await chromium.launch(), list = Object.keys(scenes).filter(k => !ONLY.length || ONLY.includes(k));
+    await Promise.all([0, 1, 2].map(async () => { while (list.length) { const k = list.shift(); await scenes[k](b); console.log('shot', k); } }));
+    await b.close(); process.exit(0);
 })();

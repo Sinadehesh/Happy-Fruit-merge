@@ -1,101 +1,107 @@
-# The Google Play phone screenshots for Gem Jar (1080 x 1920): a headline, a real screen from the game
-# (captured by tools/store_capture.js into android/store/captures/) and real gems from the sets around it.
-#   node tools/store_capture.js android/store/captures   (then save the shots as .jpg, quality 92)
-#   python3 tools/make_store_screens.py <TitanOne.ttf>      ->  android/store/screenshots/gemjar-screenshot-1..8.png
-# The captions keep to what the game really has (11 sets, 132 gems, 20 stages, 60 stars) and avoid words Google
-# Play doesn't allow on store graphics ("free", "#1", "best", "download now").
-import sys, math, pathlib, random
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+# The Google Play phone screenshots for Gem Jar (1080 x 1920): a headline, a real screen of the game in the world of
+# its set, and real gems around it. The screens are taken by tools/store_capture.js, from games that were really played.
+#   node tools/store_capture.js android/store/captures
+#   python3 tools/make_store_screens.py tools/ads/TitanOne-Regular.ttf     ->  android/store/screenshots/gemjar-screenshot-1..8.png
+# The captions keep to what the game really has (12 sets with a world each, 144 gems, 20 stages) and avoid words that
+# Google Play doesn't allow on store graphics ("free", "#1", "best", "download now").
+import sys, pathlib
+from concurrent.futures import ProcessPoolExecutor
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CAP, OUT, A = ROOT / 'android/store/captures', ROOT / 'android/store/screenshots', ROOT / 'assets'
 FONT = sys.argv[1]
 W, H = 1080, 1920
-
-def gem(path):
-    return Image.open(A / path).convert('RGBA')
+DARK = (24, 8, 58)
 
 def g(set_, n):
     return next((A / set_).glob(f'{n:02d}_*.png')).relative_to(A).as_posix()
 
-def background():
-    top, bot = (132, 84, 232), (52, 26, 120)
-    bg = Image.new('RGB', (W, H))
-    d = ImageDraw.Draw(bg)
-    for y in range(H):
-        t = y / H
-        d.line([(0, y), (W, y)], fill=tuple(round(top[i] + (bot[i] - top[i]) * t) for i in range(3)))
-    glow = Image.new('L', (W, H), 0)
-    ImageDraw.Draw(glow).ellipse((-200, 120, W + 200, 1500), fill=110)
-    glow = glow.filter(ImageFilter.GaussianBlur(160))
-    bg = Image.composite(Image.new('RGB', (W, H), (196, 150, 255)), bg, glow.point(lambda v: v // 2))
-    rnd = random.Random(7)
-    sp = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ds = ImageDraw.Draw(sp)
-    for _ in range(70):
-        x, y, r = rnd.randrange(W), rnd.randrange(H), rnd.choice([2, 2, 3, 4])
-        ds.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, rnd.randrange(60, 170)))
-    out = bg.convert('RGBA'); out.alpha_composite(sp)
-    return out
+def layer(): return Image.new('RGBA', (W, H), (0, 0, 0, 0))
+
+def background(world):
+    """the set's world, a little out of focus, darker at the top for the headline and with a glow behind the phone"""
+    bg = Image.open(CAP / f'bg_{world}.jpg').convert('RGB').resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(5))
+    bg = ImageEnhance.Brightness(ImageEnhance.Color(bg).enhance(1.2)).enhance(1.12)
+    glow = Image.new('L', (W // 4, H // 4), 0); ImageDraw.Draw(glow).ellipse((-20, 60, W // 4 + 20, 440), fill=120)
+    bg = ImageChops.screen(bg, Image.merge('RGB', [glow.filter(ImageFilter.GaussianBlur(45)).resize((W, H)).point(lambda v, k=k: round(v * k)) for k in (0.42, 0.34, 0.6)]))
+    dark = Image.new('L', (1, H)); dark.putdata([round(190 * max(0, 1 - y / 620) ** 1.1 + 110 * max(0, (y - 1500) / 420)) for y in range(H)])
+    return Image.composite(Image.new('RGB', (W, H), DARK), bg, dark.resize((W, H))).convert('RGBA')
 
 def headline(img, line1, line2):
-    d = ImageDraw.Draw(img)
-    for text, y, size, fill in ((line1, 70, 104, (255, 255, 255)), (line2, 190, 104, (255, 214, 92))):
-        f = ImageFont.truetype(FONT, size)
-        while d.textlength(text, font=f) > W - 90: size -= 4; f = ImageFont.truetype(FONT, size)
-        w = d.textlength(text, font=f); x = (W - w) / 2
-        sh = Image.new('RGBA', img.size, (0, 0, 0, 0))
-        ImageDraw.Draw(sh).text((x, y + 10), text, font=f, fill=(30, 10, 70, 150), stroke_width=10, stroke_fill=(30, 10, 70, 150))
-        img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(6)))
-        d.text((x, y), text, font=f, fill=fill, stroke_width=9, stroke_fill=(58, 24, 120))
+    for text, y, fill in ((line1, 52, (255, 255, 255)), (line2, 196, (255, 214, 92))):
+        d = ImageDraw.Draw(img); size = 138; f = ImageFont.truetype(FONT, size)
+        while d.textlength(text, font=f) > W - 80: size -= 2; f = ImageFont.truetype(FONT, size)
+        at = (W / 2, y + 74)
+        sh = layer(); ImageDraw.Draw(sh).text((at[0], at[1] + 11), text, font=f, fill=(*DARK, 190), stroke_width=12, stroke_fill=(*DARK, 190), anchor='mm')
+        img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(7)))
+        d.text(at, text, font=f, fill=fill, stroke_width=11, stroke_fill=(58, 24, 120), anchor='mm')
 
-def screen(img, name, width=700, top=360):
-    s = Image.open(CAP / f'{name}.jpg').convert('RGBA')
-    h = round(s.height * width / s.width)
+def phone(name, width, height=None, frame=12):
+    """a screen with round corners in a white frame"""
+    s = Image.open(CAP / f'{name}.jpg').convert('RGB'); h = round(s.height * width / s.width)
     s = s.resize((width, h), Image.LANCZOS)
-    if top + h > H - 50: s = s.crop((0, 0, width, H - 50 - top)); h = s.height
-    r = 46
-    mask = Image.new('L', s.size, 0); ImageDraw.Draw(mask).rounded_rectangle((0, 0, width - 1, h - 1), r, fill=255)
-    x = (W - width) // 2
-    sh = Image.new('RGBA', img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(sh).rounded_rectangle((x - 4, top + 24, x + width + 4, top + h + 30), r + 6, fill=(20, 6, 50, 170))
-    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(22)))
-    frame = Image.new('RGBA', img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(frame).rounded_rectangle((x - 12, top - 12, x + width + 12, top + h + 12), r + 12, fill=(255, 255, 255, 235))
-    img.alpha_composite(frame)
-    img.paste(s, (x, top), mask)
+    if height and height < h: s = s.crop((0, 0, width, height)); h = height
+    r = round(width * 0.066); k = 3
+    out = Image.new('RGBA', (width + 2 * frame, h + 2 * frame), (255, 255, 255, 0))
+    def rounded(w, h, r): m = Image.new('L', (w * k, h * k), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, w * k - 1, h * k - 1), r * k, fill=255); return m.resize((w, h), Image.LANCZOS)
+    out.paste((255, 255, 255, 255), (0, 0), rounded(*out.size, r + frame)); out.paste(s, (frame, frame), rounded(width, h, r))
+    return out
+
+def put(img, pic, cx, top, angle=0, blur=22, dark=175):
+    if angle: h = pic.height; pic = pic.rotate(angle, resample=Image.BICUBIC, expand=True); top -= (pic.height - h) // 2
+    x = round(cx - pic.width / 2); sh = layer()
+    sh.paste((*DARK, dark), (x, top + 24), pic.getchannel('A').point(lambda v: v * dark // 255))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(blur)))
+    over = layer(); over.paste(pic, (x, top)); img.alpha_composite(over)
 
 def float_gem(img, path, cx, cy, size, angle=0):
-    gm = gem(path).resize((size, size), Image.LANCZOS).rotate(angle, resample=Image.BICUBIC, expand=True)
-    sh = Image.new('RGBA', gm.size, (20, 6, 50, 0)); sh.putalpha(gm.getchannel('A').point(lambda v: v * 0.55))
-    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(12)), (round(cx - gm.width / 2 + 8), round(cy - gm.height / 2 + 18)))
-    img.alpha_composite(gm, (round(cx - gm.width / 2), round(cy - gm.height / 2)))
+    gm = Image.open(A / path).convert('RGBA'); k = size / max(gm.size)
+    put(img, gm.resize((round(gm.width * k), round(gm.height * k)), Image.LANCZOS), cx, round(cy - gm.height * k / 2), angle, blur=12, dark=150)
 
-def sticker(img, text, cx, cy):
-    f = ImageFont.truetype(FONT, 50)
-    d = ImageDraw.Draw(img); w = d.textlength(text, font=f)
-    box = (cx - w / 2 - 34, cy - 46, cx + w / 2 + 34, cy + 46)
-    sh = Image.new('RGBA', img.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle(box, 46, fill=(20, 6, 50, 150))
-    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10)), (6, 12))
-    d.rounded_rectangle(box, 46, fill=(255, 92, 140), outline=(255, 255, 255), width=6)
-    d.text((cx - w / 2, cy - 33), text, font=f, fill=(255, 255, 255), stroke_width=4, stroke_fill=(150, 30, 80))
+def sticker(img, text, cx=W // 2, cy=1826):
+    f = ImageFont.truetype(FONT, 58); w = ImageDraw.Draw(img).textlength(text, font=f)
+    box = (cx - w / 2 - 40, cy - 54, cx + w / 2 + 40, cy + 54)
+    sh = layer(); ImageDraw.Draw(sh).rounded_rectangle(box, 54, fill=(*DARK, 170)); img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10)), (0, 14))
+    d = ImageDraw.Draw(img); d.rounded_rectangle(box, 54, fill=(255, 92, 140), outline=(255, 255, 255), width=7)
+    d.text((cx, cy), text, font=f, fill=(255, 255, 255), stroke_width=4, stroke_fill=(150, 30, 80), anchor='mm')
+
+TOP = 366
+def one(name): return lambda img: put(img, phone(name, 700, 1484), W / 2, TOP)
+def two(back, front):
+    def draw(img): put(img, phone(back, 560), 330, 404, 5); put(img, phone(front, 610), 720, 452, -4)
+    return draw
+def worlds(img):   # all twelve, three rows of four
+    names = ['rocks', 'ocean', 'volcano', 'pets', 'crystal', 'cosmic', 'odd', 'neon', 'royal', 'pixel', 'cyber', 'atoms']
+    for i, n in enumerate(names): put(img, phone(f'play_{n}', 236, 478, frame=6), 142 + 265.5 * (i % 4), TOP - 4 + 510 * (i // 4), blur=10)
+def panel(img, name, w, top):
+    b = Image.open(CAP / f'{name}.png').convert('RGBA'); b.putalpha(b.getchannel('A').filter(ImageFilter.MinFilter(5)).point(lambda v: min(255, round(v * 1.2))))   # (without the thin pink line around it, and nothing seen through its paper)
+    put(img, b.resize((w, round(b.height * w / b.width)), Image.LANCZOS), W / 2, top)
+def book(img): panel(img, 'book', 960, 420)
+def gift(img): put(img, phone('menu', 640), W / 2, TOP); panel(img, 'gift', 850, 912)
 
 SHOTS = [
-    ('Can you make', 'the Diamond?', 'play_rocks', [(g('rocks', 12), 120, 1640, 230, -12), (g('rocks', 10), 975, 600, 170, 14), (g('rocks', 9), 965, 1400, 190, -8), (g('rocks', 11), 110, 760, 160, 10)], None),
-    ('Collect all', '11 gem sets', 'collection', [(g('pets', 12), 120, 1700, 200, -10), (g('neon', 12), 965, 1690, 200, 10), (g('cosmic', 12), 985, 520, 170, 12), (g('pixel', 12), 95, 560, 160, -12), (g('volcano', 12), 990, 1110, 150, 0), (g('cyber', 12), 90, 1150, 150, 0)], '132 gems'),
-    ('Cute pets', 'made of gems', 'play_pets', [(g('pets', 11), 125, 1650, 230, -10), (g('pets', 12), 965, 1640, 220, 10), (g('pets', 8), 970, 620, 180, 12), (g('pets', 1), 105, 700, 160, -10)], None),
-    ('Neon, Pixel,', 'Cyber & more', 'play_neon', [(g('pixel', 11), 120, 1660, 210, -10), (g('cyber', 12), 965, 1650, 210, 8), (g('odd', 11), 975, 620, 170, 12), (g('pixel', 12), 100, 700, 170, -10)], None),
-    ('Dig into the', 'Gem Mine', 'map', [('mine/crate.png', 120, 1680, 220, -8), ('mine/icon_pickaxe.png', 965, 1670, 220, 12), (g('crystal', 12), 980, 600, 160, 10), ('mine/lantern.png', 95, 640, 150, -6)], '20 stages'),
-    ('Break crates,', 'beat the boss', 'stage', [('mine/crate_strong.png', 125, 1660, 230, -10), ('mine/crate.png', 960, 1680, 200, 10), (g('crystal', 9), 975, 620, 170, 12), (g('crystal', 6), 105, 680, 150, -10)], None),
-    ('Win stars,', 'open rare sets', 'newset', [(g('pixel', 12), 120, 1650, 220, -10), (g('pixel', 11), 965, 1650, 210, 10), (g('odd', 12), 975, 620, 170, 12), (g('pixel', 10), 105, 680, 160, -10)], '60 stars'),
-    ('New rewards', 'every day', 'menu', [(g('cosmic', 12), 120, 1650, 210, -10), (g('royal', 12), 965, 1650, 210, 10), (g('ocean', 12), 980, 620, 160, 12), (g('volcano', 12), 100, 680, 160, -10)], None),
+    ('Can you make', 'the Diamond?', 'rocks', one('play_rocks'), [(g('rocks', 12), 150, 1640, 300, -12), (g('rocks', 11), 960, 1690, 200, 12), (g('rocks', 10), 985, 640, 160, 14), (g('rocks', 9), 90, 800, 150, -8)], None),
+    ('Big combo?', 'FEVER TIME!', 'royal', one('fever'), [(g('royal', 10), 130, 1660, 240, -10), (g('royal', 9), 965, 1650, 230, 14), (g('royal', 8), 985, 640, 160, 12), (g('royal', 5), 92, 760, 150, -12)], 'Double points'),
+    ('12 worlds,', 'new rules', 'cosmic', worlds, [], None),
+    ('Cute pets', 'made of gems', 'pets', one('play_pets'), [(g('pets', 10), 140, 1640, 270, -8), (g('pets', 11), 955, 1650, 250, 8), (g('pets', 9), 978, 640, 180, 10), (g('pets', 3), 98, 760, 160, -10)], None),
+    ('Drop it', 'on the beat', 'neon', one('play_neon'), [(g('neon', 7), 130, 1650, 240, -10), (g('neon', 12), 960, 1650, 230, 10), (g('neon', 2), 980, 640, 160, 12), (g('neon', 6), 96, 760, 150, -10)], None),
+    ('Dig into the', 'Gem Mine', 'mine', two('map', 'mine'), [('mine/icon_pickaxe.png', 140, 1700, 260, -8), ('mine/crate.png', 985, 1770, 180, 10)], '20 stages'),
+    ('Collect all', '144 gems', 'crystal', book, [(g('cosmic', 10), 135, 1745, 200, -8), (g('ocean', 9), 340, 1790, 170, 0), (g('volcano', 9), 540, 1755, 200, 6), (g('pixel', 8), 740, 1790, 170, 0), (g('neon', 7), 945, 1745, 200, 10)], None),
+    ('New rewards', 'every day', 'rocks', gift, [(g('ocean', 7), 965, 640, 190, 12), (g('volcano', 6), 112, 740, 180, -10)], None),
 ]
 
-OUT.mkdir(parents=True, exist_ok=True)
-for i, (l1, l2, shot, floats, badge) in enumerate(SHOTS, start=1):
-    img = background()
+def make(i):
+    l1, l2, world, draw, floats, badge = SHOTS[i]
+    img = background(world)
     headline(img, l1, l2)
-    screen(img, shot)
+    draw(img)
     for path, cx, cy, size, ang in floats: float_gem(img, path, cx, cy, size, ang)
-    if badge: sticker(img, badge, W // 2, 1815)
-    img.convert('RGB').save(OUT / f'gemjar-screenshot-{i}.png', optimize=True)
-    print('wrote', f'gemjar-screenshot-{i}.png')
+    if badge: sticker(img, badge)
+    img.convert('RGB').save(OUT / f'gemjar-screenshot-{i + 1}.png', optimize=True)
+    return f'wrote gemjar-screenshot-{i + 1}.png'
+
+if __name__ == '__main__':
+    OUT.mkdir(parents=True, exist_ok=True)
+    with ProcessPoolExecutor(4) as ex:
+        for line in ex.map(make, range(len(SHOTS))): print(line)

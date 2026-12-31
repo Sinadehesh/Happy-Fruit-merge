@@ -196,7 +196,8 @@ function startBot(songBeat) {
   setTimeout(cycle, 500);
 }
 
-(async () => {
+if (require.main !== module) module.exports = { init, startBot };   // (tools/store_capture.js plays with the same bot on the same clock)
+else (async () => {
   const b = await chromium.launch();
   const total = mode === 'capture' ? +process.argv[6] + 1 : +process.argv[5];
   const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR, isMobile: true, hasTouch: true });
