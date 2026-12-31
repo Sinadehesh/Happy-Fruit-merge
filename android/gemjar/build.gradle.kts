@@ -39,7 +39,7 @@ android {
         create("release") {
             storeFile = System.getenv("GEMJAR_KEYSTORE")?.let { file(it) }
             storePassword = System.getenv("GEMJAR_KEYSTORE_PASS")
-            keyAlias = "gemjar"
+            keyAlias = System.getenv("GEMJAR_KEY_ALIAS") ?: "upload"
             keyPassword = System.getenv("GEMJAR_KEYSTORE_PASS")
         }
     }

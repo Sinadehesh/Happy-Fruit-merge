@@ -13,7 +13,8 @@
 # a "TEST-ADS" APK is made (never a Play bundle), so a test build can't be uploaded by mistake.
 #
 # Signing key (keep it private, never commit it): GEMJAR_KEYSTORE = path to the .jks file,
-# GEMJAR_KEYSTORE_PASS = its password, key alias "gemjar". On Google Play it is the upload key.
+# GEMJAR_KEYSTORE_PASS = its password, GEMJAR_KEY_ALIAS = the key's name in it (default "upload"). On Google
+# Play it is the upload key, since version 1.11 a new one (SHA-1 A0:0A:07:8B:...; the one of 1.0 to 1.10 is lost).
 # Every update must be signed with the same key, and the version code must go up by 1.
 #
 # Usage: GEMJAR_KEYSTORE=... GEMJAR_KEYSTORE_PASS=... python3 tools/build_gem_android.py [version_name] [version_code]
